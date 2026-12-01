@@ -298,6 +298,10 @@ class _BangumiGroupsPageState extends State<BangumiGroupsPage>{
     final timelineFlowModel = context.read<TimelineFlowModel>();
     final groupsModel = context.read<GroupsModel>();
 
+    if (isRefresh && animatedGroupTopicsListController.hasClients) {
+      animatedGroupTopicsListController.jumpTo(0);
+    }
+
     invokeToaster({String? message}) => fadeToaster(color: getCurrentThemeColor(context), context: context, message: message ?? "没有更多内容了");
 
     final Future<bool> Function() invokeRequest;
@@ -344,6 +348,8 @@ class _BangumiGroupsPageState extends State<BangumiGroupsPage>{
 
     invokeRequest().then((result) {
 
+      if (!mounted) return;
+
       //groupsModel 的 修改是 .contentListData.addAll(result); 而不是直接重新赋值
       //无法让 selectedGroupData 重新获取引用 只能再次赋值变量
 
@@ -361,8 +367,12 @@ class _BangumiGroupsPageState extends State<BangumiGroupsPage>{
         newSelectedGroupData.length,
         animatedListKey: sliverAnimatedListKey,
         fallbackAction: invokeToaster,
-        animatedListController: animatedGroupTopicsListController
+        animatedListController: isRefresh ? null : animatedGroupTopicsListController
       );
+
+      if (isRefresh && animatedGroupTopicsListController.hasClients && animatedGroupTopicsListController.offset != 0) {
+        animatedGroupTopicsListController.jumpTo(0);
+      }
 
       groupsModel.notifyGroupDataChanged();
 
