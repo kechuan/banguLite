@@ -11,6 +11,7 @@ import 'package:bangu_lite/models/providers/ep_model.dart';
 import 'package:bangu_lite/models/providers/groups_model.dart';
 import 'package:bangu_lite/models/providers/review_model.dart';
 import 'package:bangu_lite/models/providers/topic_model.dart';
+import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -255,9 +256,18 @@ void appLoginMethodListener(BuildContext context, String link) {
     final code = Uri.tryParse(link)?.queryParameters["code"] ?? link.split("code=").last;
     accountModel.getAccessToken(
       code,
+      onNeedWebViewVerify: (tokenUrl, requestBody) async {
+        if (!context.mounted) return null;
+        return showOAuthTokenVerifyDialog(
+          context,
+          tokenUrl: tokenUrl,
+          requestBody: requestBody,
+        );
+      },
       fallbackAction: (message) {
+        if (!context.mounted) return;
         showRequestSnackBar(message: message, requestStatus: false, backgroundColor: getCurrentThemeColor(context));
-      }
+      },
     );
   }
 }

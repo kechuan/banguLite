@@ -1,6 +1,5 @@
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:bangu_lite/bangu_lite_routes.dart';
 @FFAutoImport()
@@ -8,27 +7,23 @@ import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dar
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/lifecycle.dart';
-import 'package:bangu_lite/internal/request_client.dart';
 @FFAutoImport()
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
-import 'package:bangu_lite/internal/utils/extract.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
-import 'package:bangu_lite/models/providers/webview_model.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
 import 'package:bangu_lite/widgets/dialogs/draft_content_preserve_dialog.dart';
+import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/views/sticker_select_view.dart';
 import 'package:bangu_lite/widgets/views/text_style_select_view.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:ff_annotation_route_library/ff_annotation_route_library.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:provider/provider.dart';
 
 
@@ -74,6 +69,9 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
   final ValueNotifier<bool> turnstileTokenNotifier = ValueNotifier(false);
 
   Timer? resetTimer;
+  bool isVerifyingTurnstile = false;
+
+  bool get requiresTurnstile => widget.actionType != UserContentActionType.edit;
 
   @override 
   void onResume() {
@@ -83,12 +81,115 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
 
   @override
   void initState() {
+    AccountModel.loginedUserInformations.turnstileToken = null;
+
     if (widget.preservationContent != null) {
       titleEditingController.text = widget.preservationContent!.$1;
       contentEditingController.text = widget.preservationContent!.$2;
     }
     textEditingFocus.requestFocus();
     super.initState();
+  }
+
+  void applyTurnstileToken(String token) {
+    AccountModel.loginedUserInformations.turnstileToken = token;
+    turnstileTokenNotifier.value = true;
+
+    resetTimer?.cancel();
+    resetTimer = Timer(
+      const Duration(seconds: 300),
+      () {
+        if (!mounted) return;
+
+        AccountModel.loginedUserInformations.turnstileToken = null;
+        turnstileTokenNotifier.value = false;
+        resetTimer = null;
+      },
+    );
+  }
+
+  Future<bool> requestTurnstileVerify() async {
+    if (
+      turnstileTokenNotifier.value &&
+      AccountModel.loginedUserInformations.turnstileToken != null
+    ) {
+      return true;
+    }
+
+    if (isVerifyingTurnstile) return false;
+
+    isVerifyingTurnstile = true;
+
+    try {
+      final String? token = await showTurnstileVerifyDialog(context);
+
+      if (!mounted) return false;
+
+      if (token != null && token.isNotEmpty) {
+        applyTurnstileToken(token);
+        return true;
+      }
+
+      return false;
+    }
+
+    finally {
+      isVerifyingTurnstile = false;
+    }
+  }
+
+  Future<void> handleSendAction(AccountModel accountModel) async {
+    if (isVerifyingTurnstile) return;
+
+    final bool needsTitle = [
+      PostCommentType.postBlog,
+      PostCommentType.postTopic,
+      PostCommentType.postGroupTopic,
+    ].contains(widget.postCommentType);
+
+    if (!accountModel.isLogined()) {
+      fadeToaster(
+        color: getCurrentThemeColor(context),
+        context: context,
+        message: '请先登录以发布内容',
+      );
+      return;
+    }
+
+    if (
+      (needsTitle && titleEditingController.text.isEmpty) ||
+      contentEditingController.text.isEmpty
+    ) {
+      fadeToaster(
+        color: getCurrentThemeColor(context),
+        context: context,
+        message: '不允许发布空白内容',
+      );
+      return;
+    }
+
+    if (requiresTurnstile) {
+      final bool verified = await requestTurnstileVerify();
+
+      if (!mounted) return;
+
+      if (!verified) {
+        fadeToaster(
+          color: getCurrentThemeColor(context),
+          context: context,
+          message: '请通过验证以发布内容',
+        );
+        return;
+      }
+    }
+
+    if (needsTitle) {
+      Navigator.of(context).pop((titleEditingController.text, contentEditingController.text));
+    }
+
+    else {
+      Navigator.of(context).pop(contentEditingController.text);
+    }
   }
 
   @override
@@ -135,7 +236,6 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
 
     debugPrint("[Enter SendCommentPage] id:${widget.contentID} type:${widget.postCommentType} replyTo:${widget.replyID}");
 
-    final webviewModel = context.read<WebViewModel>();
     final accountModel = context.read<AccountModel>();
 
     return PopScope(
@@ -171,45 +271,7 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
             const Padding(padding: PaddingH6),
 
             IconButton(
-              onPressed: () {
-
-                if (!kDebugMode && turnstileTokenNotifier.value == false) {
-                  fadeToaster(color: getCurrentThemeColor(context), context: context, message: '请通过验证以发布内容');
-                  return;
-                }
-
-                if (
-                [
-                  PostCommentType.postBlog,
-                  PostCommentType.postTopic,
-                  PostCommentType.postGroupTopic
-                ].contains(widget.postCommentType)
-                ) {
-
-                  if (
-                  accountModel.isLogined() == false ||
-                    titleEditingController.text.isEmpty ||
-                    contentEditingController.text.isEmpty
-                  ) {
-                    if (accountModel.isLogined() == false) return fadeToaster(color: getCurrentThemeColor(context), context: context, message: '请先登录以发布内容');
-                    fadeToaster(color: getCurrentThemeColor(context), context: context, message: '不允许发布空白内容');
-                    return;
-                  }
-
-                  Navigator.of(context).pop((titleEditingController.text,contentEditingController.text));
-
-                }
-
-                else {
-
-                  if (accountModel.isLogined() == false) return fadeToaster(color: getCurrentThemeColor(context), context: context, message: '请先登录以发布内容');
-                  if (contentEditingController.text.isEmpty) return fadeToaster(color: getCurrentThemeColor(context), context: context, message: '不允许发布空白内容');
-
-                  Navigator.of(context).pop(contentEditingController.text);
-
-                }
-
-              },
+              onPressed: () => handleSendAction(accountModel),
               icon: const Icon(Icons.send)
             ),
 
@@ -297,159 +359,75 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
                             ),
                           ),
 
-                          Row(
-                            spacing: 6,
-                            children: [
+                          if (requiresTurnstile)
+                            Row(
+                              spacing: 6,
+                              children: [
 
-                              RichText(
-                                text: TextSpan(
-                                  style: TextStyle(
-                                    fontFamilyFallback: convertSystemFontFamily(),
-                                    fontSize: AppFontSize.s14,
-                                    color: judgeDarknessMode(context) ? Colors.white : Colors.black
-                                  ),
+                                RichText(
+                                  text: TextSpan(
+                                    style: TextStyle(
+                                      fontFamilyFallback: convertSystemFontFamily(),
+                                      fontSize: AppFontSize.s14,
+                                      color: judgeDarknessMode(context) ? Colors.white : Colors.black
+                                    ),
 
-                                  children: const[
-                                    TextSpan(text: "请通过发帖验证", style: TextStyle()),
+                                    children: const [
+                                      TextSpan(text: "发帖验证"),
 
-                                    WidgetSpan(
-                                      child: Tooltip(
-                                        triggerMode: TooltipTriggerMode.tap,
-                                        message: '镜像站是无法加速turnstile的,需要自行代理通过验证',
-                                        child: Icon(Icons.help_outline, size: 20),
+                                      WidgetSpan(
+                                        alignment: PlaceholderAlignment.middle,
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(horizontal: 2),
+                                          child: Tooltip(
+                                            triggerMode: TooltipTriggerMode.tap,
+                                            message: '镜像站无法加速 Turnstile（绑定官方域名），需代理完成弹窗验证',
+                                            child: Icon(Icons.help_outline, size: 18),
+                                          ),
+                                        ),
                                       ),
-                                    ),
 
-                                    TextSpan(text: ":"),
-
-                                  ]
-
-                                )
-                              ),
-
-                              Padding(
-                                padding: PaddingH6,
-                                child: SizedBox(
-                                  height: 24,
-                                  width: 24,
-                                  child: ValueListenableBuilder(
-                                    valueListenable: turnstileTokenNotifier,
-                                    builder: (_, isEffect, child) {
-                                      if (isEffect) return const Icon(Icons.done);
-
-                                      return const CircularProgressIndicator(
-                                        strokeWidth: 4,
-                                      );
-                                    }
+                                      TextSpan(text: ":"),
+                                    ],
                                   ),
                                 ),
-                              )
-                            ],
-                          ),
 
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: ValueListenableBuilder(
-                                valueListenable: turnstileTokenNotifier,
-                                builder: (_, isEffect, webviewChild) {
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: turnstileTokenNotifier,
+                                  builder: (_, isEffect, _) {
+                                    if (isEffect) {
+                                      return Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: 4,
+                                        children: [
+                                          const Icon(Icons.check_circle, size: 18, color: Colors.green),
+                                          ScalableText(
+                                            '已通过验证',
+                                            style: TextStyle(fontSize: AppFontSize.s14, color: Colors.green),
+                                          ),
+                                        ],
+                                      );
+                                    }
 
-                                  //虽然我觉得不会真有人这么整 就当是一个兜底了
-                                  if (isEffect) {
-                                    resetTimer ??= Timer(
-                                      const Duration(seconds: 300), () {
-                                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                                          turnstileTokenNotifier.value = false;
-                                          resetTimer = null;
-                                        });
-                                      }
+                                    return Flexible(
+                                      child: TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                                        ),
+                                        onPressed: () => requestTurnstileVerify(),
+                                        icon: const Icon(Icons.verified_user_outlined, size: 18),
+                                        label: const ScalableText(
+                                          '点击验证',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
                                     );
-                                  }
-
-                                  return AnimatedSize(
-                                    duration: const Duration(milliseconds: 300),
-                                    child: SizedBox(
-                                      //300,65 为原来 turnstile 大小
-                                      height: isEffect ? 0 : (65 + 20),
-                                      width: 300 + 20,
-                                      child: isEffect ? const SizedBox.shrink() : webviewChild!
-                                    ),
-
-                                  );
-                                },
-                                child: InAppWebView(
-                                  webViewEnvironment: webviewModel.webViewEnvironment,
-                                  initialUrlRequest: URLRequest(url: WebUri(BangumiWebUrls.turnstileAuth())),
-                                  initialSettings: InAppWebViewSettings(
-                                    isInspectable: kDebugMode,
-
-                                    //Android Webview调整
-                                    loadWithOverviewMode: false,
-                                    useWideViewPort: Platform.isAndroid ? false : true,
-
-                                    displayZoomControls: false,
-                                    pageZoom: Platform.isWindows ? 2.0 : 1.0,
-                                    transparentBackground: true
-                                  ),
-
-                                  shouldOverrideUrlLoading: (controller, navigationAction) async {
-
-                                    //似乎对Android 生效 对window难以拦截? window似乎并不会触发这个拦截
-                                    debugPrint("shouldOverrideUrlLoading url:${navigationAction.request.url}");
-
-                                    if (navigationAction.request.url.toString().startsWith(APPInformationRepository.bangumiTurnstileCallbackUri.toString())) {
-
-                                      AccountModel.loginedUserInformations.turnstileToken = navigationAction.request.url?.queryParameters["token"];
-
-                                      turnstileTokenNotifier.value = true;
-
-                                      return NavigationActionPolicy.CANCEL;
-                                    }
-                                    return NavigationActionPolicy.ALLOW;
-
                                   },
-                                  onWebViewCreated: (controller) {
-                                    AccountModel.loginedUserInformations.turnstileToken = null;
-                                  },
-
-                                  onLoadStart: (controller, url) async {
-                                    if (url?.queryParameters["token"] != null) {
-                                      AccountModel.loginedUserInformations.turnstileToken = url?.queryParameters["token"];
-                                      turnstileTokenNotifier.value = true;
-                                    }
-                                  },
-
-                                  onLoadStop: (controller, url) async {
-                                    if (Platform.isAndroid) {
-                                      await controller.injectCSSCode(
-                                        source: """
-                                          html, body {
-                                            margin: 0 !important;
-                                            padding: 0 !important;
-                                            overflow: hidden !important;
-                                          }
-                                        """
-                                      );
-                                    }
-                                  },
-
-                                  onReceivedError: (controller, request, error) {
-                                    if (request.url.toString().contains(APPInformationRepository.bangumiTurnstileCallbackUri.toString())) {
-                                      extractFallbackToken(controller).then((result) {
-                                        if (result != null) {
-                                          AccountModel.loginedUserInformations.turnstileToken = result;
-                                          turnstileTokenNotifier.value = true;
-                                        }
-                                      });
-                                    }
-
-                                  }
                                 ),
-
-                              ),
+                              ],
                             ),
-                          ),
 
                           //countText 预留位置
                           const Padding(padding: PaddingV24)

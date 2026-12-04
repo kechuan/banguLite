@@ -613,7 +613,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
 
                                                 Expanded(
                                                   child: ScalableText(
-                                                    '注意：发帖/回帖的 Turnstile 验证 以及外部浏览器的OAuth登录 受官方域名绑定限制仍走官方 next.bgm.tv,若验证框无法加载需配合代理。',
+                                                    '注意：发帖/回帖的 Turnstile 验证受官方域名绑定限制仍走官方 next.bgm.tv；镜像站登录若遇到人机验证，会自动弹出验证窗口供手动通过。',
                                                     style: TextStyle(color: subtitleHintColor, fontSize: AppFontSize.s12),
                                                   ),
                                                 ),

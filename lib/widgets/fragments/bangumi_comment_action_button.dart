@@ -228,6 +228,7 @@ class _BangumiCommentActionButtonState extends State<BangumiCommentActionButton>
                   arguments: {
                     'contentID':widget.commentData.commentID,
                     'postCommentType':widget.postCommentType,
+                    'actionType': UserContentActionType.edit,
                     'title': '编辑这段评论',
                     'preservationContent': indexModel.draftContent[widget.commentData.commentID] ?? ("", widget.commentData.comment),
                   }

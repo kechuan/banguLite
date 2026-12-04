@@ -103,7 +103,8 @@ class BangumiAuthPage extends StatelessWidget {
                     '[center][s]除非访问API的服务炸了。[/s][/center]'
                     '\n\n'
 
-                    '[center][b]注意 OAuth登录与回帖一样 是需要走官方链路的 因此一些镜像站可能会有不一样的OAuth请求方式需要手动进行操作[/b][/center]'
+                    '[center][b]注意[/b] 一些镜像站可能会有不一样的OAuth请求方式'
+                    '[center]在登录请求重新回到APP时可能会需要 [b]手动进行操作[/b][/center]'
                     ,
                     stylesheet: BBStylesheet(
                       tags: allEffectTag,

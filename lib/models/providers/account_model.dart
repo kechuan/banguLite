@@ -1,5 +1,6 @@
 
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
@@ -10,6 +11,7 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/template.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_notification_details.dart';
+import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -52,7 +54,17 @@ class AccountModel extends ChangeNotifier {
 
       //效果还剩3天时自动刷新令牌
       if (overlapDuration < const Duration(days: 3) && overlapDuration > const Duration(minutes: 1)) {
-        await updateAccessToken(loginedUserInformations.refreshToken);
+        await updateAccessToken(
+          loginedUserInformations.refreshToken,
+          onNeedWebViewVerify: (tokenUrl, requestBody) async {
+            if (!context.mounted) return null;
+            return showOAuthTokenVerifyDialog(
+              context,
+              tokenUrl: tokenUrl,
+              requestBody: requestBody,
+            );
+          },
+        );
       }
 
       else if (overlapDuration <= Duration.zero) {
@@ -143,102 +155,248 @@ class AccountModel extends ChangeNotifier {
 
   }
 
-  Future<bool> getAccessToken(
-    String code,
-    {Function(String)? fallbackAction}
-  ) async {
+  static Map<String, dynamic>? parseOAuthJsonMap(dynamic rawData) {
+    if (rawData is Map) {
+      return Map<String, dynamic>.from(rawData);
+    }
 
-    return generalRequest<bool>(
-      BangumiWebUrls.oAuthToken,
-      data: BangumiQuerys.getAccessTokenQuery(code),
-      userContentActionType: UserContentActionType.post,
-      onSuccess: (response) async {
-        final responseData = response.data;
+    if (rawData is String) {
+      final trimmed = rawData.trim();
+      if (trimmed.isEmpty || !trimmed.startsWith('{')) return null;
 
-        if (responseData is! Map || responseData["access_token"] is! String) {
-          fallbackAction?.call('[AccessToken] 返回内容非有效 JSON（可能被站点验证页拦截，请检查网络或代理设置）');
-          accountLoginStatus = LoginStatus.failed;
-          notifyListeners();
-          return false;
+      try {
+        final decoded = jsonDecode(trimmed);
+        if (decoded is Map) {
+          return Map<String, dynamic>.from(decoded);
         }
+      } catch (_) {
+        return null;
+      }
+    }
 
-        final String accessToken = responseData["access_token"] as String;
-        final int expiresIn = responseData["expires_in"] is int
-          ? responseData["expires_in"] as int
-          : int.tryParse('${responseData["expires_in"]}') ?? 0;
-        final String? refreshToken = responseData["refresh_token"]?.toString();
+    return null;
+  }
 
-        final isValid = await verifySessionValidity(
-          accessToken,
-          fallbackAction: (message) {
-            fallbackAction?.call('[verifySessionValidity] $message');
-          },
-        );
+  static bool isValidOAuthTokenMap(Map<String, dynamic>? data) {
+    if (data == null) return false;
+    final accessToken = data['access_token'];
+    return accessToken is String && accessToken.isNotEmpty;
+  }
 
-        if (isValid) {
-          loginedUserInformations
-            ..accessToken = accessToken
-            ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
-            ..refreshToken = refreshToken
-          ;
+  static bool isOfficialOAuthErrorMap(Map<String, dynamic>? data) {
+    return data != null && data['error'] != null;
+  }
 
-          updateLoginInformation(loginedUserInformations);
-          accountLoginStatus = LoginStatus.logined;
-          getNotifications();
-        } else {
-          logout();
-        }
+  static String extractOAuthErrorMessage(Map<String, dynamic> data) {
+    final description = data['error_description']?.toString().trim();
+    if (description != null && description.isNotEmpty) return description;
+    return data['error']?.toString() ?? 'OAuth 验证失败';
+  }
 
-        notifyListeners();
-        return isValid;
-      },
-      onError: (errorMessage) {
-        fallbackAction?.call('[AccessToken] $errorMessage');
-        accountLoginStatus = LoginStatus.failed;
-        notifyListeners();
-        return false;
+  Future<bool> applyOAuthTokenData(
+    Map<String, dynamic> tokenData, {
+    Function(String)? fallbackAction,
+  }) async {
+    final String accessToken = tokenData['access_token'] as String;
+    final int expiresIn = tokenData['expires_in'] is int
+      ? tokenData['expires_in'] as int
+      : int.tryParse('${tokenData['expires_in']}') ?? 0;
+    final String? refreshToken = tokenData['refresh_token']?.toString();
+
+    final isValid = await verifySessionValidity(
+      accessToken,
+      fallbackAction: (message) {
+        fallbackAction?.call('[verifySessionValidity] $message');
       },
     );
 
-  }
+    if (isValid) {
+      loginedUserInformations
+        ..accessToken = accessToken
+        ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
+        ..refreshToken = refreshToken
+      ;
 
-  Future<void> updateAccessToken(String? refreshToken) async {
-    if (refreshToken == null) return;
-
-    try{
-      await HttpApiClient.client.post(
-        BangumiWebUrls.oAuthToken,
-        data: BangumiQuerys.refreshTokenQuery(refreshToken),
-      ).then((response) {
-          final responseData = response.data;
-
-          if (response.statusCode == HttpStatus.ok && responseData is Map && responseData["access_token"] is String) {
-            final int expiresIn = responseData["expires_in"] is int
-              ? responseData["expires_in"] as int
-              : int.tryParse('${responseData["expires_in"]}') ?? 0;
-
-            debugPrint(
-              "[LoginSession] session update succ, ${DateTime.fromMillisecondsSinceEpoch((loginedUserInformations.expiredTime ?? 0) * 1000)} => "
-              "${DateTime.now().add(Duration(seconds: expiresIn))}"
-            );
-
-            loginedUserInformations
-              ..accessToken = responseData["access_token"] as String
-              ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
-              ..refreshToken = responseData["refresh_token"]?.toString()
-            ;
-            updateLoginInformation(loginedUserInformations);
-
-          }
-
-          else {
-            debugPrint("update fail. token may already expired or response invalid");
-            launchUrlString(BangumiWebUrls.webAuthPage());
-          }
-        });
+      updateLoginInformation(loginedUserInformations);
+      accountLoginStatus = LoginStatus.logined;
+      getNotifications();
+    } else {
+      logout();
     }
 
-    on DioException catch(e){
+    notifyListeners();
+    return isValid;
+  }
+
+  Future<bool> getAccessToken(
+    String code, {
+    Future<Map<String, dynamic>?> Function(
+      String tokenUrl,
+      Map<String, dynamic> requestBody,
+    )? onNeedWebViewVerify,
+    Function(String)? fallbackAction,
+  }) async {
+    final String tokenUrl = BangumiWebUrls.oAuthToken;
+    final Map<String, dynamic> requestBody = BangumiQuerys.getAccessTokenQuery(code);
+
+    bool needWebViewFallback = false;
+
+    try {
+      final response = await HttpApiClient.client.post(
+        tokenUrl,
+        data: requestBody,
+        options: BangumiAPIUrls.bangumiAccessOption(),
+      );
+
+      final parsedJson = parseOAuthJsonMap(response.data);
+
+      if (isValidOAuthTokenMap(parsedJson)) {
+        return await applyOAuthTokenData(parsedJson!, fallbackAction: fallbackAction);
+      }
+
+      if (isOfficialOAuthErrorMap(parsedJson)) {
+        fallbackAction?.call('[AccessToken] ${extractOAuthErrorMessage(parsedJson!)}');
+        accountLoginStatus = LoginStatus.failed;
+        notifyListeners();
+        return false;
+      }
+
+      // 返回 2xx 但并非官方 OAuth JSON（例如镜像站返回 HTML 验证页）
+      needWebViewFallback = true;
+    }
+
+    on DioException catch (e) {
+      final errorJson = parseOAuthJsonMap(e.response?.data);
+
+      if (isOfficialOAuthErrorMap(errorJson)) {
+        fallbackAction?.call('[AccessToken] ${extractOAuthErrorMessage(errorJson!)}');
+        accountLoginStatus = LoginStatus.failed;
+        notifyListeners();
+        return false;
+      }
+
+      final int? statusCode = e.response?.statusCode;
+      final bool isHtmlChallenge = e.response?.data is String &&
+        statusCode != null &&
+        (statusCode == HttpStatus.forbidden || statusCode == HttpStatus.serviceUnavailable || statusCode == HttpStatus.tooManyRequests);
+
+      if (isHtmlChallenge) {
+        needWebViewFallback = true;
+      }
+
+      else {
+        fallbackAction?.call('[AccessToken] ${statusCode ?? ''} ${extractDioException(e)}'.trim());
+        accountLoginStatus = LoginStatus.failed;
+        notifyListeners();
+        return false;
+      }
+    }
+
+    catch (e) {
+      fallbackAction?.call('[AccessToken] 请求处理异常: $e');
+      accountLoginStatus = LoginStatus.failed;
+      notifyListeners();
+      return false;
+    }
+
+    if (needWebViewFallback && onNeedWebViewVerify != null) {
+      final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
+
+      if (isValidOAuthTokenMap(webViewResult)) {
+        return await applyOAuthTokenData(webViewResult!, fallbackAction: fallbackAction);
+      }
+
+      if (isOfficialOAuthErrorMap(webViewResult)) {
+        fallbackAction?.call('[AccessToken] ${extractOAuthErrorMessage(webViewResult!)}');
+        accountLoginStatus = LoginStatus.failed;
+        notifyListeners();
+        return false;
+      }
+
+      fallbackAction?.call('[AccessToken] 已取消站点验证或未获取到官方 OAuth 令牌');
+      accountLoginStatus = LoginStatus.failed;
+      notifyListeners();
+      return false;
+    }
+
+    fallbackAction?.call('[AccessToken] 返回内容非有效 JSON（可能被站点验证页拦截，请检查网络或代理设置）');
+    accountLoginStatus = LoginStatus.failed;
+    notifyListeners();
+    return false;
+  }
+
+  Future<void> updateAccessToken(
+    String? refreshToken, {
+    Future<Map<String, dynamic>?> Function(
+      String tokenUrl,
+      Map<String, dynamic> requestBody,
+    )? onNeedWebViewVerify,
+  }) async {
+    if (refreshToken == null) return;
+
+    final String tokenUrl = BangumiWebUrls.oAuthToken;
+    final Map<String, dynamic> requestBody = BangumiQuerys.refreshTokenQuery(refreshToken);
+
+    void applyRefreshedToken(Map<String, dynamic> responseData) {
+      final int expiresIn = responseData['expires_in'] is int
+        ? responseData['expires_in'] as int
+        : int.tryParse('${responseData['expires_in']}') ?? 0;
+
+      debugPrint(
+        "[LoginSession] session update succ, ${DateTime.fromMillisecondsSinceEpoch((loginedUserInformations.expiredTime ?? 0) * 1000)} => "
+        "${DateTime.now().add(Duration(seconds: expiresIn))}"
+      );
+
+      loginedUserInformations
+        ..accessToken = responseData['access_token'] as String
+        ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
+        ..refreshToken = responseData['refresh_token']?.toString()
+      ;
+      updateLoginInformation(loginedUserInformations);
+    }
+
+    try {
+      final response = await HttpApiClient.client.post(
+        tokenUrl,
+        data: requestBody,
+      );
+
+      final parsedJson = parseOAuthJsonMap(response.data);
+
+      if (response.statusCode == HttpStatus.ok && isValidOAuthTokenMap(parsedJson)) {
+        applyRefreshedToken(parsedJson!);
+        return;
+      }
+
+      if (!isOfficialOAuthErrorMap(parsedJson) && onNeedWebViewVerify != null) {
+        final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
+
+        if (isValidOAuthTokenMap(webViewResult)) {
+          applyRefreshedToken(webViewResult!);
+          return;
+        }
+      }
+
+      debugPrint("update fail. token may already expired or response invalid");
+      launchUrlString(BangumiWebUrls.webAuthPage());
+    }
+
+    on DioException catch (e) {
+      final int? statusCode = e.response?.statusCode;
+      final bool isHtmlChallenge = e.response?.data is String &&
+        parseOAuthJsonMap(e.response?.data) == null &&
+        statusCode != null &&
+        (statusCode == HttpStatus.forbidden || statusCode == HttpStatus.serviceUnavailable || statusCode == HttpStatus.tooManyRequests);
+
+      if (isHtmlChallenge && onNeedWebViewVerify != null) {
+        final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
+
+        if (isValidOAuthTokenMap(webViewResult)) {
+          applyRefreshedToken(webViewResult!);
+          return;
+        }
+      }
+
       debugPrint("[UpdateToken] ${e.response?.statusCode} error:${e.message}");
     }
   }
