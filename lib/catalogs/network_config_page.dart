@@ -248,7 +248,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                     color:
                                     isProxyMode ?
                                     getCurrentThemeColor(context).withValues(alpha: 0.3) :
-                                    (judgeDarknessMode(context) ? Colors.grey.shade700 : Colors.grey)
+                                    (judgeDarknessMode(context) ? Colors.grey.shade700 : Colors.grey.shade400)
                                   ),
 
                                   child: Column(
@@ -371,7 +371,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                   value: isMirrorMode,
                                   onChanged: (status) {
                                     toggleMirrorMode(status);
-                                    showRequestSnackBar(message: '切换后请重新启动app以完整生效');
+                                    showRequestSnackBar(message: '切换后请重新启动app以完整生效', requestStatus: true, backgroundColor: getCurrentThemeColor(context));
                                   },
                                 ),
                               ),
@@ -419,7 +419,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                     color:
                                     isMirrorMode
                                       ? getCurrentThemeColor(context).withValues(alpha: 0.3)
-                                      : (judgeDarknessMode(context) ? Colors.grey.shade700 : Colors.grey),
+                                      : (judgeDarknessMode(context) ? Colors.grey.shade700 : Colors.grey.shade400),
                                     child: Padding(
                                       padding: PaddingV6,
                                       child: Column(
