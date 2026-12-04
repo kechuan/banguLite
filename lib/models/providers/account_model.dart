@@ -153,8 +153,23 @@ class AccountModel extends ChangeNotifier {
       data: BangumiQuerys.getAccessTokenQuery(code),
       userContentActionType: UserContentActionType.post,
       onSuccess: (response) async {
+        final responseData = response.data;
+
+        if (responseData is! Map || responseData["access_token"] is! String) {
+          fallbackAction?.call('[AccessToken] 返回内容非有效 JSON（可能被站点验证页拦截，请检查网络或代理设置）');
+          accountLoginStatus = LoginStatus.failed;
+          notifyListeners();
+          return false;
+        }
+
+        final String accessToken = responseData["access_token"] as String;
+        final int expiresIn = responseData["expires_in"] is int
+          ? responseData["expires_in"] as int
+          : int.tryParse('${responseData["expires_in"]}') ?? 0;
+        final String? refreshToken = responseData["refresh_token"]?.toString();
+
         final isValid = await verifySessionValidity(
-          response.data["access_token"],
+          accessToken,
           fallbackAction: (message) {
             fallbackAction?.call('[verifySessionValidity] $message');
           },
@@ -162,9 +177,9 @@ class AccountModel extends ChangeNotifier {
 
         if (isValid) {
           loginedUserInformations
-            ..accessToken = response.data["access_token"]
-            ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + (response.data["expires_in"] as int)
-            ..refreshToken = response.data["refresh_token"]
+            ..accessToken = accessToken
+            ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
+            ..refreshToken = refreshToken
           ;
 
           updateLoginInformation(loginedUserInformations);
@@ -195,23 +210,29 @@ class AccountModel extends ChangeNotifier {
         BangumiWebUrls.oAuthToken,
         data: BangumiQuerys.refreshTokenQuery(refreshToken),
       ).then((response) {
-          if (response.statusCode == HttpStatus.ok) {
+          final responseData = response.data;
+
+          if (response.statusCode == HttpStatus.ok && responseData is Map && responseData["access_token"] is String) {
+            final int expiresIn = responseData["expires_in"] is int
+              ? responseData["expires_in"] as int
+              : int.tryParse('${responseData["expires_in"]}') ?? 0;
+
             debugPrint(
               "[LoginSession] session update succ, ${DateTime.fromMillisecondsSinceEpoch((loginedUserInformations.expiredTime ?? 0) * 1000)} => "
-              "${DateTime.now().add(Duration(seconds: response.data["expires_in"]))}"
+              "${DateTime.now().add(Duration(seconds: expiresIn))}"
             );
 
             loginedUserInformations
-              ..accessToken = response.data["access_token"]
-              ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + (response.data["expires_in"] as int)
-              ..refreshToken = response.data["refresh_token"]
+              ..accessToken = responseData["access_token"] as String
+              ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
+              ..refreshToken = responseData["refresh_token"]?.toString()
             ;
             updateLoginInformation(loginedUserInformations);
 
           }
 
           else {
-            debugPrint("update fail. token may already expired");
+            debugPrint("update fail. token may already expired or response invalid");
             launchUrlString(BangumiWebUrls.webAuthPage());
           }
         });

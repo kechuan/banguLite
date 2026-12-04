@@ -101,6 +101,9 @@ class BangumiAuthPage extends StatelessWidget {
                     '[center]本软件支持 [color=F1A8D6]Bangumi[/color] 登录,登录后即可透过本软件管理你的 [color=F1A8D6]Bangumi[/color] 账号,用于执行发帖、回帖、点赞、收藏等操作。[/center]\n'
                     '[center]当然即使 [b]不登录[/b]，你依旧可以像浏览未登录情况下的 [color=F1A8D6]Bangumi[/color] 网站一样使用本软件。[/center]'
                     '[center][s]除非访问API的服务炸了。[/s][/center]'
+                    '\n\n'
+
+                    '[center][b]注意 OAuth登录与回帖一样 是需要走官方链路的 因此一些镜像站可能会有不一样的OAuth请求方式需要手动进行操作[/b][/center]'
                     ,
                     stylesheet: BBStylesheet(
                       tags: allEffectTag,

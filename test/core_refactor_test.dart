@@ -61,6 +61,30 @@ class TestIndexModel extends IndexModel {
 
 class DirectHttpOverrides extends HttpOverrides {}
 
+class StaticHtmlResponseAdapter implements HttpClientAdapter {
+  StaticHtmlResponseAdapter(this.htmlBody);
+
+  final String htmlBody;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(
+      htmlBody,
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class HangingCancelAdapter implements HttpClientAdapter {
   final Completer<void> requestStarted = Completer<void>();
   bool wasCancelled = false;
@@ -571,7 +595,8 @@ void main() {
       expect(BangumiAPIUrls.baseResourceUrl, 'https://lain.bgm.lat');
       expect(BangumiWebUrls.baseUrl, 'https://bgm.lat');
       expect(BangumiWebUrls.relativeUrl, 'https://bgm.lat');
-      expect(BangumiWebUrls.oAuth, 'https://bgm.lat/oauth/authorize');
+      expect(BangumiWebUrls.oAuth, 'https://bgm.tv/oauth/authorize');
+      expect(BangumiWebUrls.oAuthToken, 'https://bgm.tv/oauth/access_token');
       expect(
         BangumiWebUrls.turnstileAuth(),
         'https://next.bgm.tv/p1/turnstile?redirect_uri=bangulite://turnstile/callback',
@@ -1089,6 +1114,29 @@ void main() {
       expect(epModel.requestCancelToken.isCancelled, isTrue);
       expect(hangingAdapter.wasCancelled, isTrue);
       expect(() => epModel.notifyListeners(), returnsNormally);
+    });
+
+    test('AccountModel.getAccessToken handles non-JSON HTML 200 challenge gracefully', () async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      HttpApiClient.client.httpClientAdapter = StaticHtmlResponseAdapter(
+        '<!doctype html><title>正在确认你是不是机器人！</title>',
+      );
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+      });
+
+      final accountModel = AccountModel();
+      String? receivedError;
+
+      final result = await accountModel.getAccessToken(
+        'fake-code',
+        fallbackAction: (message) => receivedError = message,
+      );
+
+      expect(result, isFalse);
+      expect(accountModel.accountLoginStatus, LoginStatus.failed);
+      expect(receivedError, contains('非有效 JSON'));
     });
   });
 }

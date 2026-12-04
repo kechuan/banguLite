@@ -287,8 +287,9 @@ class BangumiWebUrls{
     return '${BangumiWebUrls.oAuth}?$authParams';
   }
 
-  static String get oAuth => '$relativeUrl/oauth/authorize';
-  static String get oAuthToken => '$relativeUrl/oauth/access_token';
+  // OAuth 授权与令牌接口涉及账号凭据且镜像主站（如 bgm.lat）启用了 Anubis 浏览器反爬验证，非浏览器请求会返回 200 HTML 验证页，因此固定走官方域名
+  static String get oAuth => '${BangumiHostConfig.officialRelativeUrl}/oauth/authorize';
+  static String get oAuthToken => '${BangumiHostConfig.officialRelativeUrl}/oauth/access_token';
 
   // Cloudflare Turnstile sitekey 绑定官方域名，且镜像站反代脚本/Rocket Loader 会导致验证框白屏，因此固定走官方 next 域名
   static String turnstileAuth() =>
