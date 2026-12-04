@@ -53,7 +53,7 @@ class NewUpdateDialog extends StatelessWidget {
 
             ValueListenableBuilder(
               valueListenable: updateClient.progressNotifier,
-              builder: (_, progress, __) {
+              builder: (_, progress, _) {
                 return Stack(
                   children: [
 

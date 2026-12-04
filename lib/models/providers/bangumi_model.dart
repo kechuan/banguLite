@@ -7,23 +7,38 @@ import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 
 
-class BangumiModel extends ChangeNotifier {
-  BangumiModel({
-    required this.subjectID,
-    this.bangumiDetails
-  });
-
-  int subjectID = 0;
-
-  BangumiDetails? bangumiDetails;
+class BangumiModel({
+  required var int subjectID,
+  var BangumiDetails? bangumiDetails,
+}) extends ChangeNotifier {
 
   Color? bangumiThemeColor;
   Color? imageColor;
 
+  bool isDisposed = false;
+  final CancelToken requestCancelToken = CancelToken();
+
   Future<void>? loadingDetailsFuture;
 
+  @override
+  void notifyListeners() {
+    if (isDisposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    isDisposed = true;
+
+    if (!requestCancelToken.isCancelled) {
+      requestCancelToken.cancel('BangumiModel disposed');
+    }
+
+    super.dispose();
+  }
+
   Future<void> loadDetails({bool? isRefresh}) {
-    if (subjectID == 0) return Future.value();
+    if (isDisposed || subjectID == 0) return Future.value();
 
     if (bangumiDetails?.summary?.isNotEmpty == true && isRefresh != true) {
       return Future.value();
@@ -44,8 +59,15 @@ class BangumiModel extends ChangeNotifier {
   }
 
   Future<void> requestDetails() async {
+    if (isDisposed) return;
+
     try {
-      final detailInformation = await HttpApiClient.client.get("${BangumiAPIUrls.subject}/$subjectID");
+      final detailInformation = await HttpApiClient.client.get(
+        "${BangumiAPIUrls.subject}/$subjectID",
+        cancelToken: requestCancelToken,
+      );
+
+      if (isDisposed) return;
 
       if (detailInformation.data != null) {
         bangumiDetails = loadDetailsData(detailInformation.data, detailFlag: true);
@@ -54,11 +76,14 @@ class BangumiModel extends ChangeNotifier {
     }
 
     on DioException catch (e) {
+      if (CancelToken.isCancel(e) || isDisposed) return;
+
       debugPrint("[BangumiModel] loadDetails error: $e");
     }
   }
 
   void getThemeColor(Color imageProviderColor,{bool? darkMode}){
+    if (isDisposed) return;
 
     if(!AppThemeColor.values.any((currentTheme) => currentTheme.color == imageProviderColor)){
       imageColor ??= imageProviderColor;

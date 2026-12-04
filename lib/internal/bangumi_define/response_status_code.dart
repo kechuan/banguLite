@@ -1,5 +1,8 @@
 
-enum BangumiResponseStatusCode {
+enum BangumiResponseStatusCode(
+  final int code,
+  final String description,
+) {
   //Request Error
   badRequest(400,"请求格式错误"),
   unauthorized(401,"账号未验证身份"),
@@ -12,10 +15,5 @@ enum BangumiResponseStatusCode {
 
   unknown(0,"未知")
   ;
-
-  final int code;
-  final String description;
-
-  const BangumiResponseStatusCode(this.code,this.description);
 }
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:app_links/app_links.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
 import 'package:bangu_lite/internal/request_client.dart';
@@ -10,25 +11,24 @@ Future<void> registerWindowDeepLink(String scheme) async {
   String appPath = Platform.resolvedExecutable;
 
   String protocolRegKey = 'Software\\Classes\\$scheme';
+  const protocolCmdRegKey = 'shell\\open\\command';
 
-  RegistryValue protocolRegValue = const RegistryValue.string(
-    'URL Protocol',
-    '',
-  );
+  final regKey = CURRENT_USER.create(protocolRegKey);
 
-  String protocolCmdRegKey = 'shell\\open\\command';
-  RegistryValue protocolCmdRegValue = RegistryValue.string(
-    '',
-    '"$appPath" "%1"',
-  );
-
-  final regKey = Registry.currentUser.createKey(protocolRegKey);
-  final cmdKey = regKey.createKey(protocolCmdRegKey);
   try {
-    regKey.createValue(protocolRegValue);
-    cmdKey.createValue(protocolCmdRegValue);
-  } finally {
-    cmdKey.close();
+    regKey.setValue('URL Protocol', const RegistryValue.string(''));
+
+    final cmdKey = regKey.create(protocolCmdRegKey);
+    try {
+      cmdKey.setValue('', RegistryValue.string('"$appPath" "%1"'));
+    } 
+
+    finally {
+      cmdKey.close();
+    }
+  } 
+
+  finally {
     regKey.close();
   }
 }
@@ -58,7 +58,7 @@ bool handleLink(Uri uri) {
   debugPrint("listenAPPLink: $uri");
 
   if (uri.host == APPInformationRepository.bangumiOAuthCallbackUri.host &&
-      uri.path == APPInformationRepository.bangumiOAuthCallbackUri.path) {
+    uri.path == APPInformationRepository.bangumiOAuthCallbackUri.path) {
     if (uri.queryParameters["client_id"] == APPInformationRepository.bangumiAPPID) {
       bus.emitLoginRoute(uri.toString());
       return true;

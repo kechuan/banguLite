@@ -314,12 +314,7 @@ class BangumiTimelineTile extends StatelessWidget{
   }
 }
 
-class BangumiTimelineTileUIConfig {
-  BangumiTimelineTileUIConfig({
-    this.isRecordMode,
-    this.onInterception,
-  });
-
-  bool? isRecordMode;
-  bool Function()? onInterception;
-}
+class BangumiTimelineTileUIConfig({
+  var bool? isRecordMode,
+  var bool Function()? onInterception,
+});

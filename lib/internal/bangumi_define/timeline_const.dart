@@ -44,7 +44,10 @@ const List<dynamic> timelineEnums = [
   TimelineCatDoujin.values,
 ];
 
-enum TimelineCat {
+enum TimelineCat(
+  final int value,
+  final String catName,
+) {
 
   Daily(1,"日常行为"),
   Wiki(2,"维基操作"),
@@ -56,17 +59,14 @@ enum TimelineCat {
   Mono(8,"人物"),
   Doujin(9,"天窗");
 
-  final int value;
-  final String catName;
-
   int getValue(TimelineCat timelineCatType) => timelineCatType.value;
   TimelineCat fromValue(int value) => TimelineCat.values.elementAt(value-1);
-  
-
-  const TimelineCat(this.value,this.catName);
 }
 
-enum TimelineCatDaily {
+enum TimelineCatDaily(
+  final int value,
+  final String actionName,
+) {
 
   MysteriousAction(0, "神秘的行动"),
   Register(1, "注册Bangumi"),
@@ -74,13 +74,12 @@ enum TimelineCatDaily {
   JoinGroup(3, "加入小组"),
   CreateGroup(4, "创建小组"),
   JoinParadise(5, "加入乐园");
-
-  final int value;
-  final String actionName;
-  const TimelineCatDaily(this.value, this.actionName);
 }
 
-enum TimelineCatWiki {
+enum TimelineCatWiki(
+  final int value,
+  final String actionName,
+) {
 
   AddBook(1, "添加了新书"),
   AddAnime(2, "添加了新动画"),
@@ -88,13 +87,12 @@ enum TimelineCatWiki {
   AddGame(4, "添加了新游戏"),
   AddBookSeries(5, "添加了新图书系列"),
   AddMovie(6, "添加了新影视");
-
-  final int value;
-  final String actionName;
-  const TimelineCatWiki(this.value, this.actionName);
 }
 
-enum TimelineCatSubjectSingle {
+enum TimelineCatSubjectSingle(
+  final int value,
+  final String actionName,
+) {
   
   WantToRead(1, "想读"),
   WantToWatch(2, "想看"),
@@ -110,48 +108,42 @@ enum TimelineCatSubjectSingle {
   Playing(12, "在玩"),
   OnHold(13, "搁置了"),
   Dropped(14, "抛弃了");
-
-  final int value;
-  final String actionName;
-  const TimelineCatSubjectSingle(this.value, this.actionName);
-
-  
 }
 
-enum TimelineCatProgress {
+enum TimelineCatProgress(
+  final int value,
+  final String actionName,
+) {
 
   Completed(0, "完成"),
   WantToWatch(1, "想看"),
   Watched(2, "看过"),
   Dropped(3, "抛弃");
-
-  final int value;
-  final String actionName;
-  const TimelineCatProgress(this.value, this.actionName);
 }
 
-enum TimelineCatStatus {
+enum TimelineCatStatus(
+  final int value,
+  final String actionName,
+) {
 
   UpdateSignature(0, "更新签名"),
   Comment(1, "时间线吐槽"),
   ChangeNickname(2, "修改昵称");
-
-  final int value;
-  final String actionName;
-  const TimelineCatStatus(this.value, this.actionName);
 }
 
-enum TimelineCatMono {
+enum TimelineCatMono(
+  final int value,
+  final String actionName,
+) {
 
   Created(0, "创建收藏"),
   Collected(1, "增加收藏");
-
-  final int value;
-  final String actionName;
-  const TimelineCatMono(this.value, this.actionName);
 }
 
-enum TimelineCatDoujin {
+enum TimelineCatDoujin(
+  final int value,
+  final String actionName,
+) {
 
   AddWork(0, "添加作品"),
   CollectWork(1, "收藏作品"),
@@ -159,9 +151,5 @@ enum TimelineCatDoujin {
   FollowClub(3, "关注社团"),
   FollowEvent(4, "关注活动"),
   JoinEvent(5, "参加活动");
-
-  final int value;
-  final String actionName;
-  const TimelineCatDoujin(this.value, this.actionName);
 }
 

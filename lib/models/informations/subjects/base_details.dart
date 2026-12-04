@@ -14,30 +14,19 @@ abstract class BaseDetails {
 }
 
 /// 作用目标Content: [Topic]/[Blog] 这种单人开题 ...肯定拥有的属性
-class ContentDetails extends BaseDetails {
-  ContentDetails({
-    super.detailID,
-    this.firstPostID,
-    this.contentTitle,
-    this.content,
-    this.createdTime,
-    this.updatedTime,
-    this.state,
-    this.contentReactions,
-    this.contentRepliedComment,
-  });
-
-  int? firstPostID;
-  String? contentTitle;
-  String? content;
-  int? createdTime;
-  int? updatedTime;
-  int? state;
+class ContentDetails({
+  super.detailID,
+  var int? firstPostID,
+  var String? contentTitle,
+  var String? content,
+  var int? createdTime,
+  var int? updatedTime,
+  var int? state,
+  var Map<int, Set<String>>? contentReactions,
+  var List<EpCommentDetails>? contentRepliedComment,
+}) extends BaseDetails {
 
   UserInformation? userInformation;
-
-  Map<int,Set<String>>? contentReactions;
-  List<EpCommentDetails>? contentRepliedComment;
 
   factory ContentDetails.empty() => ContentDetails(detailID: 0);
 

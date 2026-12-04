@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bangu_lite/catalogs/index/bangumi_index_page.dart';
 import 'package:bangu_lite/catalogs/index/settings_page.dart';
 import 'package:bangu_lite/catalogs/network_config_page.dart';
 import 'package:bangu_lite/catalogs/subject/bangumi_general_content_page.dart';
@@ -25,16 +26,24 @@ import 'package:bangu_lite/models/informations/subjects/group_topic_details.dart
 import 'package:bangu_lite/models/informations/subjects/topic_details.dart';
 import 'package:bangu_lite/models/informations/subjects/topic_info.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
+import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/bangumi_model.dart';
+import 'package:bangu_lite/models/providers/calendar_model.dart';
 import 'package:bangu_lite/models/providers/comment_model.dart';
 import 'package:bangu_lite/models/providers/ep_model.dart';
 import 'package:bangu_lite/models/providers/history_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
 import 'package:bangu_lite/models/providers/topic_model.dart';
+import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/models/state/async_state.dart';
+import 'package:bangu_lite/widgets/components/transition_container.dart';
+import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/star_button.dart';
+import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -51,6 +60,39 @@ class TestIndexModel extends IndexModel {
 }
 
 class DirectHttpOverrides extends HttpOverrides {}
+
+class HangingCancelAdapter implements HttpClientAdapter {
+  final Completer<void> requestStarted = Completer<void>();
+  bool wasCancelled = false;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) {
+    if (!requestStarted.isCompleted) {
+      requestStarted.complete();
+    }
+
+    final completer = Completer<ResponseBody>();
+
+    cancelFuture?.whenComplete(() {
+      wasCancelled = true;
+
+      if (!completer.isCompleted) {
+        completer.completeError(
+          DioException.requestCancelled(requestOptions: options, reason: 'cancelled'),
+        );
+      }
+    });
+
+    return completer.future;
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 
 void main() {
@@ -588,11 +630,17 @@ void main() {
         HiveBoxKey.starBangumisDataBase,
         bytes: Uint8List(0),
       );
+      MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
+        HiveBoxKey.loginUserDataBase,
+        bytes: Uint8List(0),
+      );
+      MyHive.downloadDir = null;
     });
 
     tearDownAll(() async {
       await MyHive.historySurfDataBase.close();
       await MyHive.starBangumisDataBase.close();
+      await MyHive.loginUserDataBase.close();
     });
 
     testWidgets('SettingsPage renders without ListTile hidden-background error', (tester) async {
@@ -840,7 +888,14 @@ void main() {
       final scaffoldTheme = Theme.of(tester.element(find.byType(Scaffold)));
       expect(
         scaffoldTheme.scaffoldBackgroundColor,
-        convertFineTuneColor(Colors.teal, lumiScaleType: ScaleType.min),
+        scaffoldTheme.colorScheme.surface,
+      );
+      final contentAppbar = tester.widget<BangumiContentAppbar>(
+        find.byType(BangumiContentAppbar),
+      );
+      expect(
+        contentAppbar.surfaceColor,
+        convertFineTuneColor(Colors.teal, lumiScaleType: ScaleType.min).withValues(alpha: 0.6),
       );
     });
 
@@ -912,6 +967,128 @@ void main() {
       expect(find.text('抛弃'), findsWidgets);
       expect(find.text('弃坑原因'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('BangumiIndexPage cold start with expired token logs out after first frame without build error', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+
+      final indexModel = TestIndexModel();
+      indexModel.userConfig.isUpdateAlert = false;
+
+      final calendarModel = CalendarModel()
+        ..loadingCalendarFuture = Future<void>.value();
+      final timelineFlowModel = TimelineFlowModel();
+      final accountModel = AccountModel();
+      final userModel = UserModel();
+
+      int notifyCount = 0;
+      accountModel.addListener(() {
+        notifyCount += 1;
+      });
+
+      final expiredInfo = getDefaultLoginedUserInformations()
+        ..accessToken = 'expired-token'
+        ..refreshToken = 'expired-refresh'
+        ..expiredTime = 1000;
+
+      await MyHive.loginUserDataBase.put('loginUserInformations', expiredInfo);
+
+      addTearDown(() async {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        AccountModel.loginedUserInformations = getDefaultLoginedUserInformations();
+        await MyHive.loginUserDataBase.clear();
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<IndexModel>.value(value: indexModel),
+            ChangeNotifierProvider<CalendarModel>.value(value: calendarModel),
+            ChangeNotifierProvider<TimelineFlowModel>.value(value: timelineFlowModel),
+            ChangeNotifierProvider<AccountModel>.value(value: accountModel),
+            ChangeNotifierProvider<UserModel>.value(value: userModel),
+          ],
+          child: MaterialApp(
+            scaffoldMessengerKey: scaffoldMessengerKey,
+            home: const BangumiIndexPage(),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(accountModel.accountLoginStatus, LoginStatus.logout);
+      expect(AccountModel.loginedUserInformations.accessToken, isNull);
+      expect(notifyCount, 1);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('TransitionContainer opens UnVisibleResponse without missing Material error', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 200,
+                height: 200,
+                child: TransitionContainer(
+                  builder: (_, openAction) {
+                    return UnVisibleResponse(
+                      containedInkWell: true,
+                      onTap: openAction,
+                      child: const ListTile(title: Text('Open Subject')),
+                    );
+                  },
+                  next: const Scaffold(body: Text('Subject Detail')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Subject'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Subject Detail'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Model dispose lifecycle', () {
+    test('EpModel cancels in-flight getEpsInformation request and suppresses notifyListeners after dispose', () async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      final hangingAdapter = HangingCancelAdapter();
+      HttpApiClient.client.httpClientAdapter = hangingAdapter;
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+      });
+
+      final epModel = EpModel(subjectID: 40404, selectedEp: 1);
+      final inFlightFuture = epModel.getEpsInformationCompleter?.future;
+
+      expect(inFlightFuture, isNotNull);
+      await hangingAdapter.requestStarted.future;
+      expect(epModel.requestCancelToken.isCancelled, isFalse);
+
+      epModel.dispose();
+
+      await inFlightFuture;
+
+      expect(epModel.isDisposed, isTrue);
+      expect(epModel.requestCancelToken.isCancelled, isTrue);
+      expect(hangingAdapter.wasCancelled, isTrue);
+      expect(() => epModel.notifyListeners(), returnsNormally);
     });
   });
 }

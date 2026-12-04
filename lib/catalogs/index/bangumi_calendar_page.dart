@@ -58,7 +58,8 @@ class _BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage> with
   }
 
   void carouselSpinTimer() {
-    if (carouselTimer != null) { carouselTimer?.cancel();
+    if (carouselTimer != null) {
+      carouselTimer?.cancel();
     }
     carouselTimer = generateScrollList();
   }
@@ -320,7 +321,7 @@ class _BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage> with
 
                                       ValueListenableBuilder(
                                         valueListenable: transitionalSeasonNotifier,
-                                        builder: (_, noticeStatus, __) {
+                                        builder: (_, noticeStatus, _) {
                                           return Offstage(
                                             offstage: !judgeTransitionalSeason() || noticeStatus,
                                             child: Transform.translate( 
@@ -383,7 +384,7 @@ class _BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage> with
                                     builder: (_, weekDayOffstage, child) {
                                       return SizedBox(
                                         height: !weekDayOffstage ? 133 : 73,
-                                        child: child!
+                                        child: child
                                       );
                                     },
                                     child: Column(

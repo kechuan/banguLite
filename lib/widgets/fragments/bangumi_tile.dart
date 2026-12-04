@@ -149,18 +149,11 @@ class BangumiListTile extends StatelessWidget {
   }
 }
 
-class BangumiListTileConfig{
-  const BangumiListTileConfig({
-    this.trailing,
-    this.subtitle,
-    this.onTap,
-  });
-
-  final Widget? trailing;
-  final Widget? subtitle;
-  final void Function()? onTap;
-
-}
+class const BangumiListTileConfig({
+  final Widget? trailing,
+  final Widget? subtitle,
+  final void Function()? onTap,
+});
 
 class BangumiGridTile extends StatelessWidget {
   const BangumiGridTile({
@@ -181,7 +174,7 @@ class BangumiGridTile extends StatelessWidget {
           child: ScalableText(
             bangumiDetails.name ?? "loading",
             maxLines: 2,
-            style: const TextStyle(color: Colors.white),
+            style: TextStyle(color: Colors.white,fontFamilyFallback: convertSystemFontFamily()),
             overflow: TextOverflow.ellipsis,
           ),
         ),
@@ -224,16 +217,8 @@ class BangumiGridTile extends StatelessWidget {
   }
 }
 
-class BangumiGridTileConfig{
-  const BangumiGridTileConfig({
-    this.onTap,
-    this.imageUrl,
-    this.bangumiTitle,
-
-  });
-
-  final void Function()? onTap;
-  final String? imageUrl;
-  final String? bangumiTitle;
-
-}
+class const BangumiGridTileConfig({
+  final void Function()? onTap,
+  final String? imageUrl,
+  final String? bangumiTitle,
+});

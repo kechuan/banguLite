@@ -4,17 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:bangu_lite/internal/max_number_input_formatter.dart';
 
-class DateRangeSelect extends StatelessWidget {
-  const DateRangeSelect({
-    super.key,
-    required this.dateRangeEditingController,
-    this.initMonth,
-    this.onMonthChanged,
-  });
-
-  final TextEditingController dateRangeEditingController;
-  final int? initMonth;
-  final ValueChanged<int?>? onMonthChanged;
+class const DateRangeSelect({
+  super.key,
+  required final TextEditingController dateRangeEditingController,
+  final int? initMonth,
+  final ValueChanged<int?>? onMonthChanged,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

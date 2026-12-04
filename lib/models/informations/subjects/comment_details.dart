@@ -4,28 +4,18 @@ import 'package:bangu_lite/models/informations/subjects/base_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:dio/dio.dart';
 
-abstract class BaseComment {
-  BaseComment({
+abstract class BaseComment({
+  var int? commentID,
 
-    this.commentID,
-
-    // CommentDetails 实际上不需要这个字段 
-    // 但。。有些 通用的页面需要这个字段。而我不可能就为了这一个字段再开一个 特化的类
-    // 那就干脆直接填平好了
-    this.contentID,
-    this.userInformation,
-    this.comment,
-    this.commentTimeStamp,
-    this.commentReactions,
-  });
-
-  int? contentID;
-
-  int? commentID;
-  UserInformation? userInformation;
-  String? comment;
-  int? commentTimeStamp;
-  Map<int, Set<String>>? commentReactions;
+  // CommentDetails 实际上不需要这个字段 
+  // 但。。有些 通用的页面需要这个字段。而我不可能就为了这一个字段再开一个 特化的类
+  // 那就干脆直接填平好了
+  var int? contentID,
+  var UserInformation? userInformation,
+  var String? comment,
+  var int? commentTimeStamp,
+  var Map<int, Set<String>>? commentReactions,
+}) {
 
   factory BaseComment.empty(){
     throw UnimplementedError('factory should implemented in subclass');

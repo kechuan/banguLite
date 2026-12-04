@@ -150,12 +150,7 @@ class _BangumiCommentTileState extends State<BangumiCommentTile> {
   }
 }
 
-class BangumiCommentTileConfig{
-  const BangumiCommentTileConfig({
-    this.themeColor,
-    required this.contentID,
-  });
-
-  final Color? themeColor;
-  final int contentID;
-}
+class const BangumiCommentTileConfig({
+  final Color? themeColor,
+  required final int contentID,
+});

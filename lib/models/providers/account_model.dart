@@ -6,7 +6,6 @@ import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dar
 import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/services/bangumi_content_service.dart';
-import 'package:bangu_lite/internal/utils/extension.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/template.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
@@ -40,47 +39,56 @@ class AccountModel extends ChangeNotifier {
 
   }
 
-  /// 在 [BangumiCalendarPage] 的 initState 进行初始化
-  /// 因为 在 main 上面的 初始化时 无法获取到 materialAPP的 context 从而无法激活 [showRequestSnackBar]
-  void initModel(BuildContext context) async {
+  /// 在 [BangumiIndexPage] 首帧渲染完成后初始化
+  /// 避免在首帧 build 阶段同步触发 [notifyListeners]，并确保可以正常激活 [showRequestSnackBar]
+  Future<void> initModel(BuildContext context) async {
     loadUserDetail();
 
-    Duration overlapDuration = const Duration();
-    await loginedUserInformations.expiredTime?.let((it) async {
+    Duration overlapDuration = Duration.zero;
+    final int? expiredTime = loginedUserInformations.expiredTime;
 
-      overlapDuration = DateTime.fromMillisecondsSinceEpoch(it * 1000).difference(DateTime.now());
+    if (expiredTime != null) {
+      overlapDuration = DateTime.fromMillisecondsSinceEpoch(expiredTime * 1000).difference(DateTime.now());
 
       //效果还剩3天时自动刷新令牌
       if (overlapDuration < const Duration(days: 3) && overlapDuration > const Duration(minutes: 1)) {
         await updateAccessToken(loginedUserInformations.refreshToken);
       }
 
-      else if (overlapDuration < const Duration(days: 0)) {
+      else if (overlapDuration <= Duration.zero) {
         logout();
+
         if (context.mounted) {
-          showRequestSnackBar(backgroundColor: getCurrentThemeColor(context), message: "登录已过期", requestStatus: false);
+          showRequestSnackBar(
+            backgroundColor: getCurrentThemeColor(context),
+            message: "登录已过期",
+            requestStatus: false,
+          );
         }
 
         return;
       }
+    }
 
-    });
-
-    verifySessionValidity(
+    final bool status = await verifySessionValidity(
       loginedUserInformations.accessToken,
       fallbackAction: (message) {
-        showRequestSnackBar(backgroundColor: getCurrentThemeColor(context), message: message, requestStatus: false);
-      },
-    ).then((status) {
-
-        if (status) {
-          debugPrint("[Session Expired countDown] :${overlapDuration.inDays} Days ${(((overlapDuration.inHours / 24) % 1) * 24).toStringAsFixed(1)} Hours");
-          getNotifications();
-
+        if (context.mounted) {
+          showRequestSnackBar(
+            backgroundColor: getCurrentThemeColor(context),
+            message: message,
+            requestStatus: false,
+          );
         }
+      },
+    );
 
-        notifyListeners();
-      });
+    if (status) {
+      debugPrint("[Session Expired countDown] :${overlapDuration.inDays} Days ${(((overlapDuration.inHours / 24) % 1) * 24).toStringAsFixed(1)} Hours");
+      getNotifications();
+    }
+
+    notifyListeners();
   }
 
   void logout() {

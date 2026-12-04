@@ -47,17 +47,11 @@ bool isValidImageResponse(Response response) {
   return false;
 }
 
-class ImageHeaderCheckResult {
-  const ImageHeaderCheckResult({
-    this.information,
-    this.errorMessage,
-    this.shouldTryRangeGet = false,
-  });
-
-  final RequestByteInformation? information;
-  final String? errorMessage;
-  final bool shouldTryRangeGet;
-}
+class const ImageHeaderCheckResult({
+  final RequestByteInformation? information,
+  final String? errorMessage,
+  final bool shouldTryRangeGet = false,
+});
 
 Future<ImageHeaderCheckResult> checkImageHeader(
   String targetUrl, {

@@ -2,17 +2,11 @@ import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class BuildInfoBox extends StatelessWidget{
-
-  const BuildInfoBox({
-    super.key,
-    required this.informationList,
-    this.type = 2
-  });
-
-  final Map<String, dynamic> informationList;
-  final int? type;
-
+class const BuildInfoBox({
+  super.key,
+  required final Map<String, dynamic> informationList,
+  final int? type = 2,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

@@ -3,28 +3,17 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 /// 单个 Bangumi 镜像站信息（对应 bangumi.wiki/api/v1/mirrors 结构）
-class BangumiMirrorOption {
-  const BangumiMirrorOption({
-    required this.name,
-    required this.baseDomain,
-    required this.mainHost,
-    required this.apiHost,
-    required this.nextHost,
-    required this.lainHost,
-    this.note = '',
-    this.recommended = false,
-    this.isApiComplete = true,
-  });
-
-  final String name;
-  final String baseDomain;
-  final String mainHost;
-  final String apiHost;
-  final String nextHost;
-  final String lainHost;
-  final String note;
-  final bool recommended;
-  final bool isApiComplete;
+class const BangumiMirrorOption({
+  required final String name,
+  required final String baseDomain,
+  required final String mainHost,
+  required final String apiHost,
+  required final String nextHost,
+  required final String lainHost,
+  final String note = '',
+  final bool recommended = false,
+  final bool isApiComplete = true,
+}) {
 
   factory BangumiMirrorOption.fromDomain(
     String rawDomain, {

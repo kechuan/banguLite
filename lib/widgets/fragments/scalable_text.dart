@@ -1,20 +1,17 @@
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:flutter/material.dart';
 
-class ScalableText extends Text {
-  const ScalableText(
-    this.text, {
-      super.key,
-      super.maxLines,
-      super.overflow,
-      super.style,
-      super.textAlign,
-      super.strutStyle,
-      this.selectable = false
-    }) : super('');
-
-  final String text;
-  final bool selectable;
+class const ScalableText(
+  final String text, {
+  super.key,
+  super.maxLines,
+  super.overflow,
+  super.style,
+  super.textAlign,
+  super.strutStyle,
+  final bool selectable = false,
+}) extends Text {
+  this : super('');
 
   @override
   Widget build(BuildContext context) {

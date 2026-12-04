@@ -4,15 +4,11 @@ import 'package:bangu_lite/internal/lifecycle.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:flutter/material.dart';
 
-class AnimatedWaveFooter extends StatefulWidget {
-  const AnimatedWaveFooter({
-    super.key,
-    this.waveHeight,
-    this.painter
-  });
-
-  final double? waveHeight;
-  final Paint? painter;
+class const AnimatedWaveFooter({
+  super.key,
+  final double? waveHeight,
+  final Paint? painter,
+}) extends StatefulWidget {
 
   @override
   State<AnimatedWaveFooter> createState() => _AnimatedWaveFooterState();
@@ -82,24 +78,13 @@ class _AnimatedWaveFooterState extends LifecycleState<AnimatedWaveFooter> with S
   }
 }
 
-class WavePainter extends CustomPainter {
-
-  WavePainter({
-
-    required this.waveHeight,
-    required this.wavePainter,
-    this.animationProgress,
-    this.offsetX,
-    this.offsetY,
-
-  });
-
-  final double waveHeight;
-  final Paint wavePainter;
-  final double? animationProgress;
-
-  final double? offsetX;
-  final double? offsetY;
+class WavePainter({
+  required final double waveHeight,
+  required final Paint wavePainter,
+  final double? animationProgress,
+  final double? offsetX,
+  final double? offsetY,
+}) extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -34,7 +34,8 @@ class ContentInfo extends BaseInfo {
   /// 拦截注入
   Function()? loadInterceptionCallback;
 
-  factory ContentInfo.empty() => ContentInfo(id: 0);
+  //factory ContentInfo.empty() => ContentInfo(id: 0);
+  factory empty() => ContentInfo(id: 0);
 
   @override
   bool operator==(Object other) {

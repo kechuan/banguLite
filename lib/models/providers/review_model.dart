@@ -33,7 +33,7 @@ class ReviewModel extends BaseModel<int, ReviewInfo, BlogDetails>{
     }
   ) async {
 
-    if (selectedBlogID == 0 || selectedBlogID == -1) return;
+    if (isDisposed || selectedBlogID == 0 || selectedBlogID == -1) return;
 
     final responseList = await Future.wait(
       [
@@ -42,6 +42,8 @@ class ReviewModel extends BaseModel<int, ReviewInfo, BlogDetails>{
         loadBlogPhotos(selectedBlogID),
       ]
     );
+
+    if (isDisposed) return;
 
     final commentResponse = responseList[1] as Response;
     final photoResponse = responseList[2] as Response;
@@ -60,13 +62,21 @@ class ReviewModel extends BaseModel<int, ReviewInfo, BlogDetails>{
   }
 
   Future<Response> loadBlogComment(int blogID) async {
-    if (blogID == 0) return Response(requestOptions: RequestOptions());
+    if (isDisposed || blogID == 0) return Response(requestOptions: RequestOptions());
 
     try{
       return await HttpApiClient.client.get(
         BangumiAPIUrls.blogComment(blogID),
+        cancelToken: requestCancelToken,
         options: BangumiAPIUrls.bangumiAccessOption()
       );
+    }
+
+    on DioException catch(e){
+      if (CancelToken.isCancel(e) || isDisposed) return Response(requestOptions: RequestOptions());
+
+      debugPrint("[loadBlogComment] $blogID failed: $e");
+      return Response(requestOptions: RequestOptions());
     }
 
     catch(e){
@@ -76,13 +86,21 @@ class ReviewModel extends BaseModel<int, ReviewInfo, BlogDetails>{
   }
 
   Future<Response> loadBlogPhotos(int blogID) async {
-    if (blogID == 0) return Response(requestOptions: RequestOptions());
+    if (isDisposed || blogID == 0) return Response(requestOptions: RequestOptions());
 
     try{
       return await HttpApiClient.client.get(
         BangumiAPIUrls.blogPhotos(blogID),
+        cancelToken: requestCancelToken,
         options: BangumiAPIUrls.bangumiAccessOption()
       );
+    }
+
+    on DioException catch(e){
+      if (CancelToken.isCancel(e) || isDisposed) return Response(requestOptions: RequestOptions());
+
+      debugPrint("[loadBlogPhotos] $blogID failed: $e");
+      return Response(requestOptions: RequestOptions());
     }
 
     catch(e){

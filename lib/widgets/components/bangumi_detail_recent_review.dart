@@ -60,7 +60,7 @@ class _BangumiDetailRecentReviewState extends State<BangumiDetailRecentReview> w
                       const ScalableText("长评", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                       ValueListenableBuilder(
                         valueListenable: collapseStatusNotifier,
-                        builder: (_, topicCollapseStatus, __) => topicCollapseStatus ? const Icon(Icons.arrow_drop_down_outlined) : const Icon(Icons.arrow_drop_up_outlined)
+                        builder: (_, topicCollapseStatus, _) => topicCollapseStatus ? const Icon(Icons.arrow_drop_down_outlined) : const Icon(Icons.arrow_drop_up_outlined)
                       )
                     ],
                   ), 
@@ -111,7 +111,7 @@ class _BangumiDetailRecentReviewState extends State<BangumiDetailRecentReview> w
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: min(3, reviewModel.contentListData.length),
-                        separatorBuilder: (_, __) => const Divider(height: 1,),
+                        separatorBuilder: (_, _) => const Divider(height: 1,),
                         itemBuilder: (context, index) {
 
                           final reviewTime = DateTime.fromMillisecondsSinceEpoch(reviewModel.contentListData[index].createdTime! * 1000);
@@ -194,15 +194,11 @@ class _BangumiDetailRecentReviewState extends State<BangumiDetailRecentReview> w
   bool get wantKeepAlive => true;
 }
 
-class BuildReviewAvatar extends StatelessWidget {
-  const BuildReviewAvatar({
-    super.key,
-    this.avatarUri,
-    this.userName
-  });
-
-  final String? avatarUri;
-  final String? userName;
+class const BuildReviewAvatar({
+  super.key,
+  final String? avatarUri,
+  final String? userName,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

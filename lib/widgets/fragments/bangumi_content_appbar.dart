@@ -17,25 +17,15 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-class BangumiContentAppbar extends StatelessWidget {
-  const BangumiContentAppbar({
-    super.key,
-    this.contentID,
-    this.titleText,
-    this.webUrl,
-    this.postCommentType,
-    this.surfaceColor,
-    this.onSendMessage
-  });
-
-  final int? contentID;
-
-  final String? titleText;
-  final String? webUrl;
-  final PostCommentType? postCommentType;
-  final Color? surfaceColor;
-
-  final Function((int?,Object))? onSendMessage;
+class const BangumiContentAppbar({
+  super.key,
+  final int? contentID,
+  final String? titleText,
+  final String? webUrl,
+  final PostCommentType? postCommentType,
+  final Color? surfaceColor,
+  final Function((int?,Object))? onSendMessage,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

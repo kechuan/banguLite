@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 
 /// 大部分来自于 API 的 types/common.ts 声明
 
-enum SubjectType {
+enum SubjectType(
+  final int subjectType,
+  final IconData iconData,
+  final String subjectName,
+) {
   book(1, Icons.book_outlined, "书籍"), // 书籍
   anime(2, Icons.live_tv_rounded, "动画"), // 动画
   music(3, Icons.music_note, "音乐"), // 音乐
@@ -11,12 +15,6 @@ enum SubjectType {
   real(6, Icons.movie, "三次元"), // 电视剧/电影
   all(7, Icons.select_all, "全部") //全部
   ;
-
-  final int subjectType;
-  final IconData iconData;
-  final String subjectName;
-
-  const SubjectType(this.subjectType, this.iconData, this.subjectName);
 }
 
 extension SubjectTypeExtension on SubjectType {
@@ -68,7 +66,10 @@ enum CommentState {
   }
 }
 
-enum ScoreRank{
+enum ScoreRank(
+  final String rankText,
+  final double score,
+) {
   none("未评分", 0),
   worst("不忍直视", 1), // >1 因为最低的评分就是1
   worse("很差", 2), // 1~2
@@ -80,18 +81,15 @@ enum ScoreRank{
   excellent("力荐", 7.5), //7.5 ~ 9
   perfect("神作", 9) //9~10
   ;
-
-  final String rankText;
-  final double score;
-
-  const ScoreRank(this.rankText, this.score);
-
 }
 
 //目前。。删除收藏的方式好像是。。从时间线直接删除??
 //没有 也不是. 在rn版的app里实际上也是通过 前端的操作删除的
 //官方的API 尚未提供
-enum StarType{
+enum StarType(
+  final int starTypeIndex,
+  final String starTypeName,
+) {
   want(1, "想看"),
   watched(2, "看过"),
   watching(3, "在看"),
@@ -100,15 +98,13 @@ enum StarType{
 
   none(0, "未收藏")
   ;
-
-  final String starTypeName;
-  final int starTypeIndex;
-
-  const StarType(this.starTypeIndex, this.starTypeName);
-
 }
 
-enum NotificationType{
+enum NotificationType(
+  final int notificationTypeIndex,
+  final String notificationTypeName,
+  final bool isCall,
+) {
 
   //推测:可能 对于发帖人来说 无论是 回复 亦或者是 楼中楼回复 都被归类于
   // TopicReply 而非 PostReply
@@ -149,20 +145,12 @@ enum NotificationType{
   acceptFriend(15, "通过了好友请求", false),
 
   ;
-
-  final int notificationTypeIndex;
-  final String notificationTypeName;
-  final bool isCall;
-
-  const NotificationType(
-    this.notificationTypeIndex,
-    this.notificationTypeName,
-    this.isCall
-  );
-
 }
 
-enum ReportSubjectType{
+enum ReportSubjectType(
+  final String typeName,
+  final int typeIndex,
+) {
 
   none("无法举报", 0),
 
@@ -188,15 +176,12 @@ enum ReportSubjectType{
   //原本的名字是 index 但是这个名字和 默认定义冲突
   catalog("目录", 18),
   catalogReply("目录回复", 19);
-
-  final String typeName;
-  final int typeIndex;
-
-  const ReportSubjectType(this.typeName, this.typeIndex);
-
 }
 
-enum ReportReasonType{
+enum ReportReasonType(
+  final String reasonName,
+  final int reasonIndex,
+) {
 
   abuse("辱骂、人身攻击", 1),
   spam("刷屏、无关内容", 2),
@@ -208,12 +193,6 @@ enum ReportReasonType{
   advertisement("广告", 8),
   spoiler("剧透", 9),
   other("其他", 99);
-
-  final String reasonName;
-  final int reasonIndex;
-
-  const ReportReasonType(this.reasonName, this.reasonIndex);
-
 }
 
 /// 数据源自于 /lib/topic/status.js

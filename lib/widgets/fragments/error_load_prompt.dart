@@ -1,16 +1,11 @@
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class ErrorLoadPrompt extends StatelessWidget {
-  const ErrorLoadPrompt({
-    super.key,
-    this.message,
-    this.onRetryAction,
-
-  });
-
-  final Object? message;
-  final Function()? onRetryAction;
+class const ErrorLoadPrompt({
+  super.key,
+  final Object? message,
+  final Function()? onRetryAction,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

@@ -40,6 +40,26 @@ abstract class BaseModel<
   /// 显式详情加载状态（按 contentID 索引）
   final Map<int, AsyncState<D>> detailStates = {};
 
+  bool isDisposed = false;
+  final CancelToken requestCancelToken = CancelToken();
+
+  @override
+  void notifyListeners() {
+    if (isDisposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    isDisposed = true;
+
+    if (!requestCancelToken.isCancelled) {
+      requestCancelToken.cancel('$runtimeType disposed');
+    }
+
+    super.dispose();
+  }
+
   AsyncState<D> detailStateOf(int contentID) => detailStates[contentID] ?? const AsyncIdle();
 
   bool isDetailLoading(int? contentID) {
@@ -58,7 +78,7 @@ abstract class BaseModel<
     Function(String)? fallbackAction
   }) async {
 
-    if (subjectID == 0 || subjectID == null) return false;
+    if (isDisposed || subjectID == 0 || subjectID == null) return false;
 
     if (isReloaded) {
       contentListData.clear();
@@ -78,9 +98,12 @@ abstract class BaseModel<
     try {
       final response = await HttpApiClient.client.get(
         getContentListUrl(subjectID),
+        cancelToken: requestCancelToken,
         queryParameters: queryParameters,
         options: BangumiAPIUrls.bangumiAccessOption(),
       );
+
+      if (isDisposed) return false;
 
       if (response.statusCode == HttpStatus.ok) {
         subContentListResponseDataCallback(response);
@@ -93,6 +116,8 @@ abstract class BaseModel<
     }
 
     on DioException catch(e){
+      if (CancelToken.isCancel(e) || isDisposed) return false;
+
       final message = '内容加载错误: ${extractDioException(e)}';
       infoListState = AsyncError(message, infoListState.dataOrNull);
       fallbackAction?.call(message);
@@ -133,6 +158,8 @@ abstract class BaseModel<
     }
   ) async {
 
+    if (isDisposed) return false;
+
     final detailUrl = getContentDetailUrl(contentID);
     if (detailUrl == null) return false;
 
@@ -156,6 +183,7 @@ abstract class BaseModel<
       final response = await HttpApiClient.client
         .get(
           detailUrl,
+          cancelToken: requestCancelToken,
           queryParameters: queryParameters,
           options: BangumiAPIUrls.bangumiAccessOption(),
         ).timeout(
@@ -167,6 +195,8 @@ abstract class BaseModel<
             );
           },
         );
+
+      if (isDisposed) return false;
 
       if (response.data != null) {
         final parsed = convertResponseToDetail(response.data) as D;
@@ -194,8 +224,6 @@ abstract class BaseModel<
     }
 
     on DioException catch (e) {
-      debugPrint("[GeneralContentReceive] ${e.toString()}");
-
       if (previousDetail != null) {
         contentDetailData[contentID] = previousDetail;
       } 
@@ -203,6 +231,10 @@ abstract class BaseModel<
       else {
         contentDetailData.remove(contentID);
       }
+
+      if (CancelToken.isCancel(e) || isDisposed) return false;
+
+      debugPrint("[GeneralContentReceive] ${e.toString()}");
 
       final message = 'code: ${e.response?.statusCode} ${extractDioException(e)}';
       detailStates[contentID] = AsyncError<D>(message, previousDetail);

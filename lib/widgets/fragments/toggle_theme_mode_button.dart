@@ -5,15 +5,11 @@ import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class ToggleThemeModeButton extends StatelessWidget {
-  const ToggleThemeModeButton({
-    super.key,
-    this.isDescriptionDisplay = false,
-    this.onThen
-  });
-
-  final void Function()? onThen;
-  final bool isDescriptionDisplay;
+class const ToggleThemeModeButton({
+  super.key,
+  final bool isDescriptionDisplay = false,
+  final void Function()? onThen,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

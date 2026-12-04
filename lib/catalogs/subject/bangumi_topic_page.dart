@@ -11,27 +11,19 @@ import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 
 @FFRoute(name: '/subjectTopic')
-class BangumiTopicPage extends StatelessWidget {
-  const BangumiTopicPage({
-    super.key,
-    required this.topicModel,
+class const BangumiTopicPage({
+  super.key,
+  required final TopicModel topicModel,
 
-    /// 为什么不直接传递 Index：
-    /// 因为也有透过 urlLink 直接打开单个 Info 的情况，此时 Index 无意义。
-    required this.topicInfo,
-    this.themeColor,
-    this.referPostContentID,
+  /// 为什么不直接传递 Index：
+  /// 因为也有透过 urlLink 直接打开单个 Info 的情况，此时 Index 无意义。
+  required final TopicInfo topicInfo,
+  final Color? themeColor,
+  final int? referPostContentID,
 
-    // 因为 API 返回 Topic/Blog 时未携带来源标题，由上游传入
-    this.sourceTitle,
-  });
-
-  final TopicModel topicModel;
-  final TopicInfo topicInfo;
-
-  final Color? themeColor;
-  final int? referPostContentID;
-  final String? sourceTitle;
+  // 因为 API 返回 Topic/Blog 时未携带来源标题，由上游传入
+  final String? sourceTitle,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

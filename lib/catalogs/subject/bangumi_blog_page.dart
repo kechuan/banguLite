@@ -12,23 +12,15 @@ import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 
 @FFRoute(name: '/Blog')
-class BangumiBlogPage extends StatelessWidget {
-  const BangumiBlogPage({
-    super.key,
-    required this.reviewModel,
-    required this.reviewInfo,
+class const BangumiBlogPage({
+  super.key,
+  required final ReviewModel reviewModel,
+  required final ReviewInfo reviewInfo,
 
-    this.themeColor,
-    this.referPostContentID,
-    this.sourceTitle,
-  });
-
-  final ReviewModel reviewModel;
-  final ReviewInfo reviewInfo;
-
-  final Color? themeColor;
-  final int? referPostContentID;
-  final String? sourceTitle;
+  final Color? themeColor,
+  final int? referPostContentID,
+  final String? sourceTitle,
+}) extends StatelessWidget {
 
   int? get targetBlogID => reviewInfo.blogID ?? reviewInfo.id;
 

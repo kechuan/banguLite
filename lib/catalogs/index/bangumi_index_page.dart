@@ -39,8 +39,11 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
   void initState() {
     super.initState();
 
-    // 全局账号会话与路由事件在根壳页统一初始化，避免依赖具体 Tab 页生命周期
-    context.read<AccountModel>().initModel(context);
+    // 全局账号会话在首帧构建完成后初始化，避免在 build 阶段同步触发 AccountModel.notifyListeners()
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AccountModel>().initModel(context);
+    });
 
     appRouteSubscription = bus.onAppRoute((event) {
       if (!mounted) return;
@@ -103,7 +106,7 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
       },
       child: PopScope(
         canPop: false,
-        onPopInvokedWithResult: (_, __) async {
+        onPopInvokedWithResult: (_, _) async {
 
           //if(ModalRoute.of(context)?.isCurrent != true) return;
           debugPrint("drawer:${ModalRoute.of(context)?.isCurrent}");

@@ -10,20 +10,13 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class CommentView extends StatefulWidget {
-  const CommentView({
-    super.key,
-    required this.totalPageLength,
-    required this.subjectID,
-    this.bangumiThemeColor,
-    required this.commentPageController,
-  });
-
-  final int totalPageLength;
-  final int subjectID;
-  final Color? bangumiThemeColor;
-  final PageController commentPageController;
-
+class const CommentView({
+  super.key,
+  required final int totalPageLength,
+  required final int subjectID,
+  final Color? bangumiThemeColor,
+  required final PageController commentPageController,
+}) extends StatefulWidget {
   @override
   State<CommentView> createState() => _CommentViewState();
 }

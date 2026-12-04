@@ -19,39 +19,39 @@ class AppUserAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
 
     return UnVisibleResponse(
-        onTap: onTap ?? () {
-      
-          invokePushLogin() => Navigator.pushNamed(context, Routes.loginAuth,arguments: {'key':const Key('loginAuth')});
-      
+      onTap: onTap ?? () {
+
+          invokePushLogin() => Navigator.pushNamed(context, Routes.loginAuth, arguments: {'key':const Key('loginAuth')});
+
           Future.wait(
             [
               precacheImage(
                 const AssetImage('assets/icons/icon.png'),
                 context
               ),
-      
+
               precacheImage(
                 const AssetImage('assets/icons/bangumi_logo.png'),
                 context
               ),
             ]
           ).then(
-            (_)=>invokePushLogin()
-          );
+              (_) => invokePushLogin()
+            );
 
         },
-        child: Selector<AccountModel,LoginStatus>(
-          selector: (_, accountModel) => accountModel.accountLoginStatus,
-          shouldRebuild: (pre,next)=> true,
-          builder: (_,__,child){
-            if(AccountModel.loginedUserInformations.userInformation?.avatarUrl != null){
-              return CachedImageLoader(imageUrl: AccountModel.loginedUserInformations.userInformation?.avatarUrl);
-            }
-            else{
-              return const Icon(MdiExtendsionIcons.accountCircleOutline,size: 30);
-            }
-          } 
-        ),
-      );
+      child: Selector<AccountModel, LoginStatus>(
+        selector: (_, accountModel) => accountModel.accountLoginStatus,
+        shouldRebuild: (pre, next) => true,
+        builder: (_, _, child) {
+          if (AccountModel.loginedUserInformations.userInformation?.avatarUrl != null) {
+            return CachedImageLoader(imageUrl: AccountModel.loginedUserInformations.userInformation?.avatarUrl);
+          }
+          else {
+            return const Icon(MdiExtendsionIcons.accountCircleOutline, size: 30);
+          }
+        } 
+      ),
+    );
   }
 }

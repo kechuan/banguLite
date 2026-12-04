@@ -4,18 +4,12 @@ import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:flutter/material.dart';
 
 /// 单个历史分页对应的分组与条目索引范围（闭区间）。
-class HistoryPageRange {
-  const HistoryPageRange({
-    required this.startGroupIndex,
-    required this.endGroupIndex,
-    required this.startItemIndex,
-    required this.endItemIndex,
-  });
-
-  final int startGroupIndex;
-  final int endGroupIndex;
-  final int startItemIndex;
-  final int endItemIndex;
+class const HistoryPageRange({
+  required final int startGroupIndex,
+  required final int endGroupIndex,
+  required final int startItemIndex,
+  required final int endItemIndex,
+}) {
 
   int get groupCount => endGroupIndex - startGroupIndex + 1;
 }

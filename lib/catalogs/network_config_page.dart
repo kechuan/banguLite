@@ -7,6 +7,7 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/internal/utils/template.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_refresh/easy_refresh.dart';
@@ -160,15 +161,11 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 12,
               children: [
-                ScalableText('只有官方域名才算安全：bangumi.tv、bgm.tv、chii.in。'),
+                ScalableText('只有官方域名才算安全: bangumi.tv、bgm.tv、chii.in。'),
 
-                ScalableText('其他域名，包括 bgm.lat，登不登录取决于你是否信任这个站。'),
+                ScalableText('其他域名，包括 bgm.lat, 登不登录取决于你是否信任这个站。'),
 
                 ScalableText('镜像站可以获得你在该站的全部信息，包括账号和密码。'),
-
-                Divider(height: 8),
-
-                ScalableText('发帖提示：发帖/回帖的 Cloudflare Turnstile 验证受官方域名绑定限制，开启镜像后仍会请求官方 next.bgm.tv；若无法加载验证框，请配合代理使用。'),
               ],
             ),
           ),
@@ -241,7 +238,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                             ignoring: !isProxyMode,
                             child: ValueListenableBuilder(
                               valueListenable: httpProxyAddressEditingController,
-                              builder: (_, textContent, __) {
+                              builder: (_, textContent, _) {
                                 return AnimatedContainer(
                                   height: textContent.text.isEmpty ? 80 : 135,
                                   padding: Padding6,
@@ -332,7 +329,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                       model.userConfig.bangumiMirrorMode ?? '',
                       model.userConfig.customMirrorDomain ?? '',
                     ),
-                    builder: (_, mirrorConfig, __) {
+                    builder: (_, mirrorConfig, _) {
                       final (isMirrorMode, currentMirrorMode, currentCustomDomain) = mirrorConfig;
 
                       return Padding(
@@ -372,7 +369,10 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                 width: 50,
                                 child: Switch(
                                   value: isMirrorMode,
-                                  onChanged: toggleMirrorMode,
+                                  onChanged: (status) {
+                                    toggleMirrorMode(status);
+                                    showRequestSnackBar(message: '切换后请重新启动app以完整生效');
+                                  },
                                 ),
                               ),
                             ),
@@ -381,7 +381,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                               ignoring: !isMirrorMode,
                               child: ValueListenableBuilder<List<BangumiMirrorOption>>(
                                 valueListenable: wikiMirrorsNotifier,
-                                builder: (_, wikiMirrors, ___) {
+                                builder: (_, wikiMirrors, _) {
                                   final displayMirrors = List<BangumiMirrorOption>.from(wikiMirrors);
 
                                   final completeMirrors = displayMirrors.where((item) => item.isApiComplete);
@@ -437,7 +437,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
 
                                                 ValueListenableBuilder<bool>(
                                                   valueListenable: isLoadingMirrorsNotifier,
-                                                  builder: (_, isLoading, ____) {
+                                                  builder: (_, isLoading, _) {
                                                     if (isLoading) {
                                                       return const Padding(
                                                         padding: EdgeInsets.all(8),
@@ -641,7 +641,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                       model.userConfig.bangumiMirrorMode ?? '',
                       model.userConfig.customMirrorDomain ?? '',
                     ),
-                    builder: (_, __, ___) {
+                    builder: (_, _, _) {
                       final connectionTestUrlMap = buildConnectionTestUrlMap();
 
                       return Column(

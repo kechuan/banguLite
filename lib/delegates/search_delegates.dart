@@ -33,14 +33,14 @@ class CustomSearchDelegate extends SearchDelegate<String>{
 
           ValueListenableBuilder(
             valueListenable: searchTypesNotifier,
-             builder: (_,currentSortType,child) {
+            builder: (_, currentSortType, child) {
 
-               return SizedBox(
+              return SizedBox(
                 width: 60,
-                 child: PopupMenuButton<SubjectType>(
+                child: PopupMenuButton<SubjectType>(
                   tooltip: "搜索类别",
                   initialValue: currentSortType,
-                  position:PopupMenuPosition.under,
+                  position: PopupMenuPosition.under,
                   itemBuilder: (_) {
                     return List.generate(
                       SubjectType.values.length, 
@@ -55,36 +55,34 @@ class CustomSearchDelegate extends SearchDelegate<String>{
                       ),
                     );
                   },
-                                    
-                  onSelected: (selectedValue)=> searchTypesNotifier.value = selectedValue,
-                                    
+
+                  onSelected: (selectedValue) => searchTypesNotifier.value = selectedValue,
+
                   child: SizedBox(
                     height: 50,
                     child: Row(
-                      
+
                       children: [
-                    
+
                         Expanded(
                           child: Padding(
                             padding: PaddingH6,
                             child: Icon(searchTypesNotifier.value.iconData),
                           ),
                         ),
-                    
+
                         const Icon(Icons.arrow_drop_down)
-                    
+
                       ],
                     ),
                   ),
-                                    
-                  ),
-               );
-             }
-           ),
 
+                ),
+              );
+            }
+          ),
 
-
-          IconButton(onPressed: ()=> query = "", icon: const Icon(Icons.close)),
+          IconButton(onPressed: () => query = "", icon: const Icon(Icons.close)),
         ],
       ),
 
@@ -94,7 +92,7 @@ class CustomSearchDelegate extends SearchDelegate<String>{
   @override
   Widget buildLeading(BuildContext context) {
     return IconButton(
-      onPressed: ()=> close(context, ''),
+      onPressed: () => close(context, ''),
       icon: const Icon(Icons.arrow_back)
     );
   }
@@ -110,67 +108,66 @@ class CustomSearchDelegate extends SearchDelegate<String>{
   @override
   Widget buildSuggestions(BuildContext context) {
 
-    if(query.isEmpty){
+    if (query.isEmpty) {
       return const Center(child: ScalableText("沉舟侧畔千帆过 病树前头万木春"));
     }
 
     return FutureBuilder(
-      future: Future.delayed(const Duration(milliseconds: 400)).then((value){debugPrint("input done. searching");}),
-      builder: (_,inputSnapshot){
-        
-        switch(inputSnapshot.connectionState){
+      future: Future.delayed(const Duration(milliseconds: 400)).then((value)  {debugPrint("input done. searching");}),
+      builder: (_, inputSnapshot) {
+
+        switch (inputSnapshot.connectionState){
           case ConnectionState.done:{
 
             debugPrint("suggestion get result done.");
 
             return FutureBuilder( //requsetAPI
               future: sortSearchHandler(
-                keyword:query,
+                keyword: query,
                 subjectType: 
-                  searchTypesNotifier.value == SubjectType.all ? 
-                  SubjectTypeExtension.subjectTypes :
-                  [searchTypesNotifier.value.subjectType]
+                searchTypesNotifier.value == SubjectType.all ? 
+                SubjectTypeExtension.subjectTypes :
+                [searchTypesNotifier.value.subjectType]
                 ,
-              ).then((result){
-                //debugPrint("done: search query: $query, result: $result");
-                return result;
-              }),
-              builder: (_,searchSnapshot){
+              ).then((result) {
+                  //debugPrint("done: search query: $query, result: $result");
+                  return result;
+                }),
+              builder: (_, searchSnapshot) {
 
                 debugPrint("suggestion render done.");
-              
-                switch(searchSnapshot.connectionState){
+
+                switch (searchSnapshot.connectionState){
 
                   case ConnectionState.done:{
 
-                    if(!searchSnapshot.hasData) return const Center(child: ScalableText("暂无信息"));
+                    if (!searchSnapshot.hasData) return const Center(child: ScalableText("暂无信息"));
 
-                     List<BangumiDetails> searchData = loadSearchData(searchSnapshot.data!.data);
+                    List<BangumiDetails> searchData = loadSearchData(searchSnapshot.data!.data);
 
-                      for(BangumiDetails currentBangumi in searchData){
-                        currentBangumi.name = convertAmpsSymbol(currentBangumi.name);
-                      }
+                    for (BangumiDetails currentBangumi in searchData){
+                      currentBangumi.name = convertAmpsSymbol(currentBangumi.name);
+                    }
 
-                      return ListView.separated(
-                        itemCount: searchData.length,
-                        itemBuilder: (_, index) {
-                          
-                          //前端处理法convertAmpsSymbol(bangumiDetails.name);
-                          searchData[index].name = convertAmpsSymbol(searchData[index].name);
+                    return ListView.separated(
+                      itemCount: searchData.length,
+                      itemBuilder: (_, index) {
 
-                          return ListTile(
-                            title: ScalableText(searchData[index].name!),
-                            onTap: () {
-                              query = '${searchData[index].name}';
-                              showResults(context);
-                            },
-                          );
+                        //前端处理法convertAmpsSymbol(bangumiDetails.name);
+                        searchData[index].name = convertAmpsSymbol(searchData[index].name);
 
+                        return ListTile(
+                          title: ScalableText(searchData[index].name!),
+                          onTap: () {
+                            query = '${searchData[index].name}';
+                            showResults(context);
+                          },
+                        );
 
-                        },
-                        separatorBuilder: (_, index) => const Divider(height: 2),
-                        
-                      );
+                      },
+                      separatorBuilder: (_, index) => const Divider(height: 2),
+
+                    );
 
                   }
 
@@ -178,17 +175,17 @@ class CustomSearchDelegate extends SearchDelegate<String>{
 
                   default: return const Center(child: CircularProgressIndicator());
                 }
-                
+
               }
             );
-          
+
           }
 
           case ConnectionState.waiting: return const Center(child: CircularProgressIndicator());
 
           default: return const Center(child: CircularProgressIndicator());
         }
-        
+
       }
     );
 
@@ -201,48 +198,48 @@ class CustomSearchDelegate extends SearchDelegate<String>{
 
     return ValueListenableBuilder(
       valueListenable: searchTypesNotifier,
-      builder: (_,searchTypes,child) {
+      builder: (_, searchTypes, child) {
         return FutureBuilder( //requsetAPI
           future: sortSearchHandler(
-            keyword:query,
+            keyword: query,
             subjectType: 
-              searchTypes == SubjectType.all ? 
-              SubjectTypeExtension.subjectTypes :
-              [searchTypes.subjectType]
+            searchTypes == SubjectType.all ? 
+            SubjectTypeExtension.subjectTypes :
+            [searchTypes.subjectType]
             ,
           ),
-          builder: (_,searchSnapshot){
-        
-            switch(searchSnapshot.connectionState){
-        
+          builder: (_, searchSnapshot) {
+
+            switch (searchSnapshot.connectionState){
+
               case ConnectionState.done:{
-        
-                if(searchSnapshot.hasData){
-        
+
+                if (searchSnapshot.hasData) {
+
                   List<BangumiDetails> searchData = loadSearchData(searchSnapshot.data!.data);
-        
+
                   ValueNotifier<bool> isLoading = ValueNotifier<bool>(true);
-        
+
                   debugPrint("search result data:$searchData");
-        
+
                   return EasyRefresh(
                     child: ValueListenableBuilder(
                       valueListenable: isLoading,
-                      builder: (_,isLoading,child) {
-        
+                      builder: (_, isLoading, child) {
+
                         return Skeletonizer(
                           enabled: isLoading,
                           child: child!,
                         );
-                      
+
                       },
                       child: ListView.separated(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        
+
                         itemCount: searchData.length,
                         itemBuilder: (_, index) {
-        
-                          WidgetsBinding.instance.addPostFrameCallback((timestamp){
+
+                          WidgetsBinding.instance.addPostFrameCallback((timestamp) {
                             isLoading.value = false;
                           });
 
@@ -264,25 +261,24 @@ class CustomSearchDelegate extends SearchDelegate<String>{
                             child: const BangumiListTile()
                           );
                         },
-        
-                        separatorBuilder: (_, __) => const Divider(height: 2)
-                        
-                        
+
+                        separatorBuilder: (_, _) => const Divider(height: 2)
+
                       ),
-                        
+
                     ),
                   );
                 }
-        
+
                 return const Center(child: ScalableText("暂无信息"));
-        
+
               }
-        
+
               case ConnectionState.waiting: return const Center(child: CircularProgressIndicator());
-        
+
               default: return const Center(child: CircularProgressIndicator());
             }
-            
+
           }
         );
       }

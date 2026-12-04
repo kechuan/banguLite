@@ -14,21 +14,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 
-class StickerSelectOverlay{
-
-  StickerSelectOverlay(
-  {
-    required this.context,
-    this.buttonLayerLink,
-    this.postCommentType,
-    this.onStick,
-  }
-  );
-
-  final BuildContext context;
-  final LayerLink? buttonLayerLink;
-  final PostCommentType? postCommentType;
-  final Function(int)? onStick;
+class StickerSelectOverlay({
+  required final BuildContext context,
+  final LayerLink? buttonLayerLink,
+  final PostCommentType? postCommentType,
+  final Function(int)? onStick,
+}) {
 
   final opacityListenable = ValueNotifier<double>(0.0);
 

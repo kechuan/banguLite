@@ -11,16 +11,11 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class IndexPortial extends StatefulWidget {
-  const IndexPortial({
-    super.key,
-    required this.selectedPageIndexNotifier,
-    this.onPop
-  });
-
-  final ValueNotifier<int> selectedPageIndexNotifier;
-  final Function(BuildContext)? onPop;
-
+class const IndexPortial({
+  super.key,
+  required final ValueNotifier<int> selectedPageIndexNotifier,
+  final Function(BuildContext)? onPop,
+}) extends StatefulWidget {
   @override
   State<IndexPortial> createState() => _IndexPortialState();
 }
@@ -32,7 +27,7 @@ class _IndexPortialState extends State<IndexPortial> {
   @override
   void initState() {
     widget.selectedPageIndexNotifier.addListener(() {
-      pageController.animateToPage(widget.selectedPageIndexNotifier.value,duration: const Duration(milliseconds: 300),curve: Curves.easeOut);
+      pageController.animateToPage(widget.selectedPageIndexNotifier.value, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
     });
     super.initState();
   }
@@ -44,7 +39,7 @@ class _IndexPortialState extends State<IndexPortial> {
 
     return ValueListenableBuilder(
       valueListenable: widget.selectedPageIndexNotifier,
-      builder: (_,currentPageIndex,railLeading) {
+      builder: (_, currentPageIndex, railLeading) {
 
         return Scaffold(
           drawerEnableOpenDragGesture: true,
@@ -54,61 +49,61 @@ class _IndexPortialState extends State<IndexPortial> {
           },
           appBar: AppBar(
             //leading: const ToggleThemeModeButton(),
-            leading:  Builder(
+            leading: Builder(
               builder: (context) {
                 return IconButton(
-                  onPressed: ()=>Scaffold.of(context).openDrawer(),
+                  onPressed: () => Scaffold.of(context).openDrawer(),
                   icon: const Icon(Icons.menu)
                 );
               }
             ),
             flexibleSpace: const Column(
               children: [
-                 Spacer(),
-                 Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.live_tv_rounded,size: 32),
-                      Padding(padding: EdgeInsets.symmetric(horizontal: 12)),
-                      ScalableText("BanguLite"),
-                    ],
-                  ),
+                Spacer(),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.live_tv_rounded, size: 32),
+                    Padding(padding: EdgeInsets.symmetric(horizontal: 12)),
+                    ScalableText("BanguLite"),
+                  ],
+                ),
 
-                 Padding(padding: EdgeInsets.only(bottom: 12))
-              
+                Padding(padding: EdgeInsets.only(bottom: 12))
+
               ],
             ),
-            
+
             actions: [
               IconButton(
-                onPressed: ()=> showSearch(context: context,delegate: CustomSearchDelegate()),
+                onPressed: () => showSearch(context: context, delegate: CustomSearchDelegate()),
                 icon: const Icon(Icons.search)
               ),
 
               IconButton(
-                onPressed: (){
+                onPressed: () {
                   indexModel.updateCachedSize();
-                  Navigator.pushNamed(context,Routes.settings);
+                  Navigator.pushNamed(context, Routes.settings);
                 },
                 icon: const Icon(Icons.settings)
               )
             ],
           ),
           drawer: Drawer(
-            width: min(350, MediaQuery.sizeOf(context).width*3/4),
+            width: min(350, MediaQuery.sizeOf(context).width * 3 / 4),
             child: const AppDrawer()
           ),
           body: Builder(
             builder: (context) {
               return PopScope(
-                onPopInvokedWithResult: (_, __) {
+                onPopInvokedWithResult: (_, _) {
                   widget.onPop?.call(context);
                 },
-                child:PageView(
-                  
+                child: PageView(
+
                   controller: pageController,
                   physics: const NeverScrollableScrollPhysics(),
-                  children: const [
+                  children: const[
                     BangumiCalendarPage(),
                     BangumiSortPage(),
                     BangumiStarPage()
@@ -119,13 +114,13 @@ class _IndexPortialState extends State<IndexPortial> {
           ),
           bottomNavigationBar: NavigationBar(
             selectedIndex: currentPageIndex,
-            destinations: const [
+            destinations: const[
               NavigationDestination(
                 icon: Icon(Icons.local_fire_department_outlined),
                 selectedIcon: Icon(Icons.local_fire_department_rounded),
                 label: '番剧',
               ),
-      
+
               NavigationDestination(
                 icon: Icon(Icons.filter_alt_outlined),
                 selectedIcon: Icon(Icons.filter_alt),
@@ -139,15 +134,14 @@ class _IndexPortialState extends State<IndexPortial> {
               )
             ],
             //onDestinationSelected: (newIndex)=> selectedPageIndexNotifier.value = newIndex,
-            onDestinationSelected: (newIndex){
+            onDestinationSelected: (newIndex) {
               FocusScope.of(context).unfocus();
 
-              
               widget.selectedPageIndexNotifier.value = newIndex;
             },
           ),
         );
-    
+
       }
     );
   }

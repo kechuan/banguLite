@@ -64,7 +64,7 @@ class _BangumiHotCommentState extends State<BangumiHotComment> with AutomaticKee
 
             return FutureBuilder(
               future: commentFuture,
-              builder: (_, __) {
+              builder: (_, _) {
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

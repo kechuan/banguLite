@@ -5,24 +5,14 @@ import 'package:bangu_lite/widgets/fragments/comment_filter.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class GeneralRepliedLine extends StatelessWidget {
-  const GeneralRepliedLine({
-    super.key,
-    required this.repliedCount,
-    required this.commentFilterTypeNotifier,
-    this.descHeadline,
-    this.onCommentFilter,
-    this.isUserContent = false
-  });
-
-  final int repliedCount;
-  final String? descHeadline;
-  final ValueNotifier<BangumiCommentRelatedType> commentFilterTypeNotifier;
-
-  final bool isUserContent;
-
-  final Function(BangumiCommentRelatedType)? onCommentFilter;
-
+class const GeneralRepliedLine({
+  super.key,
+  required final int repliedCount,
+  required final ValueNotifier<BangumiCommentRelatedType> commentFilterTypeNotifier,
+  final String? descHeadline,
+  final Function(BangumiCommentRelatedType)? onCommentFilter,
+  final bool isUserContent = false,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(

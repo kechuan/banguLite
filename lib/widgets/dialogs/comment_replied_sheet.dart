@@ -6,26 +6,15 @@ import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/widgets/fragments/ep_comment_tile.dart';
 import 'package:flutter/material.dart';
 
-class EpRepliedCommentBottomSheet extends StatelessWidget {
-  const EpRepliedCommentBottomSheet({
-    super.key,
-    required this.contentID,
-    required this.currentLevelComment,
-    this.onClickCommentIndex,
-    this.postCommentType,
-    this.readableThemeColor,
-    this.floorHostUserID,
-
-  });
-
-  final int contentID;
-
-  final EpCommentDetails currentLevelComment;
-  final int? onClickCommentIndex;
-  final PostCommentType? postCommentType;
-  final Color? readableThemeColor;
-  final int? floorHostUserID;
-
+class const EpRepliedCommentBottomSheet({
+  super.key,
+  required final int contentID,
+  required final EpCommentDetails currentLevelComment,
+  final int? onClickCommentIndex,
+  final PostCommentType? postCommentType,
+  final Color? readableThemeColor,
+  final int? floorHostUserID,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 

@@ -4,15 +4,11 @@ import 'package:bangu_lite/widgets/fragments/cached_image_loader.dart';
 import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
 import 'package:flutter/material.dart';
 
-class BangumiUserAvatar extends StatelessWidget {
-  const BangumiUserAvatar({
-    super.key,
-    this.size,
-    this.userInformation,
-  });
-
-  final UserInformation? userInformation;
-  final double? size;
+class const BangumiUserAvatar({
+  super.key,
+  final double? size,
+  final UserInformation? userInformation,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

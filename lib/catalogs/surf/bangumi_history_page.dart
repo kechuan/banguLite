@@ -336,7 +336,7 @@ class BangumiHistoryPageState extends State<BangumiHistoryPage>
                 Expanded(
                   child: ValueListenableBuilder(
                     valueListenable: historyModel.multiSelectCountNotifier,
-                    builder: (_, multiSelectCount, __) {
+                    builder: (_, multiSelectCount, _) {
                       return ScalableText(
                         '已选择 $multiSelectCount 项',
                       );
@@ -378,15 +378,11 @@ class BangumiHistoryPageState extends State<BangumiHistoryPage>
 }
 
 
-class HistoryPageContent extends StatefulWidget {
-  const HistoryPageContent({
-    super.key,
-    required this.historyModel,
-    this.onDeleteSingleItem
-  });
-
-  final HistoryModel historyModel;
-  final Function(int)? onDeleteSingleItem;
+class const HistoryPageContent({
+  super.key,
+  required final HistoryModel historyModel,
+  final Function(int)? onDeleteSingleItem,
+}) extends StatefulWidget {
 
   @override
   State<HistoryPageContent> createState() => _HistoryPageContentState();
@@ -570,7 +566,7 @@ class _HistoryPageContentState extends State<HistoryPageContent> {
           Positioned.fill(
             child: ValueListenableBuilder(
               valueListenable: historyModel.multiSelectCountNotifier,
-              builder: (_, __, ___) {
+              builder: (_, _, _) {
                 return Container(
                   decoration: BoxDecoration(
                     color: historyModel.selectedItems.contains(item.detailID) ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : null,
@@ -612,7 +608,7 @@ class _HistoryPageContentState extends State<HistoryPageContent> {
                 },
                 child: ValueListenableBuilder(
                   valueListenable: historyModel.multiSelectCountNotifier,
-                  builder: (_, __, ___) {
+                  builder: (_, _, _) {
                     return Checkbox(
                       value: historyModel.selectedItems.contains(item.detailID),
                       onChanged: (value) => historyModel.toggleItemSelection(item.detailID!),
@@ -759,10 +755,10 @@ class _HistoryPageContentState extends State<HistoryPageContent> {
                               historyModel.historyPageController.page!.toInt(),
                               historyModel: historyModel,
                             ).then((index) {
-                              if (index != null) {
-                                historyModel.historyPageController.jumpToPage(index);
-                              }
-                            });
+                                if (index != null) {
+                                  historyModel.historyPageController.jumpToPage(index);
+                                }
+                              });
                           }
                         }, 
                         icon: const Icon(Icons.date_range)

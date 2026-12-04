@@ -82,20 +82,19 @@ class _StarButtonState extends State<StarButton> {
                 commentModel.updateUserCommentDetails(updatedDetails);
               },
 
-              commentDetails:
-              userCommentDetails == null
-                ? null
-                : (userCommentDetails..type = localStarType ?? userCommentDetails.type),
+              commentDetails: 
+              userCommentDetails == null ? 
+              null : 
+              (userCommentDetails..type = localStarType ?? userCommentDetails.type)
+              ,
               themeColor: getDetailRenderColor(context, bangumiModel.imageColor)
             ).then((result) {
-              if (!mounted) return;
+                if (!mounted) return;
 
-              if (result != null) {
-                localStarType = result;
-              }
+                if (result != null) localStarType = result;
 
-              starInformationNotifier.value += 1;
-            });
+                starInformationNotifier.value += 1;
+              });
 
           },
           child: Container(
@@ -107,18 +106,14 @@ class _StarButtonState extends State<StarButton> {
             ),
             child: ValueListenableBuilder(
               valueListenable: starInformationNotifier,
-              builder: (_, __, child) {
+              builder: (_, _, child) {
 
-                //会出现 账号收藏 本地未收藏的状态...
                 final isStared = MyHive.starBangumisDataBase.containsKey(widget.bangumiDetails.id);
                 final activeStarType = localStarType ?? userCommentDetails?.type;
                 final isOnlineStared = activeStarType != null && activeStarType != StarType.none;
 
                 String starText = isStared ? "已收藏" : "加入收藏";
-
-                if (isOnlineStared) {
-                  starText = activeStarType.starTypeName;
-                }
+                if (isOnlineStared) starText = activeStarType.starTypeName;
 
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.center,

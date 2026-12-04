@@ -72,17 +72,12 @@ final List<AbstractTag> allEffectTag = [
   UserTag(),
 ];
 
-class MaskDisplay extends StatefulWidget {
-  final String maskText;
-  final List<InlineSpan> content;
-  final bool selectable;
-
-  const MaskDisplay({
-    super.key,
-    required this.maskText,
-    required this.content,
-    this.selectable = true
-  });
+class const MaskDisplay({
+  super.key,
+  required final String maskText,
+  required final List<InlineSpan> content,
+  final bool selectable = true,
+}) extends StatefulWidget {
 
   @override
   State<MaskDisplay> createState() => _MaskDisplayState();
@@ -112,7 +107,7 @@ class _MaskDisplayState extends State<MaskDisplay> {
         child:
         ValueListenableBuilder(
           valueListenable: activedNotifier,
-          builder: (_, activedStatus, __) {
+          builder: (_, activedStatus, _) {
             return DecoratedBox(
               decoration: BoxDecoration(
                 //color: isDarkMode ? AppThemeColor.macha.color : Colors.black,
@@ -136,7 +131,7 @@ class _MaskDisplayState extends State<MaskDisplay> {
                   end: isDarkMode ? (activedStatus ? Colors.black : getCurrentThemeColor(context)) : (activedStatus ? Colors.white : Colors.black),
                 ),
 
-                builder: (_, color, __) {
+                builder: (_, color, _) {
                   //MergeStyle
                   List<InlineSpan> newInlineSpan = widget.content.map(
                     (currentSpan) {
@@ -163,17 +158,12 @@ class _MaskDisplayState extends State<MaskDisplay> {
   }
 }
 
-class AdapterQuoteDisplay extends StatelessWidget{
-  final String? author;
-  final TextStyle headerTextStyle;
-  final List<InlineSpan> content;
-
-  const AdapterQuoteDisplay({
-    super.key,
-    required this.content,
-    this.author,
-    this.headerTextStyle = const TextStyle()
-  });
+class const AdapterQuoteDisplay({
+  super.key,
+  required final List<InlineSpan> content,
+  final String? author,
+  final TextStyle headerTextStyle = const TextStyle(),
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
@@ -254,23 +244,22 @@ class AdapterQuoteDisplay extends StatelessWidget{
 
 }
 
-class AdapterUrlTag extends StyleTag{
-  AdapterUrlTag({
-    this.tagName,
-    this.onTap,
+class AdapterUrlTag({
+  final String? tagName,
+  final Function(String)? onTap,
+}) extends StyleTag {
 
-  }) : urlTag = UrlTag(onTap: onTap ?? (link) async {
-          await canLaunchUrlString(link).then(
-            (launchable) {
-              if (launchable) bus.emitAppRoute(link);
-            }
-          );
-        }), super(tagName ?? "url");
+  final UrlTag urlTag = UrlTag(
+    onTap: onTap ?? (link) async {
+      await canLaunchUrlString(link).then(
+        (launchable) {
+          if (launchable) bus.emitAppRoute(link);
+        }
+      );
+    },
+  );
 
-  final UrlTag urlTag;
-  final Function(String)? onTap;
-
-  final String? tagName;
+  this : super(tagName ?? "url");
 
   @override
   void onTagStart(FlutterRenderer renderer) => urlTag.onTagStart(renderer);

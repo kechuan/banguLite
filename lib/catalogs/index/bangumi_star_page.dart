@@ -18,7 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
-List<SortType> valueList = const [
+List<SortType> valueList = const[
   SortType.joinTime,
   SortType.updateTime,
   SortType.airDate,
@@ -26,7 +26,7 @@ List<SortType> valueList = const [
   SortType.rank,
 ];
 
-List<Icon> iconList = const [
+List<Icon> iconList = const[
   Icon(MdiExtendsionIcons.calendarImport),
   Icon(Icons.history),
   Icon(Icons.calendar_month),
@@ -60,27 +60,27 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
     final indexModel = context.read<IndexModel>();
 
     return Scaffold(
-      
+
       appBar: AppBar(
-		    surfaceTintColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         toolbarHeight: 60,
         title: const Padding(
           padding: PaddingH6,
-          child: ScalableText("番剧收藏",style: TextStyle(fontSize: 18),),
+          child: ScalableText("番剧收藏", style: TextStyle(fontSize: 18),),
         ),
-        
+
         actions: [
 
           ValueListenableBuilder(
             valueListenable: sortTypeNotifier,
-             builder: (_,currentSortType,child) {
+            builder: (_, currentSortType, child) {
 
-               return SizedBox(
+              return SizedBox(
                 width: 60,
-                 child: PopupMenuButton<SortType>(
+                child: PopupMenuButton<SortType>(
                   tooltip: "排序方式",
                   initialValue: currentSortType,
-                  position:PopupMenuPosition.under,
+                  position: PopupMenuPosition.under,
                   itemBuilder: (_) {
                     return List.generate(
                       valueList.length, 
@@ -95,9 +95,9 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
                       ),
                     );
                   },
-                                    
-                  onSelected: (selectedValue)=>sortTypeNotifier.value = selectedValue,
-                                    
+
+                  onSelected: (selectedValue) => sortTypeNotifier.value = selectedValue,
+
                   child: SizedBox(
                     height: 50,
                     child: Row(
@@ -108,51 +108,51 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
                             child: iconList[valueList.indexOf(currentSortType)],
                           ),
                         ),
-                    
+
                         const Icon(Icons.arrow_drop_down)
-                    
+
                       ],
                     ),
                   ),
-                                    
-                  ),
-               );
-             }
-           ),
+
+                ),
+              );
+            }
+          ),
 
           const Padding(padding: PaddingH6),
 
           ValueListenableBuilder(
             valueListenable: reversedSortNotifier,
-             builder: (_,reversedStatus,__) {
-               return IconButton(
-                onPressed: ()=> reversedSortNotifier.value = !reversedSortNotifier.value,
+            builder: (_, reversedStatus, _) {
+              return IconButton(
+                onPressed: () => reversedSortNotifier.value = !reversedSortNotifier.value,
                 icon: 
-                  reversedStatus ? 
-                  const Icon(Icons.sort) : 
-                  Transform.rotate(
-                    angle: 180 * pi / 180,
-                    child: const Icon(Icons.sort,color: Colors.grey)
-                  )
+                reversedStatus ? 
+                const Icon(Icons.sort) : 
+                Transform.rotate(
+                  angle: 180 * pi / 180,
+                  child: const Icon(Icons.sort, color: Colors.grey)
+                )
               );
-             }
-           ),
+            }
+          ),
 
           const Padding(padding: PaddingH6),
 
           IconButton(
-            onPressed: (){
+            onPressed: () {
 
               showTransitionAlertDialog(
                 context,
                 title: "重置确认",
                 content: "要清空所有的订阅信息吗?",
-                cancelAction: (){
+                cancelAction: () {
                   //debugPrint("stars one: ${MyHive.starBangumisDataBase.values}");
                   //debugPrint("appConfigDataBase List: ${MyHive.appConfigDataBase.keys}");
                   //debugPrint("loginUserDataBase List: ${MyHive.loginUserDataBase.keys}");
                 },
-                confirmAction: (){
+                confirmAction: () {
                   MyHive.starBangumisDataBase.clear();
                   indexModel.starsUpdateRating.clear();
                   indexModel.updateStar();
@@ -169,52 +169,66 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
         leading: const SizedBox.shrink(),
         leadingWidth: 0,
       ),
-      body: Selector<IndexModel,int>(
+      body: Selector<IndexModel, int>(
         selector: (_, indexModel) => indexModel.starUpdateFlag,
-        
-        builder: (_,__,___){
 
+        builder: (_, _, _) {
 
           return EasyRefresh(
             child: ValueListenableBuilder(
               valueListenable: reversedSortNotifier,
-              builder: (_,reversedStatus,child) {
+              builder: (_, reversedStatus, child) {
                 return ValueListenableBuilder(
                   valueListenable: sortTypeNotifier,
-                  builder: (_, sortType, __) {
-                
+                  builder: (_, sortType, _) {
+
                     SortStrategy currentStrategy = AirDateSortStrategy();
-                    
-                    switch(sortType){
-                      case SortType.airDate: {currentStrategy = AirDateSortStrategy(); break;}
-                      case SortType.joinTime: {currentStrategy = JoinTimeSortStrategy(); break;}
-                      case SortType.updateTime: {currentStrategy = UpdateTimeSortStrategy(); break;}
-                      case SortType.rank: {currentStrategy = RankSortStrategy(); break;}
-                      case SortType.score: {currentStrategy = ScoreSortStrategy(); break;}
-                      
-                      default: {}
-					
+
+                    switch (sortType){
+                      case SortType.airDate: {
+                        currentStrategy = AirDateSortStrategy();
+                        break;
+                      }
+                      case SortType.joinTime: {
+                        currentStrategy = JoinTimeSortStrategy();
+                        break;
+                      }
+                      case SortType.updateTime: {
+                        currentStrategy = UpdateTimeSortStrategy();
+                        break;
+                      }
+                      case SortType.rank: {
+                        currentStrategy = RankSortStrategy();
+                        break;
+                      }
+                      case SortType.score: {
+                        currentStrategy = ScoreSortStrategy();
+                        break;
+                      }
+
+                      default: {
+                      }
+
                     }
-                
+
                     return CustomScrollView(
                       slivers: seasonTypeSort(
-                        context:context,
+                        context: context,
                         sortStrategy: currentStrategy,
                         isReversed: reversedStatus
                       ),
                       physics: const ClampingScrollPhysics(),
                     );
                   },
-                  
+
                 );
               }
             ),
           );
-      
+
         },
-        
-        
-        ),
+
+      ),
 
     );
   }
@@ -225,7 +239,7 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
 List<Widget> seasonTypeSort({
   required BuildContext context,
   required SortStrategy sortStrategy,
-  
+
   bool? isReversed
 }) {
   final indexModel = context.read<IndexModel>();
@@ -234,19 +248,19 @@ List<Widget> seasonTypeSort({
   //重排新获得的分数
   dataSource = List.generate(
     dataSource.length,
-    (index){
+    (index) {
 
       int matchID = unExistID;
-      
-      indexModel.starsUpdateRating.keys.any((currentID){
-        if(dataSource[index].bangumiID == currentID){
+
+      indexModel.starsUpdateRating.keys.any((currentID) {
+        if (dataSource[index].bangumiID == currentID) {
           matchID = currentID;
           return true;
         }
         return false;
       });
 
-      if(matchID == -1) return dataSource[index];
+      if (matchID == -1) return dataSource[index];
 
       return dataSource[index]
         ..rank = indexModel.starsUpdateRating[matchID]!["rank"]!.toInt()
@@ -256,19 +270,14 @@ List<Widget> seasonTypeSort({
     }
   );
 
-
-
   // 使用策略进行排序 本质是各种抽象的值划为比大小
   dataSource.sort((prev, next) => 
     sortStrategy.getSort(prev)
       .compareTo(sortStrategy.getSort(next))
   );
 
-  
-
   // 根据排序内容 生成的分组信息(headerText) 其记录着排序过后的 每个分组的起始下标
   final Map<String, int> groupIndices = {};
-
 
   for (int starIndex = 0; starIndex < dataSource.length; starIndex++) {
 
@@ -292,13 +301,13 @@ List<Widget> seasonTypeSort({
     int startIndex = 0;
     int itemCount = 0;
 
-    if(isReversed == true){
-      headerText = groupIndices.keys.elementAt(((groupIndices.length-1) - index)); //当前所属组别
-      startIndex = groupIndices.values.elementAt(((groupIndices.length-1) - index)); //dataSource的起始下标
-      itemCount = groupCounts[((groupIndices.length-1) - index)]; //这个组别一共有多少个
+    if (isReversed == true) {
+      headerText = groupIndices.keys.elementAt(((groupIndices.length - 1) - index)); //当前所属组别
+      startIndex = groupIndices.values.elementAt(((groupIndices.length - 1) - index)); //dataSource的起始下标
+      itemCount = groupCounts[((groupIndices.length - 1) - index)]; //这个组别一共有多少个
     }
 
-    else{
+    else {
       headerText = groupIndices.keys.elementAt(index); //当前所属组别
       startIndex = groupIndices.values.elementAt(index); //dataSource的起始下标
       itemCount = groupCounts[index]; //这个组别一共有多少个
@@ -310,11 +319,11 @@ List<Widget> seasonTypeSort({
         buildSectionHeader(context, headerText),
         buildSectionList(
           context,
-          data:dataSource,
-          startIndex:startIndex,
-          itemCount:itemCount,
-          indexModel:indexModel,
-          sortType:sortStrategy.currentSort,
+          data: dataSource,
+          startIndex: startIndex,
+          itemCount: itemCount,
+          indexModel: indexModel,
+          sortType: sortStrategy.currentSort,
           isReversed: isReversed
         ),
       ],
@@ -326,7 +335,7 @@ List<Widget> seasonTypeSort({
 // 分组数量计算逻辑
 List<int> calculateGroupCounts(Map<String, int> groups, int total) {
   final indices = groups.values.toList()..add(total);
-  return List.generate(groups.length, (i) => indices[i+1] - indices[i]);
+  return List.generate(groups.length, (i) => indices[i + 1] - indices[i]);
 }
 
 // 构建分区标题
@@ -365,25 +374,24 @@ Widget buildSectionList(
   return Padding(
     padding: PaddingH6V12,
     child: SizedBox(
-      height: (150+12)*itemCount.toDouble(),
+      height: (150 + 12) * itemCount.toDouble(),
       child: ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
         itemCount: itemCount,
         //shrinkWrap: true,
-        itemExtent: (150+12),
+        itemExtent: (150 + 12),
         itemBuilder: (_, index) {
-      
+
           StarBangumiDetails starBangumiDetail = StarBangumiDetails();
-      
-          if(isReversed == true){
-            starBangumiDetail = data[startIndex + (itemCount-1) - index];
+
+          if (isReversed == true) {
+            starBangumiDetail = data[startIndex + (itemCount - 1) - index];
           }
-      
-          else{
+
+          else {
             starBangumiDetail = data[startIndex + index];
           }
-      
-          
+
           return MultiProvider(
             providers: [
               Provider<BangumiDetails?>.value(value: loadStarDetailsData(starBangumiDetail)),
@@ -393,22 +401,21 @@ Widget buildSectionList(
                     mainAxisAlignment: MainAxisAlignment.end,
                     spacing: 12,
                     children: [
-                          
+
                       Builder(
                         builder: (_) {
-                  
+
                           String resultText = getUpdateText(
-                            starsUpdateRating:indexModel.starsUpdateRating,
-                            item:starBangumiDetail,
-                            sortType:sortType,
+                            starsUpdateRating: indexModel.starsUpdateRating,
+                            item: starBangumiDetail,
+                            sortType: sortType,
                             //resultIndex:startIndex + index
                           );
-                  
-                          if(resultText.isEmpty){
+
+                          if (resultText.isEmpty) {
                             return const SizedBox();
                           }
-                            
-                
+
                           return ScalableText(
                             resultText,
                             style: TextStyle(fontSize: resultText.length > 6 ? 12 : null),
@@ -416,8 +423,7 @@ Widget buildSectionList(
                           );
                         }
                       ),
-                  
-                  
+
                       IconButton(
                         icon: const Icon(Icons.star),
                         onPressed: () {
@@ -425,8 +431,7 @@ Widget buildSectionList(
                           indexModel.updateStar();
                         },
                       ),
-                  
-                  
+
                     ],
                   ),
                   onTap: () => Navigator.pushNamed(
@@ -448,36 +453,35 @@ Widget buildSectionList(
 
 
 String getUpdateText(
-  {
-    required Map<int,Map<String, num>> starsUpdateRating,
-    required StarBangumiDetails item,
-    required SortType sortType,
-    //required int resultIndex,
-  }
-){
+{
+  required Map<int, Map<String, num>> starsUpdateRating,
+  required StarBangumiDetails item,
+  required SortType sortType,
+  //required int resultIndex,
+}
+) {
 
   String resultContent = "";
-  if(starsUpdateRating.isEmpty) return resultContent;
+  if (starsUpdateRating.isEmpty) return resultContent;
 
-  final currentStarBangumiDetails = MyHive.starBangumisDataBase.values.firstWhere((currentStarBangumiDetails){
+  final currentStarBangumiDetails = MyHive.starBangumisDataBase.values.firstWhere((currentStarBangumiDetails) {
     return currentStarBangumiDetails.bangumiID == item.bangumiID;
   });
 
-  switch(sortType){
-                    
+  switch (sortType){
+
     case SortType.rank:{
 
       //debugPrint("resultIndex:$resultIndex item: ${item.name}/${item.rank}/${item.score} => ${starsUpdateRating[resultIndex]} ");
 
       int starRank = currentStarBangumiDetails.rank!;
-      
 
-      if(starRank == item.rank){
-        resultContent="${item.rank}";
+      if (starRank == item.rank) {
+        resultContent = "${item.rank}";
       }
 
-      else{
-        resultContent="收藏时: $starRank\n现在时: ${item.rank}"; 
+      else {
+        resultContent = "收藏时: $starRank\n现在时: ${item.rank}"; 
       }
 
       break;
@@ -486,24 +490,29 @@ String getUpdateText(
     case SortType.score:{
 
       double starScore = currentStarBangumiDetails.score!;
-      
-      
-      if(starScore == item.score){
-        resultContent="${item.score}";
+
+      if (starScore == item.score) {
+        resultContent = "${item.score}";
       }
 
-      else{
-        resultContent="收藏时: $starScore\n现在时: ${item.score}"; 
+      else {
+        resultContent = "收藏时: $starScore\n现在时: ${item.score}"; 
       }
-
 
       break;
     }
 
-    case SortType.joinTime:{resultContent="${item.joinDate}"; break;}
-    case SortType.airDate:{resultContent="${item.airDate}"; break;}
-    
-    default:{}
+    case SortType.joinTime:{
+      resultContent = "${item.joinDate}";
+      break;
+    }
+    case SortType.airDate:{
+      resultContent = "${item.airDate}";
+      break;
+    }
+
+    default:{
+    }
   }
 
   return resultContent;

@@ -15,18 +15,12 @@ import 'package:provider/provider.dart';
 
 /// 当前页面仅限从用户动态 与自身发帖时能点进去 因为评论的正文强依赖 UserModel 
 @FFRoute(name: '/TimelineChat')
-class BangumiTimelineChatPage extends StatefulWidget {
-  const BangumiTimelineChatPage({
-    super.key,
-    required this.timelineID,
-    this.message,
-    this.onDeleteAction,
-
-  });
-
-  final int timelineID;
-  final String? message;
-  final Function(int)? onDeleteAction;
+class const BangumiTimelineChatPage({
+  super.key,
+  required final int timelineID,
+  final String? message,
+  final Function(int)? onDeleteAction,
+}) extends StatefulWidget {
 
   @override
   State<BangumiTimelineChatPage> createState() => _BangumiTimelineChatPageState();

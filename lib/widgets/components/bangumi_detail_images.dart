@@ -12,18 +12,12 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class BuildDetailImages extends StatelessWidget {
-  const BuildDetailImages({
-    super.key,
-    this.imageID,
-    this.imageName,
-    this.detailImageUrl,
-  });
-
-  final int? imageID;
-  final String? imageName;
-  final String? detailImageUrl;
-
+class const BuildDetailImages({
+  super.key,
+  final int? imageID,
+  final String? imageName,
+  final String? detailImageUrl,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 
@@ -86,7 +80,7 @@ class BuildDetailImages extends StatelessWidget {
         );
       },
 
-      progressIndicatorBuilder: (_, __, progress) {
+      progressIndicatorBuilder: (_, _, progress) {
 
         return Container(
           decoration: BoxDecoration(

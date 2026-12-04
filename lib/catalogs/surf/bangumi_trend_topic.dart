@@ -43,7 +43,7 @@ class _BangumiTrendTopicState extends State<BangumiTrendTopic> {
         onLoad: () => loadTrendTopicContent(context, isAppend: true),
         child: ValueListenableBuilder(
           valueListenable: refreshNotifier,
-          builder: (_, __, ___) {
+          builder: (_, _, _) {
 
             final timelineFlowModel = context.read<TimelineFlowModel>();
 

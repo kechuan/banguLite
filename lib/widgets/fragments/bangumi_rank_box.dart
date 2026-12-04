@@ -6,15 +6,11 @@ import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class BangumiRankBox extends StatefulWidget {
-  const BangumiRankBox({
-    super.key,
-    required this.bangumiDetails,
-    required this.constraint,
-  });
-
-  final BoxConstraints constraint;
-  final BangumiDetails bangumiDetails;
+class const BangumiRankBox({
+  super.key,
+  required final BangumiDetails bangumiDetails,
+  required final BoxConstraints constraint,
+}) extends StatefulWidget {
 
   @override
   State<BangumiRankBox> createState() => _BangumiRankBoxState();
@@ -159,7 +155,7 @@ class _BangumiRankBoxState extends State<BangumiRankBox> {
 
                             ValueListenableBuilder(
                               valueListenable: scoreUpdateNotifier,
-                              builder: (_, updateFlag, __) {
+                              builder: (_, updateFlag, _) {
                                 return AnimatedContainer(
                                   duration: const Duration(milliseconds: 300), 
                                   //理论上最大值应该是200 毕竟极端值 1:1 但不想顶到上方的Score区域

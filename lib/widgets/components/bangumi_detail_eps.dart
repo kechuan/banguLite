@@ -5,22 +5,14 @@ import 'package:bangu_lite/widgets/components/ep_select.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
-class BuildEps extends StatelessWidget {
-  const BuildEps({
-    super.key,
-    required this.subjectID,
-    required this.informationList,
-	  this.portialMode,
+class const BuildEps({
+  super.key,
+  required final int subjectID,
+  required final Map<String, dynamic> informationList,
+  final bool? portialMode,
 
-    this.subjectName,
-  });
-
-  final int subjectID;
-  final Map<String, dynamic> informationList;
-  final bool? portialMode;
-
-  final String? subjectName;
-
+  final String? subjectName,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 

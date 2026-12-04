@@ -4,18 +4,12 @@ import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:flutter/material.dart';
 
-class CommentFilter extends StatelessWidget {
-  const CommentFilter({
-    super.key,
-    required this.commentSurfTypeNotifier,
-    this.isUserContent = false,
-    this.onCommentFilter
-  });
-
-  final ValueNotifier<BangumiCommentRelatedType> commentSurfTypeNotifier;
-  final bool isUserContent;
-
-  final Function(BangumiCommentRelatedType)? onCommentFilter;
+class const CommentFilter({
+  super.key,
+  required final ValueNotifier<BangumiCommentRelatedType> commentSurfTypeNotifier,
+  final bool isUserContent = false,
+  final Function(BangumiCommentRelatedType)? onCommentFilter,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

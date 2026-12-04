@@ -34,42 +34,27 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
 /// 组合式帖子/日志详情通用视图，替代原先 4 泛型 14 钩子的 `BangumiContentPageState` 继承体系。
-class BangumiGeneralContentView<
+class const BangumiGeneralContentView<
     M extends BaseModel,
     I extends ContentInfo,
-    D extends ContentDetails> extends StatefulWidget {
-  const BangumiGeneralContentView({
-    super.key,
-    required this.contentModel,
-    required this.contentInfo,
-    required this.createEmptyDetailData,
-    required this.getWebUrl,
-    required this.postCommentType,
-    required this.loadContent,
-    this.themeColor,
-    this.subContentID,
-    this.sourceTitle,
-    this.referPostContentID,
-    this.isContentLoading,
-    this.getCommentCount,
-    this.getTrailingPhotosUri,
-  });
+    D extends ContentDetails>({
+  super.key,
+  required final M contentModel,
+  required final I contentInfo,
+  required final D Function() createEmptyDetailData,
+  required final String Function(int? contentID) getWebUrl,
+  required final PostCommentType postCommentType,
+  required final Future<void> Function(int contentID, {bool isRefresh}) loadContent,
 
-  final M contentModel;
-  final I contentInfo;
-  final D Function() createEmptyDetailData;
-  final String Function(int? contentID) getWebUrl;
-  final PostCommentType postCommentType;
-  final Future<void> Function(int contentID, {bool isRefresh}) loadContent;
+  final Color? themeColor,
+  final int? subContentID,
+  final String? sourceTitle,
+  final int? referPostContentID,
 
-  final Color? themeColor;
-  final int? subContentID;
-  final String? sourceTitle;
-  final int? referPostContentID;
-
-  final bool Function(M model, int? contentID)? isContentLoading;
-  final int? Function(D? contentDetail, bool isLoading)? getCommentCount;
-  final List<String>? Function(M model)? getTrailingPhotosUri;
+  final bool Function(M model, int? contentID)? isContentLoading,
+  final int? Function(D? contentDetail, bool isLoading)? getCommentCount,
+  final List<String>? Function(M model)? getTrailingPhotosUri,
+}) extends StatefulWidget {
 
   @override
   State<BangumiGeneralContentView<M, I, D>> createState() =>
@@ -162,9 +147,13 @@ class _BangumiGeneralContentViewState<
       lumiScaleType: ScaleType.min,
     );
 
+    final Color appbarSurfaceColor = isDarkMode
+      ? Theme.of(context).colorScheme.surface.withValues(alpha: 0.6)
+      : readableThemeColor!.withValues(alpha: 0.6);
+
     return ChangeNotifierProvider<M>.value(
       value: contentModel,
-      builder: (_, __) {
+      builder: (_, _) {
         return EasyRefresh.builder(
           //跨越这个context读取 ChangeNotifierProvider<M>.value 之内的 context
           childBuilder: (context, physic) {
@@ -172,10 +161,7 @@ class _BangumiGeneralContentViewState<
               data: Theme.of(context).copyWith(
                 scaffoldBackgroundColor: isDarkMode
                   ? darkSurfaceColor
-                  : convertFineTuneColor(
-                    subjectThemeColor,
-                    lumiScaleType: ScaleType.min,
-                  ),
+                  : Theme.of(context).colorScheme.surface,
               ),
               child: Scaffold(
                 body: Selector<M, D>(
@@ -203,7 +189,7 @@ class _BangumiGeneralContentViewState<
                                     titleText: contentDetailData.contentTitle ?? contentInfo.contentTitle,
                                     webUrl: widget.getWebUrl(targetContentID),
                                     postCommentType: widget.postCommentType,
-                                    surfaceColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.6),
+                                    surfaceColor: appbarSurfaceColor,
                                     onSendMessage: (content) {
                                       userCommentMap.addAll({content.$1 ?? 0: content.$2 as String});
                                       final insertIndex = max(0, resultFilterCommentList.length + userCommentMap.length - 1);
@@ -270,7 +256,7 @@ class _BangumiGeneralContentViewState<
 
                   child: ValueListenableBuilder(
                     valueListenable: refreshNotifier,
-                    builder: (_, __, ___) {
+                    builder: (_, _, _) {
                       return FutureBuilder(
                         future: contentFuture,
                         builder: (_, snapshot) {
@@ -292,7 +278,7 @@ class _BangumiGeneralContentViewState<
                               padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 20),
                               sliver: ValueListenableBuilder(
                                 valueListenable: commentFilterTypeNotifier,
-                                builder: (_, commentFilterType, __) {
+                                builder: (_, commentFilterType, _) {
                                   return SliverAnimatedList(
                                     key: animatedSliverListKey,
                                     initialItemCount: contentDetail?.contentRepliedComment?.length ?? 0,

@@ -15,25 +15,14 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class GroupsSelectView extends StatefulWidget {
-  const GroupsSelectView({
-    super.key,
-    //required this.animatedGroupsListController,
-    required this.sliverAnimatedListKey,
-    required this.expansibleController,
-    required this.groupTitleNotifier, 
+class const GroupsSelectView({
+  super.key,
+  required final GlobalKey<SliverAnimatedListState> sliverAnimatedListKey,
+  required final ExpansibleController expansibleController,
+  required final ValueNotifier<String?> groupTitleNotifier,
 
-    this.loadGroupTopicCallback,
-
-  });
-
-  //final ScrollController animatedGroupsListController;
-  final GlobalKey<SliverAnimatedListState> sliverAnimatedListKey;
-  final ExpansibleController expansibleController;
-  final ValueNotifier<String?> groupTitleNotifier;
-
-  final Function(BuildContext, String?)? loadGroupTopicCallback;
-
+  final Function(BuildContext, String?)? loadGroupTopicCallback,
+}) extends StatefulWidget {
   @override
   State<GroupsSelectView> createState() => _GroupsSelectViewState();
 }

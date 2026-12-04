@@ -9,16 +9,11 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class EpTogglePanel extends StatelessWidget {
-  const EpTogglePanel({
-    super.key,
-    required this.currentEp,
-    required this.totalEps,
-
-  });
-
-  final num currentEp;
-  final int totalEps;
+class const EpTogglePanel({
+  super.key,
+  required final num currentEp,
+  required final int totalEps,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +55,7 @@ class EpTogglePanel extends StatelessWidget {
 
                       return Row(
                         children: [
-                          ScalableText("${convertEPInfoType(epModel.epsData[currentEp - 1]?.type)} ${currentEp - 1}", style: const TextStyle(color: Colors.grey, fontFamily: "MiSansFont")),
+                          ScalableText("${convertEPInfoType(epModel.epsData[currentEp - 1]?.type)} ${currentEp - 1}", style: TextStyle(color: Colors.grey, fontFamilyFallback: convertSystemFontFamily())),
 
                           const Padding(padding: PaddingH6),
 
@@ -80,7 +75,7 @@ class EpTogglePanel extends StatelessWidget {
                         convertCollectionName(epModel.epsData[max(1, currentEp - 1)]!, max(1, currentEp - 1)),
                         style: TextStyle(
                           color: currentEp == 1 ? Colors.grey : judgeDarknessMode(context) ? Colors.white : Colors.black,
-                          fontFamily: "MiSansFont"
+                          fontFamilyFallback: convertSystemFontFamily()
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -137,7 +132,7 @@ class EpTogglePanel extends StatelessWidget {
                       constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width / 3),
                       child: ScalableText(
                         convertCollectionName(epModel.epsData[min(totalEps, currentEp + 1)]!, min(totalEps, currentEp + 1)),                            
-                        style: TextStyle(color: currentEp == totalEps ? Colors.grey : judgeDarknessMode(context) ? Colors.white : Colors.black, fontFamily: "MiSansFont"),
+                        style: TextStyle(color: currentEp == totalEps ? Colors.grey : judgeDarknessMode(context) ? Colors.white : Colors.black, fontFamilyFallback: convertSystemFontFamily()),
                         overflow: TextOverflow.ellipsis,
                       ),
                     );

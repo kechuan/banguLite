@@ -11,22 +11,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
-class EpSelect extends StatefulWidget {
-  const EpSelect({
-    super.key,
-    required this.totalEps,
-    required this.airedEps,
-    this.name,
-    this.portialMode,
-    this.bangumiThemeColor
-  });
-
-  final int totalEps;
-  final int airedEps;
-  final String? name;
-  final bool? portialMode;
-  final Color? bangumiThemeColor;
-
+class const EpSelect({
+  super.key,
+  required final int totalEps,
+  required final int airedEps,
+  final String? name,
+  final bool? portialMode,
+  final Color? bangumiThemeColor,
+}) extends StatefulWidget {
   @override
   State<EpSelect> createState() => _EpSelectState();
 }

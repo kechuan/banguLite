@@ -18,40 +18,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class BangumiCommentActionButton extends StatefulWidget {
-  const BangumiCommentActionButton({
-    super.key,
-    // 有些 commentData 字段缺失 主ID 导致无法回帖 
-    // 所以才需要单独传一份 而不是去调用 commentData.id
-    required this.contentID,
-    required this.commentData,
-    this.commentBlockStatus,
+class const BangumiCommentActionButton({
+  super.key,
+  // 有些 commentData 字段缺失 主ID 导致无法回帖 
+  // 所以才需要单独传一份 而不是去调用 commentData.id
+  required final int contentID,
+  required final BaseComment commentData,
+  final bool? commentBlockStatus,
 
-    this.postCommentType,
-    this.onReplyComment,
-    this.onUpdateComment,
-    this.onReportComment,
-    this.onSticker,
-
-  });
-
-  final int contentID;
-
-  final BaseComment commentData;
-  final PostCommentType? postCommentType;
-  final bool? commentBlockStatus;
+  final PostCommentType? postCommentType,
 
   /// commentID理应是一致的 只不过是引用的内容会有区别 不会存在三层评论这种情况
-  final Function(int, String)? onReplyComment;
+  final Function(int, String)? onReplyComment,
 
   /// Null => Delete , Exist => Edit
-  final Function(String?)? onUpdateComment;
+  final Function(String?)? onUpdateComment,
 
   /// reportType,Reason?
-  final Function(int, String?)? onReportComment;
+  final Function(int, String?)? onReportComment,
 
   /// isExist in default reactionList?
-  final Function(int)? onSticker;
+  final Function(int)? onSticker,
+}) extends StatefulWidget {
 
   @override
   State<BangumiCommentActionButton> createState() => _BangumiCommentActionButtonState();

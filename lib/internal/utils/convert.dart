@@ -40,7 +40,7 @@ String? convertAmpsSymbol(String? originalString) {
   return originalString;
 }
 
-// 2 => 02
+/// 2 => 02
 String convertDigitNumString(int originalNumber, {int numberBits = 2}) {
 
   String fillingContent = '';
@@ -57,7 +57,7 @@ String convertDigitNumString(int originalNumber, {int numberBits = 2}) {
 
 }
 
-// 2 => 2.00
+/// 2 => 2.00
 String convertDecimalDigitNumString(num originalNumber, {int numberBits = 2}) {
 
   String fillingContent = '.';
@@ -342,7 +342,7 @@ String convertEPInfoType(int? type) {
   return resultEPType.replaceFirst(resultEPType[0], resultEPType[0].toUpperCase());
 }
 
-Future<int> getTotalSizeOfFilesInDir(final FileSystemEntity fileSystemEntity) async {
+Future<int> getTotalSizeOfFilesInDir(FileSystemEntity fileSystemEntity) async {
   if (fileSystemEntity is File && fileSystemEntity.existsSync()) {
     return await fileSystemEntity.length();
   }

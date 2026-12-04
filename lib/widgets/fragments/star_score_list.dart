@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
 
-class StarScoreList extends StatelessWidget {
-  const StarScoreList({
-    super.key,
-    required this.ratingScore,
-    this.showEmpty = false,
-    this.itemExtent = 25,
-    this.themeColor,
-  });
-
-  final int ratingScore;
-  final double? itemExtent;
-  final bool showEmpty;
-  final Color? themeColor;
+class const StarScoreList({
+  super.key,
+  required final int ratingScore,
+  final bool showEmpty = false,
+  final double? itemExtent = 25,
+  final Color? themeColor,
+}) extends StatelessWidget {
   
 
   @override

@@ -48,7 +48,7 @@ class _AppDrawerState extends State<AppDrawer> {
 
             Selector<AccountModel, LoginStatus>(
               selector: (_, accountModel) => accountModel.accountLoginStatus,
-              builder: (_, loginedStatus, __) {
+              builder: (_, loginedStatus, _) {
 
                 return Column(
                   children: [

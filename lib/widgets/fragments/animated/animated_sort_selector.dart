@@ -5,26 +5,17 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class AnimatedSortSelector extends StatelessWidget {
-  const AnimatedSortSelector({
-    super.key,
+class const AnimatedSortSelector({
+  super.key,
 
-    required this.currentType,
-    required this.selectedType,
+  required final SortType currentType,
+  required final SortType selectedType,
 
-    this.labelText,
-    this.labelIcon,
+  final String? labelText,
+  final IconData? labelIcon,
 
-    this.onTap,
-  });
-
-  final SortType currentType;
-  final SortType selectedType;
-
-  final String? labelText;
-  final IconData? labelIcon;
-
-  final void Function()? onTap;
+  final void Function()? onTap,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

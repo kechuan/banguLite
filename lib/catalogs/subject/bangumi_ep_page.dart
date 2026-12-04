@@ -34,17 +34,12 @@ import 'package:sliver_tools/sliver_tools.dart';
 
 
 @FFRoute(name: '/subjectEp')
-class BangumiEpPage extends StatefulWidget {
-  const BangumiEpPage({
-    super.key,
-    required this.epModel,
-    this.bangumiThemeColor,
-    this.referPostContentID
-  });
-
-  final EpModel epModel;
-  final Color? bangumiThemeColor;
-  final int? referPostContentID;
+class const BangumiEpPage({
+  super.key,
+  required final EpModel epModel,
+  final Color? bangumiThemeColor,
+  final int? referPostContentID,
+}) extends StatefulWidget {
 
   @override
   State<BangumiEpPage> createState() => _BangumiEpPageState();
@@ -288,16 +283,11 @@ class _BangumiEpPageState extends LifecycleRouteState<BangumiEpPage> {
 
 }
 
-class EpInfo extends StatelessWidget {
-
-  const EpInfo({
-    super.key,
-    required this.epsInfo,
-    required this.selectedEp,
-  });
-
-  final Map<num, EpsInfo> epsInfo;
-  final num selectedEp;
+class const EpInfo({
+  super.key,
+  required final Map<num, EpsInfo> epsInfo,
+  required final num selectedEp,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
@@ -425,7 +415,7 @@ class _EpCommentPageDetailsState extends State<EpCommentPageDetails> {
                 enabled: isCommentLoading,
                 child: ValueListenableBuilder(
                   valueListenable: commentSurfTypeNotifier,
-                  builder: (_, commentSurfType, __) {
+                  builder: (_, commentSurfType, _) {
 
                     final originalCommentList = epModel.epCommentData[currentEp];
 
@@ -493,7 +483,7 @@ class _EpCommentPageDetailsState extends State<EpCommentPageDetails> {
                           child: const EpCommentView(),
                         );
                       },
-                      separatorBuilder: (_, __) => Divider(
+                      separatorBuilder: (_, _) => Divider(
                         color: widget.bangumiThemeColor
                       ), 
                     );

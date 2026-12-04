@@ -1,16 +1,9 @@
 import 'package:flutter/services.dart';
 
-class ClampValueFormatter extends TextInputFormatter {
-
-  ClampValueFormatter(
-    {
-      this.minValue,
-      this.maxValue, 
-    }
-  );
-
-  final int? minValue;
-  final int? maxValue;
+class ClampValueFormatter({
+  final int? minValue,
+  final int? maxValue,
+}) extends TextInputFormatter {
 
   @override
   TextEditingValue formatEditUpdate(

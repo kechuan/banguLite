@@ -34,42 +34,26 @@ import 'package:provider/provider.dart';
 
 
 @FFRoute(name: '/sendComment')
-class SendCommentPage extends StatefulWidget {
-  const SendCommentPage({
-    super.key,
-
-    this.contentID,
-    this.replyID,
-    this.title,
-    this.postCommentType,
-    this.actionType,
-    this.referenceObject,
-
-    this.onSendMessage,
-    this.preservationContent,
-    this.themeColor,
-
-  });
-
-  final Function(String)? onSendMessage;
+class const SendCommentPage({
+  super.key,
 
   //如果是 timeline 则应无需 id
-  final dynamic contentID;
-  final int? replyID;
-
-  final PostCommentType? postCommentType;
-  final UserContentActionType? actionType;
-
-  final String? title;
+  final dynamic contentID,
+  final int? replyID,
+  final String? title,
+  final PostCommentType? postCommentType,
+  final UserContentActionType? actionType,
 
   //有可能是创建 但也有可能是编辑回复
   //quote 标签 之类的东西
-  final String? referenceObject; 
+  final String? referenceObject,
+
+  final Function(String)? onSendMessage,
 
   //草稿箱/编辑回复 依赖字段
-  final (String,String)? preservationContent;
-
-  final Color? themeColor;
+  final (String,String)? preservationContent,
+  final Color? themeColor,
+}) extends StatefulWidget {
 
   @override
   State<SendCommentPage> createState() => _SendCommentPageState();
@@ -156,7 +140,7 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
 
     return PopScope(
       canPop: false,
-      onPopInvokedWithResult: (didPop, __) {
+      onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           popInterceptionCallback();

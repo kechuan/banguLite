@@ -8,19 +8,13 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-class CachedImageLoader extends StatelessWidget {
-  const CachedImageLoader({
-    super.key,
-    this.imageUrl,
-    this.photoViewStatus,
-    this.borderDecoration,
-    this.boxFit
-  });
-
-  final String? imageUrl;
-  final bool? photoViewStatus;
-  final BoxFit? boxFit;
-  final BoxDecoration? borderDecoration;
+class const CachedImageLoader({
+  super.key,
+  final String? imageUrl,
+  final bool? photoViewStatus,
+  final BoxDecoration? borderDecoration,
+  final BoxFit? boxFit,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

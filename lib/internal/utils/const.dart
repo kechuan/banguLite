@@ -28,7 +28,14 @@ const notAnimeFilterTag = [
   "PV"
 ];
 
-enum WeekDay{
+
+/// SDK 3.13+ 写法示例
+/// 以前需要 在 enum 内定义 final 与 const
+/// 现在终于可以像kotlin一样直接在传参位置上定义了
+enum WeekDay(
+  final String dayText,
+  final int dayIndex
+){
 
   mon("一", 1),
   tues("二", 2),
@@ -38,21 +45,17 @@ enum WeekDay{
   sat("六", 6),
   sun("日", 7);
 
-  final String dayText;
-  final int dayIndex;
-
-  const WeekDay(this.dayText, this.dayIndex);
 }
 
-enum StorageSize{
+enum StorageSize(
+  final String suffix
+){
   bytes("B"),
   kilobytes("KB"),
   megabytes("MB"),
   gigabytes("GB");
 
-  final String suffix;
 
-  const StorageSize(this.suffix);
 }
 
 enum ViewType{
@@ -63,18 +66,19 @@ enum ViewType{
 
 }
 
-enum AbiType{
+enum AbiType(
+  final String abiName
+){
   arm64("安卓64位"),
   armeabi("安卓32位"),
   windows("windows");
 
-  final String abiName;
-
-  const AbiType(this.abiName);
-
 }
 
-enum ScaleType{
+enum ScaleType(
+  final double fontScale,
+  final String sacleName
+){
 
   min(0.85, "小"),
   less(0.9, "偏小"),
@@ -82,13 +86,12 @@ enum ScaleType{
   more(1.1, "偏大"),
   max(1.15, "大");
 
-  final double fontScale;
-  final String sacleName;
-
-  const ScaleType(this.fontScale, this.sacleName);
+  
 }
 
-enum BBCodeTag{
+enum BBCodeTag(
+  final String tagName
+){
   b('加粗'),
   i('斜体'),
   u('下划线'),
@@ -99,33 +102,29 @@ enum BBCodeTag{
 
   ;
 
-  final String tagName;
-
-  const BBCodeTag(this.tagName);
 }
 
-enum SeasonType{
+enum SeasonType(
+  final String seasonText,
+  final int month
+){
 
   winter("冬", 1),
   spring("春", 4),
   summer("夏", 7),
   autumn("秋", 10);
 
-  final String seasonText;
-  final int month;
-
-  const SeasonType(this.seasonText, this.month);
 }
 
-enum AppThemeColor{
+enum AppThemeColor(
+  final Color color
+){
   ice(Color.fromARGB(255, 219, 251, 255)),
   macha(Color.fromARGB(255, 198, 228, 203)),
   sea(Color.fromARGB(255, 140, 205, 244)), //Primary: const Color.fromARGB(255, 140, 205, 244)
   ruby(Color.fromARGB(255, 255, 217, 217)),
   ;
 
-  final Color color;
-  const AppThemeColor(this.color);
 
 }
 

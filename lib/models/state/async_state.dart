@@ -11,18 +11,6 @@ sealed class AsyncState<T> {
 
 }
 
-///划分一下 这里大部分实际上是test用到的
-extension AsyncStateDisplay<T> on AsyncState<T>{
-  bool get isIdle => this is AsyncIdle<T>;
-  bool get isLoading => this is AsyncLoading<T>;
-  bool get hasData => this is AsyncData<T>;
-  bool get hasError => this is AsyncError<T>;
-
-  String? get errorMessage => switch (this) {
-    AsyncError<T>(: final message) => message,
-    _ => null,
-  };
-}
 
 final class AsyncIdle<T> extends AsyncState<T> {
   const AsyncIdle();
@@ -41,10 +29,21 @@ final class AsyncData<T> extends AsyncState<T> {
   final T data;
 }
 
-final class AsyncError<T> extends AsyncState<T> {
-  const AsyncError(this.message, [this.previousData]);
-
-  final String message;
+final class const AsyncError<T>(
+  final String message, [
   //理由一致
-  final T? previousData;
+  final T? previousData,
+]) extends AsyncState<T>;
+
+///划分一下 这里大部分实际上是test用到的
+extension AsyncStateDisplay<T> on AsyncState<T>{
+  bool get isIdle => this is AsyncIdle<T>;
+  bool get isLoading => this is AsyncLoading<T>;
+  bool get hasData => this is AsyncData<T>;
+  bool get hasError => this is AsyncError<T>;
+
+  String? get errorMessage => switch (this) {
+    AsyncError<T>(: final message) => message,
+    _ => null,
+  };
 }

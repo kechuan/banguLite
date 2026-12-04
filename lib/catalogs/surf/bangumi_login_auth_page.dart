@@ -118,7 +118,7 @@ class BangumiAuthPage extends StatelessWidget {
 
             Selector<AccountModel, LoginStatus>(
               selector: (_, accountModel) => accountModel.accountLoginStatus,
-              builder: (_, loginStatus, __) {
+              builder: (_, loginStatus, _) {
 
                 Widget? leadingWidget;
                 String resultText = '';
@@ -177,7 +177,8 @@ class BangumiAuthPage extends StatelessWidget {
                     );
                   }
 
-                  case LoginStatus.logout:{}
+                  case LoginStatus.logout:{
+                  }
 
                 }
 
@@ -203,7 +204,7 @@ class BangumiAuthPage extends StatelessWidget {
 
             Selector<AccountModel, LoginStatus>(
               selector: (_, accountModel) => accountModel.accountLoginStatus,
-              builder: (_, loginStatus, __) {
+              builder: (_, loginStatus, _) {
 
                 final resultColor = loginStatus == LoginStatus.logining ? Colors.grey : const Color.fromARGB(255, 238, 201, 226);
 

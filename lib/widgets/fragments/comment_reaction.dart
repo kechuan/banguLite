@@ -13,35 +13,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 /// Row.End排序 Horizion无约束
-class CommentReaction extends StatefulWidget {
-  const CommentReaction({
-    super.key,
-    this.commentID,
-    this.commentReactions,
-    this.commentIndex,
-    this.replyIndex,
-    this.postCommentType,
-
-    this.themeColor,
-
-    this.animatedReactionsListKey,
-    required this.reactDataLikeNotifier,
-  });
-
-  final ValueNotifier<int> reactDataLikeNotifier;
-
-  final int? commentID;
-  final Map<int, Set<String>>? commentReactions;
-
+class const CommentReaction({
+  super.key,
+  final int? commentID,
+  final Map<int, Set<String>>? commentReactions,
   //1 / 1-1 这种 commentIndex
-  final int? commentIndex;
-  final int? replyIndex;
+  final int? commentIndex,
+  final int? replyIndex,
+  final PostCommentType? postCommentType,
 
-  final PostCommentType? postCommentType;
+  final Color? themeColor,
 
-  final Color? themeColor;
-
-  final GlobalKey<AnimatedListState>? animatedReactionsListKey;
+  final GlobalKey<AnimatedListState>? animatedReactionsListKey,
+  required final ValueNotifier<int> reactDataLikeNotifier,
+}) extends StatefulWidget {
 
   @override
   State<CommentReaction> createState() => _CommentReactionState();

@@ -7,22 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class WarpPageDialog extends StatelessWidget {
-  const WarpPageDialog({
-    super.key,
-    required this.commentTotalPage,
-    required this.pageSelectorController,
-    required this.jumpPageEditingController,
+class const WarpPageDialog({
+  super.key,
+  required final int commentTotalPage,
+  required final FixedExtentScrollController pageSelectorController,
+  required final TextEditingController jumpPageEditingController,
 
-    this.onConfirmPressed
-  });
-
-  final FixedExtentScrollController pageSelectorController;
-  final TextEditingController jumpPageEditingController;
-  final int commentTotalPage;
-
-  final Function()? onConfirmPressed;
-
+  final Function()? onConfirmPressed,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 

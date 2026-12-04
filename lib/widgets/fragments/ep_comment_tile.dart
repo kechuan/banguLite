@@ -21,28 +21,16 @@ import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class EpCommentTile extends StatefulWidget {
-  const EpCommentTile({
-    super.key,
-    required this.contentID,
-    required this.epCommentData,
-    required this.postCommentType,
-    this.themeColor,
-    this.readableThemeColor, 
-    this.onUpdateComment,
-    this.authorType,
-  });
-
-  final int contentID;
-
-  final EpCommentDetails epCommentData;
-  final PostCommentType? postCommentType;
-  final BangumiCommentAuthorType? authorType;
-
-  final Color? themeColor;
-  final Color? readableThemeColor;
-
-  final Function(String?)? onUpdateComment;
+class const EpCommentTile({
+  super.key,
+  required final int contentID,
+  required final EpCommentDetails epCommentData,
+  required final PostCommentType? postCommentType,
+  final Color? themeColor,
+  final Color? readableThemeColor,
+  final Function(String?)? onUpdateComment,
+  final BangumiCommentAuthorType? authorType,
+}) extends StatefulWidget {
 
   @override
   State<EpCommentTile> createState() => _EpCommentTileState();
@@ -131,7 +119,8 @@ class _EpCommentTileState extends State<EpCommentTile> {
                                       widget.epCommentData.userInformation?.getName() == AccountModel.loginedUserInformations.userInformation?.getName()
                                         ? getCurrentThemeColor(context)
                                         : widget.readableThemeColor,
-                                      fontSize: AppFontSize.s14
+                                      fontSize: AppFontSize.s14,
+                                      fontWeight: FontWeight.w600
 
                                     ),
                                     maxLines: 2,
@@ -140,7 +129,11 @@ class _EpCommentTileState extends State<EpCommentTile> {
 
                                   ScalableText(
                                     "@${widget.epCommentData.userInformation?.userName ?? "no data"}",
-                                    style: TextStyle(fontSize: AppFontSize.s12, color: widget.readableThemeColor?.withValues(alpha: 0.5),)
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.s12,
+                                      color: widget.readableThemeColor?.withValues(alpha: 0.5),
+                                      fontWeight: FontWeight.w600
+                                    )
                                   ),
 
                                 ],
@@ -182,7 +175,8 @@ class _EpCommentTileState extends State<EpCommentTile> {
                         style: TextStyle(
                           //color: widget.readableThemeColor,
                           color: widget.themeColor == null ? null : widget.readableThemeColor,
-                          fontSize: AppFontSize.s14
+                          fontSize: AppFontSize.s14,
+                          fontWeight: FontWeight.w600
                         ),
                       ),
 
@@ -190,7 +184,8 @@ class _EpCommentTileState extends State<EpCommentTile> {
                         covertDisplayRecordTime(commentStamp.millisecondsSinceEpoch ~/ 1000),
                         style: TextStyle(
                           fontSize: AppFontSize.s12,
-                          color: widget.themeColor == null ? null : widget.readableThemeColor?.withValues(alpha: 0.5)
+                          color: widget.themeColor == null ? null : widget.readableThemeColor?.withValues(alpha: 0.5),
+                          fontWeight: FontWeight.w600
                         )
                       ),
                     ],

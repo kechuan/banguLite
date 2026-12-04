@@ -12,35 +12,19 @@ const excludeTagsList = [
   "日本", "TV", "WEB"
 ];
 
-class BangumiRating
-{
-  const BangumiRating({
-    this.total = 0,
-    this.score = 0.0,
-    this.rank = 0,
-    this.count = const {},
-  });
+class const BangumiRating({
+  final int total = 0,
+  final double score = 0.0,
+  final int rank = 0,
+  final Map<String, int> count = const {},
+});
 
-  final int total;
-  final double score;
-  final int rank;
-  final Map<String, int> count;
-}
-
-class BangumiAirInfo
-{
-  const BangumiAirInfo({
-    this.airDate,
-    this.airWeekday,
-    this.eps,
-    this.alias,
-  });
-
-  final String? airDate;
-  final String? airWeekday;
-  final int? eps;
-  final String? alias;
-}
+class const BangumiAirInfo({
+  final String? airDate,
+  final String? airWeekday,
+  final int? eps,
+  final String? alias,
+});
 
 ///打开 subjectID 之后对应的details信息返回
 class BangumiDetails

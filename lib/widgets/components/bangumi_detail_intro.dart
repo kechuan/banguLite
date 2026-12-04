@@ -31,7 +31,7 @@ class BangumiDetailIntro extends StatelessWidget {
     return Selector<BangumiModel, BangumiDetails?>(
       selector: (_, bangumiModel) => bangumiModel.bangumiDetails,
       shouldRebuild: (previous, next) => previous != next,
-      builder: (_, bangumiDetails, __) {
+      builder: (_, bangumiDetails, _) {
         return MediaQuery.orientationOf(context) == Orientation.portrait ?
         IntroPortrait(bangumiDetails: bangumiDetails ?? BangumiDetails()) :
         IntroLandscape(bangumiDetails: bangumiDetails ?? BangumiDetails());

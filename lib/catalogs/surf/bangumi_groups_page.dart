@@ -27,14 +27,10 @@ import 'package:sliver_tools/sliver_tools.dart';
 
 
 @FFRoute(name: '/Groups')
-class BangumiGroupsPage extends StatefulWidget {
-  const BangumiGroupsPage({
+class const BangumiGroupsPage({
     super.key,
-    this.selectedGroupInfo
-  });
-
-  //其他地方理应也可以透过 这个信息 直接达到这个页面且选定小组
-  final GroupInfo? selectedGroupInfo;
+    final GroupInfo? selectedGroupInfo
+}) extends StatefulWidget {
 
   @override
   State<BangumiGroupsPage> createState() => _BangumiGroupsPageState();
@@ -212,7 +208,7 @@ class _BangumiGroupsPageState extends State<BangumiGroupsPage>{
 
                                   ValueListenableBuilder(
                                     valueListenable: groupTitleNotifier,
-                                    builder: (_, groupTitle, __) => ScalableText(groupTitle ?? "Bangumi小组话题列表")
+                                    builder: (_, groupTitle, _) => ScalableText(groupTitle ?? "Bangumi小组话题列表")
                                   ),
 
                                 ],
@@ -237,7 +233,7 @@ class _BangumiGroupsPageState extends State<BangumiGroupsPage>{
                         SliverPadding(
                           padding: PaddingH6V16,
                           sliver: Consumer<GroupsModel>(
-                            builder: (_, groupsModel, __) {
+                            builder: (_, groupsModel, _) {
 
                               Iterable selectedGroupData = groupTitleNotifier.value == null ?
                               interceptSelectedSurfTimelineType(

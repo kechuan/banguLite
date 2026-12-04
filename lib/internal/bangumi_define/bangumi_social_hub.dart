@@ -13,7 +13,10 @@ enum BangumiCommentAuthorType{
   const BangumiCommentAuthorType(this.typeName);
 }
 
-enum BangumiCommentRelatedType{
+enum BangumiCommentRelatedType(
+  final String typeName,
+  final IconData icon,
+) {
   normal('正序浏览', Icons.history),
   reversed('倒序浏览', Icons.history_toggle_off),
   involved('自身参与', Icons.reply),
@@ -23,26 +26,22 @@ enum BangumiCommentRelatedType{
   author('只看楼主', Icons.account_circle_outlined),
   id('精准回复', Icons.numbers)
   ;
-
-  final String typeName;
-  final IconData icon;
-
-  const BangumiCommentRelatedType(this.typeName, this.icon);
 }
 
-enum BangumiPrivateHubType{
+enum BangumiPrivateHubType(
+  final String typeName,
+  final IconData iconData,
+) {
 
   trend("个人动态", Icons.account_circle_outlined),
   email("消息提醒", Icons.email_outlined),
   ;
-
-  final String typeName;
-  final IconData iconData;
-
-  const BangumiPrivateHubType(this.typeName, this.iconData);
 }
 
-enum BangumiSocialHubType{
+enum BangumiSocialHubType(
+  final String typeName,
+  final IconData iconData,
+) {
   //超展开隔离 实则允许切换
 
   group("小组", Icons.forum_outlined),
@@ -50,14 +49,12 @@ enum BangumiSocialHubType{
   trend("热点话题", Icons.trending_up_outlined),
 
   ;
-
-  final String typeName;
-  final IconData iconData;
-
-  const BangumiSocialHubType(this.typeName, this.iconData);
 }
 
-enum BangumiSurfTimelineType{
+enum BangumiSurfTimelineType(
+  final String typeName,
+  final IconData iconData,
+) {
   all("全部", Icons.history),
   subject("条目", Icons.crop_free),
   group("小组", Icons.forum_outlined),
@@ -65,11 +62,6 @@ enum BangumiSurfTimelineType{
   // 条目 有两组内容 Topic / Blog
   // 但API目前只有 trending 与 latest Topic 并没有 Blog...
   ;
-
-  final String typeName;
-  final IconData iconData;
-
-  const BangumiSurfTimelineType(this.typeName, this.iconData);
 
   static BangumiSurfTimelineType? fromPostCommentType(PostCommentType? postCommentType) {
 
@@ -102,17 +94,14 @@ enum BangumiTimelineSortType{
 
 }
 
-enum BangumiSurfGroupType {
+enum BangumiSurfGroupType(
+  final String typeName,
+  final String groupsType,
+) {
 
   all("全部", "热门"),
   joined("我加入的", "我加入的"),
   created("我创立的", "我创立的"),
   replied("我回复过", ""),
   ;
-
-  final String typeName;
-  final String groupsType;
-
-  const BangumiSurfGroupType(this.typeName, this.groupsType);
-
 }

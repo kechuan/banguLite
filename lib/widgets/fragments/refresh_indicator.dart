@@ -14,69 +14,54 @@ final iconsList = [
 /// See [ProgressIndicator] _kMinCircularProgressIndicatorSize.
 const double _kCircularProgressIndicatorSize = 48;
 
-class TextIndicator extends StatefulWidget {
-  //class TextIndicator extends _MaterialIndicator {
+class const TextIndicator({
+  super.key,
 
   /// Indicator properties and state.
-  final IndicatorState state;
-
-  /// See [ProgressIndicator.backgroundColor].
-  final Color? backgroundColor;
-
-  /// See [ProgressIndicator.color].
-  final Color? color;
-
-  /// See [ProgressIndicator.valueColor].
-  final Animation<Color?>? valueColor;
-
-  /// See [ProgressIndicator.semanticsLabel].
-  final String? semanticsLabel;
-
-  /// See [ProgressIndicator.semanticsLabel].
-  final String? semanticsValue;
+  required final IndicatorState state,
 
   /// Indicator disappears duration.
   /// When the mode is [IndicatorMode.processed].
-  final Duration disappearDuration;
+  required final Duration disappearDuration,
 
   /// True for up and left.
   /// False for down and right.
-  final bool reverse;
+  required final bool reverse,
+
+  /// See [ProgressIndicator.backgroundColor].
+  final Color? backgroundColor,
+
+  /// See [ProgressIndicator.color].
+  final Color? color,
+
+  /// See [ProgressIndicator.valueColor].
+  final Animation<Color?>? valueColor,
+
+  /// See [ProgressIndicator.semanticsLabel].
+  final String? semanticsLabel,
+
+  /// See [ProgressIndicator.semanticsLabel].
+  final String? semanticsValue,
 
   /// Icon when [IndicatorResult.noMore].
-  final Widget? noMoreIcon;
+  final Widget? noMoreIcon,
 
   /// Show bezier background.
-  final bool showBezierBackground;
+  final bool showBezierBackground = false,
 
   /// Bezier background color.
   /// See [BezierBackground.color].
-  final Color? bezierBackgroundColor;
+  final Color? bezierBackgroundColor,
 
   /// Bezier background animation.
   /// See [BezierBackground.useAnimation].
-  final bool bezierBackgroundAnimation;
+  final bool bezierBackgroundAnimation = false,
 
   /// Bezier background bounce.
   /// See [BezierBackground.bounce].
-  final bool bezierBackgroundBounce;
-
-  const TextIndicator({
-    super.key,
-    required this.state,
-    required this.disappearDuration,
-    required this.reverse,
-    this.backgroundColor,
-    this.color,
-    this.valueColor,
-    this.semanticsLabel,
-    this.semanticsValue,
-    this.noMoreIcon,
-    this.showBezierBackground = false,
-    this.bezierBackgroundColor,
-    this.bezierBackgroundAnimation = false,
-    this.bezierBackgroundBounce = false,
-  });
+  final bool bezierBackgroundBounce = false,
+}) extends StatefulWidget {
+  //class TextIndicator extends _MaterialIndicator {
 
   @override
   State<TextIndicator> createState() => TextIndicatorState();

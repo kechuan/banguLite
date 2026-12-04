@@ -98,7 +98,7 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
         },
         child: ValueListenableBuilder(
           valueListenable: updateNotifier,
-          builder: (_, __, ___) {
+          builder: (_, _, _) {
             return FutureBuilder(
               future: notificationFuture,
               builder: (_, snapshot) {
@@ -109,7 +109,8 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  default: {}
+                  default: {
+                  }
                 }
 
                 final notificationList = accountModel.currentUserNotifications.toList().also((it) {
@@ -120,7 +121,7 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
 
                 return ListView.separated(
                   itemCount: accountModel.currentUserNotifications.length,
-                  separatorBuilder: (_, __) => const Divider(),
+                  separatorBuilder: (_, _) => const Divider(),
                   itemBuilder: (_, index) {
 
                     //final currentNotification = accountModel.currentUserNotifications.elementAt(index);
@@ -189,7 +190,8 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
                       }
 
                       case NotificationType.requestFriend:
-                      case NotificationType.acceptFriend:{}
+                      case NotificationType.acceptFriend:{
+                      }
 
                       default:{
                         referenceContent = '${currentNotification.contentTitle} id:${currentNotification.sourceID}';
@@ -212,7 +214,7 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
 
                     return ValueListenableBuilder(
                       valueListenable: clearNotifier,
-                      builder: (_, __, listTile) {
+                      builder: (_, _, listTile) {
                         return Opacity(
                           opacity: (currentNotification.isUnRead == true) ? 1 : 0.65,
                           child: listTile!

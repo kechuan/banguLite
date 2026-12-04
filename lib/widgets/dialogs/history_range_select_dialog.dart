@@ -4,16 +4,11 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 
-class HistoryRangeSelectDialog extends StatefulWidget {
-  const HistoryRangeSelectDialog({
-    super.key,
-    required this.currentPageIndex,
-    required this.historyModel,
-  });
-
-  final int currentPageIndex;
-  final HistoryModel historyModel;
-
+class const HistoryRangeSelectDialog({
+  super.key,
+  required final int currentPageIndex,
+  required final HistoryModel historyModel,
+}) extends StatefulWidget {
   @override
   State<HistoryRangeSelectDialog> createState() => _HistoryRangeSelectDialogState();
 }

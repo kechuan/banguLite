@@ -12,22 +12,15 @@ import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 
 @FFRoute(name: '/groupTopic')
-class BangumiGroupTopicPage extends StatelessWidget {
-  const BangumiGroupTopicPage({
-    super.key,
-    required this.groupsModel,
-    required this.groupTopicInfo,
-    this.themeColor,
-    this.referPostContentID,
-    this.sourceTitle,
-  });
+class const BangumiGroupTopicPage({
+  super.key,
+  required final GroupsModel groupsModel,
+  required final GroupTopicInfo groupTopicInfo,
 
-  final GroupsModel groupsModel;
-  final GroupTopicInfo groupTopicInfo;
-
-  final Color? themeColor;
-  final int? referPostContentID;
-  final String? sourceTitle;
+  final Color? themeColor,
+  final int? referPostContentID,
+  final String? sourceTitle,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

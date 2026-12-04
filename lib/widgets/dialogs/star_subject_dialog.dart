@@ -13,30 +13,24 @@ import 'package:bangu_lite/widgets/fragments/star_slider_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class StarSubjectDialog extends StatefulWidget {
-  const StarSubjectDialog({
+class const StarSubjectDialog(
+  {
     super.key,
-    required this.subjectID,
-    this.commentDetails,
+    final Function()? onUpdateLocalStar,
+    final Function({String? message, bool? requestStatus})? onUpdateBangumiStar,
+    final Function(CommentDetails updatedDetails)? onSaveCommentDetails,
 
-    this.themeColor, 
-    this.onUpdateLocalStar,
-    this.onUpdateBangumiStar,
-    this.onSaveCommentDetails,
-
-  });
-
-  final Function()? onUpdateLocalStar;
-  final Function({String? message, bool? requestStatus})? onUpdateBangumiStar;
-  final Function(CommentDetails updatedDetails)? onSaveCommentDetails;
-
-  final CommentDetails? commentDetails;
-  final int subjectID;
-  final Color? themeColor;
-
+    final CommentDetails? commentDetails,
+    required final int subjectID,
+    final Color? themeColor,
+  }
+) extends StatefulWidget {
+  
   @override
   State<StarSubjectDialog> createState() => _StarSubjectDialogState();
 }
+
+
 
 class _StarSubjectDialogState extends State<StarSubjectDialog> {
   late final ValueNotifier<bool> commentExpandedStatusNotifier;

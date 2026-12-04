@@ -34,18 +34,13 @@ import 'package:skeletonizer/skeletonizer.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 @FFRoute(name: '/subjectDetail')
-
-class BangumiDetailPage extends StatefulWidget {
-  const BangumiDetailPage({
-    super.key,
-    required this.subjectID,
-    this.injectBangumiInfoDetail
-  });
-
-  final int subjectID;
+class const BangumiDetailPage({
+  super.key,
+  required final int subjectID,
 
   //预先信息注入 只会在直接在首页等已拥有部分info信息的渠道触发
-  final BangumiDetails? injectBangumiInfoDetail;
+  final BangumiDetails? injectBangumiInfoDetail,
+}) extends StatefulWidget {
 
   @override
   State<BangumiDetailPage> createState() => _BangumiDetailPageState();
@@ -130,7 +125,7 @@ class _BangumiDetailPageState extends LifecycleRouteState<BangumiDetailPage> {
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.6),
                 title: ValueListenableBuilder(
                   valueListenable: appbarTitleNotifier, 
-                  builder: (_, appbarTitle, __) => ScalableText(appbarTitle, style: const TextStyle(fontSize: 20))),
+                  builder: (_, appbarTitle, _) => ScalableText(appbarTitle, style: const TextStyle(fontSize: 20))),
                 leading: IconButton(
                   onPressed: () => Navigator.of(context).pop(),
                   icon: const Icon(Icons.arrow_back)
@@ -252,7 +247,7 @@ class _BangumiDetailPageState extends LifecycleRouteState<BangumiDetailPage> {
                                         end: judgeDarknessMode(context) ? Colors.black : getDetailRenderColor(context, linearColor),
                                       ),
                                       duration: const Duration(milliseconds: 500),
-                                      builder: (_, linearColor, __) {
+                                      builder: (_, linearColor, _) {
 
                                         return DecoratedSliver(
                                           decoration: BoxDecoration(

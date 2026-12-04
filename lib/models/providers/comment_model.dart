@@ -48,20 +48,42 @@ class CommentModel extends ChangeNotifier {
   int commentLength = 0;
   int currentPageIndex = 1;
 
+  bool isDisposed = false;
+  final CancelToken requestCancelToken = CancelToken();
+
+  @override
+  void notifyListeners() {
+    if (isDisposed) return;
+    super.notifyListeners();
+  }
+
   void changePage(int newcurrentPageIndex){
     currentPageIndex = newcurrentPageIndex;
     notifyListeners();
   }
 
   Future<void> getCommentLength(int subjectID) async {
-    await HttpApiClient.client.get(
-      BangumiAPIUrls.subjectComment(subjectID),
-      queryParameters: BangumiQuerys.commentAccessQuery..["limit"] = 1
-    ).then((response){
-      if(response.data != null && response.data["total"] != null){
+    if (isDisposed) return;
+
+    try {
+      final response = await HttpApiClient.client.get(
+        BangumiAPIUrls.subjectComment(subjectID),
+        cancelToken: requestCancelToken,
+        queryParameters: BangumiQuerys.commentAccessQuery..["limit"] = 1
+      );
+
+      if (isDisposed) return;
+
+      if (response.data != null && response.data["total"] != null) {
         commentLength = response.data["total"];
       }
-    });
+    }
+
+    on DioException catch (e) {
+      if (CancelToken.isCancel(e) || isDisposed) return;
+
+      rethrow;
+    }
   }
 
   ///触发 [isReverse] flag与否以进行 最新/最早 评论的切换
@@ -75,7 +97,7 @@ class CommentModel extends ChangeNotifier {
     bool isReloaded = false,
     Function(String)? fallbackAction
   }) async {
-    if (subjectID == 0 || currentUserInformation?.userName == null) return;
+    if (isDisposed || subjectID == 0 || currentUserInformation?.userName == null) return;
     if (isLoadingUserComment) return;
     if (hasLoadedUserComment && !isReloaded) return;
 
@@ -83,8 +105,11 @@ class CommentModel extends ChangeNotifier {
 
     try {
       final userStarInformation = await HttpApiClient.client.get(
-        BangumiAPIUrls.userSubjectComment(currentUserInformation!.userName!, subjectID)
+        BangumiAPIUrls.userSubjectComment(currentUserInformation!.userName!, subjectID),
+        cancelToken: requestCancelToken,
       );
+
+      if (isDisposed) return;
 
       if (userStarInformation.data != null) {
         final rawData = userStarInformation.data;
@@ -109,6 +134,8 @@ class CommentModel extends ChangeNotifier {
     }
 
     on DioException catch (e) {
+      if (CancelToken.isCancel(e) || isDisposed) return;
+
       if (e.response?.statusCode == 404) {
         final hadComment = userCommentDetails != null;
         userCommentDetails = null;
@@ -146,11 +173,13 @@ class CommentModel extends ChangeNotifier {
     }
   ) async {
 
-    if(subjectID == 0) return;
+    if (isDisposed || subjectID == 0) return;
 
     //first effect loaded.
     if(commentLength==0){
       await getCommentLength(subjectID);
+
+      if (isDisposed) return;
 
       //empty comment handler.
       if(commentLength == 0){
@@ -220,6 +249,7 @@ class CommentModel extends ChangeNotifier {
 
       final detailInformation = await HttpApiClient.client.get(
       BangumiAPIUrls.subjectComment(subjectID),
+      cancelToken: requestCancelToken,
       queryParameters: BangumiQuerys.commentAccessQuery
 
       // 末数 比如 55-(10*(6-1)) => 5 这样就不会请求一整页的数据 而是请求残余页的条目数
@@ -228,6 +258,8 @@ class CommentModel extends ChangeNotifier {
                       (currentRequestRange > commentLength ? commentLength - pageRange : currentRequestRange) :
                       pageRange > commentLength ? 0 : currentRequestRange
     );
+
+      if (isDisposed) return;
 
       if(detailInformation.data!=null){
         commentsData[pageIndex] = loadCommentResponse(detailInformation);
@@ -250,6 +282,9 @@ class CommentModel extends ChangeNotifier {
 
     on DioException catch(e){
       commentsData.remove(pageIndex);
+
+      if (CancelToken.isCancel(e) || isDisposed) return;
+
       debugPrint("Request Error:${e.toString()}");
       fallbackAction?.call("Request Error:${e.toString()}");
     }
@@ -261,6 +296,12 @@ class CommentModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    isDisposed = true;
+
+    if (!requestCancelToken.isCancelled) {
+      requestCancelToken.cancel('CommentModel disposed');
+    }
+
     commentsData.clear();
     super.dispose();
   }

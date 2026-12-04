@@ -292,7 +292,7 @@ class BangumiWebUrls{
 
   // Cloudflare Turnstile sitekey 绑定官方域名，且镜像站反代脚本/Rocket Loader 会导致验证框白屏，因此固定走官方 next 域名
   static String turnstileAuth() =>
-    '${BangumiHostConfig.officialNextUrl}/p1/turnstile?redirect_uri=${APPInformationRepository.bangumiTurnstileCallbackUri.toString()}';
+  '${BangumiHostConfig.officialNextUrl}/p1/turnstile?redirect_uri=${APPInformationRepository.bangumiTurnstileCallbackUri.toString()}';
 
 }
 
@@ -486,7 +486,7 @@ class APPInformationRepository{
   static const String link = "https://github.com/kechuan/banguLite/releases",
   projectName = "banguLite",
   packageName = "io.flutter.banguLite",
-  version = "0.13.1",
+  version = "0.13.2",
   author = "kechuan",
   githubMirrorPrefix = "https://gh-proxy.org/",
   githubLatestReleaseApi = "https://api.github.com/repos/$author/$projectName/releases/latest"

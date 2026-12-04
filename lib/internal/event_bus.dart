@@ -1,11 +1,6 @@
 import 'dart:async';
 
-class AppRouteEvent {
-  const AppRouteEvent(this.link, {this.data});
-
-  final String link;
-  final Object? data;
-}
+class const AppRouteEvent(final String link, {final Object? data});
 
 class EventBus {
   EventBus.internal();

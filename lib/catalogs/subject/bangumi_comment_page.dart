@@ -11,19 +11,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 @FFRoute(name: '/subjectComment')
-class BangumiCommentPage extends StatelessWidget  {
-  const BangumiCommentPage({
-    super.key,
-    required this.commentModel,
-    required this.subjectID,
-    this.bangumiThemeColor,
-    this.name
-  });
-
-  final CommentModel commentModel;
-  final int subjectID;
-  final Color? bangumiThemeColor;
-  final String? name;
+class const BangumiCommentPage({
+  super.key,
+  required final CommentModel commentModel,
+  required final int subjectID,
+  final Color? bangumiThemeColor,
+  final String? name,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

@@ -15,16 +15,11 @@ import 'package:provider/provider.dart';
 
 const int bangumiBaseYear = 2013;
 
-class WarpSeasonDialog extends StatefulWidget {
-  const WarpSeasonDialog({
-    super.key,
-    required this.selectedYear,
-    required this.selectedSeasonType
-  });
-
-  final int selectedYear;
-  final SeasonType selectedSeasonType;
-
+class const WarpSeasonDialog({
+  super.key,
+  required final int selectedYear,
+  required final SeasonType selectedSeasonType,
+}) extends StatefulWidget {
   @override
   State<WarpSeasonDialog> createState() => _WarpSeasonDialogState();
 }
@@ -133,20 +128,13 @@ class _WarpSeasonDialogState extends State<WarpSeasonDialog> {
   }
 }
 
-class SelectSeasonLandscape extends StatelessWidget {
-  const SelectSeasonLandscape({
-    super.key,
-    required this.yearNotifier,
-    required this.seasonTypeNotifier,
-    required this.selectedYear,
-    required this.currentMonth,
-  });
-
-  final ValueNotifier<int> yearNotifier;
-  final ValueNotifier<SeasonType> seasonTypeNotifier;
-  final int selectedYear;
-  final int currentMonth;
-
+class const SelectSeasonLandscape({
+  super.key,
+  required final ValueNotifier<int> yearNotifier,
+  required final ValueNotifier<SeasonType> seasonTypeNotifier,
+  required final int selectedYear,
+  required final int currentMonth,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -216,20 +204,13 @@ class SelectSeasonLandscape extends StatelessWidget {
   }
 }
 
-class SelectSeasonPortrait extends StatelessWidget {
-  const SelectSeasonPortrait({
-    super.key,
-    required this.yearNotifier,
-    required this.seasonTypeNotifier,
-    required this.selectedYear,
-    required this.currentMonth,
-  });
-
-  final ValueNotifier<int> yearNotifier;
-  final ValueNotifier<SeasonType> seasonTypeNotifier;
-  final int selectedYear;
-  final int currentMonth;
-
+class const SelectSeasonPortrait({
+  super.key,
+  required final ValueNotifier<int> yearNotifier,
+  required final ValueNotifier<SeasonType> seasonTypeNotifier,
+  required final int selectedYear,
+  required final int currentMonth,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 

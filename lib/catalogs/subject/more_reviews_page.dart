@@ -14,18 +14,13 @@ import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 
 @FFRoute(name: '/moreReviews')
-class MoreReviewsPage extends StatefulWidget {
-  const MoreReviewsPage({
-    super.key,
+class const MoreReviewsPage({
+  super.key,
 
-    required this.reviewModel,
-    this.bangumiThemeColor,
-    this.title
-  });
-
-  final String? title;
-  final Color? bangumiThemeColor;
-  final ReviewModel reviewModel;
+  required final ReviewModel reviewModel,
+  final Color? bangumiThemeColor,
+  final String? title,
+}) extends StatefulWidget {
 
   @override
   State<MoreReviewsPage> createState() => MoreReviewsPageState();

@@ -15,21 +15,15 @@ import 'package:provider/provider.dart';
 
 //预计用途: 查看外部图片之类的
 @FFRoute(name: '/webview')
-class BangumiWebviewPage extends StatefulWidget {
-  const BangumiWebviewPage({
-    super.key,
-    required this.url,
-    this.title,
-    this.injectHTML,
-    this.onTargetUrlReached,
-  });
+class const BangumiWebviewPage({
+  super.key,
+  required final String url,
+  final String? title,
 
-  final String url;
-  final String? title;
+  final String? injectHTML,
 
-  final String? injectHTML;
-
-  final Function(String?)? onTargetUrlReached;
+  final Function(String?)? onTargetUrlReached,
+}) extends StatefulWidget {
 
   @override
   State<BangumiWebviewPage> createState() => _BangumiWebviewPageState();
@@ -75,7 +69,7 @@ class _BangumiWebviewPageState extends LifecycleRouteState<BangumiWebviewPage>{
         ),
         title: ValueListenableBuilder(
           valueListenable: currentSurfingTitleNotifier,
-          builder: (_, title, __) {
+          builder: (_, title, _) {
             return Text(title, style: const TextStyle(fontSize: 16));
           }
         ),

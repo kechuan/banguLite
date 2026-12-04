@@ -11,26 +11,13 @@ import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class ReportDialog extends StatefulWidget {
-    const ReportDialog({
-        super.key,
-        required this.reportSubjectType,
-        required this.contentID,
+class const ReportDialog({
+    super.key,
+    required final ReportSubjectType reportSubjectType,
+    required final int contentID,
 
-        this.themeColor, 
-        //this.onUpdateLocalStar,
-        //this.onUpdateBangumiStar
-
-    });
-
-    final ReportSubjectType reportSubjectType;
-    final int contentID;
-
-    //final Function()? onUpdateLocalStar;
-    //final Function({String? message, bool? requestStatus})? onUpdateBangumiStar;
-
-    final Color? themeColor;
-
+    final Color? themeColor,
+}) extends StatefulWidget {
     @override
     State<ReportDialog> createState() => _ReportDialogState();
 }

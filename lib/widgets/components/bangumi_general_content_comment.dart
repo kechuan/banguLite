@@ -4,72 +4,60 @@ import 'package:bangu_lite/widgets/views/ep_comments_view.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class BangumiGeneralContentComment extends StatefulWidget {
-    const BangumiGeneralContentComment({
-        super.key,
-        required this.currentEpCommentDetails,
-        required this.contentID,
+class const BangumiGeneralContentComment({
+  super.key,
+  required final EpCommentDetails currentEpCommentDetails,
+  required final int contentID,
 
-        this.onUpdateComment,
-        this.themeColor, 
-        this.postCommentType, 
+  final Function(String?)? onUpdateComment,
+  final Color? themeColor,
+  final PostCommentType? postCommentType,
 
-        this.authorID
-    });
-
-    final EpCommentDetails currentEpCommentDetails;
-    final Function(String?)? onUpdateComment;
-
-    final Color? themeColor;
-
-    final PostCommentType? postCommentType;
-
-    final int contentID;
-    final int? authorID;
-
-    @override
-    State<BangumiGeneralContentComment> createState() => _BangumiGeneralContentCommentState();
+  final int? authorID,
+}) extends StatefulWidget {
+  @override
+  State<BangumiGeneralContentComment> createState() => _BangumiGeneralContentCommentState();
 }
 
 class _BangumiGeneralContentCommentState extends State<BangumiGeneralContentComment> {
-    final ValueNotifier<int> commentUpdateFlag = ValueNotifier(0);
+  final ValueNotifier<int> commentUpdateFlag = ValueNotifier(0);
 
-    @override
-    void dispose() {
-      commentUpdateFlag.dispose();
-      super.dispose();
-    }
+  @override
+  void dispose() {
+    commentUpdateFlag.dispose();
+    super.dispose();
+  }
 
-    @override
-    Widget build(BuildContext context) {
+  @override
+  Widget build(BuildContext context) {
 
-        return ValueListenableBuilder(
-            valueListenable: commentUpdateFlag,
-            builder: (_, __, ___) {
-                //final currentEpCommentDetails = resultFilterCommentList[contentCommentIndex];
-                return MultiProvider(
-                  providers: [
-                    Provider<EpCommentDetails>.value(value: widget.currentEpCommentDetails),
-                    Provider<EpCommentViewConfig>.value(value: EpCommentViewConfig(
-                      contentID: widget.contentID,
-                                            
-                      postCommentType: widget.postCommentType,
-                      /// 用户更改拥有的内容时
-                      onUpdateComment: (content) {
-                          widget.onUpdateComment?.call(content);
-                          if (content != null) {
-                            commentUpdateFlag.value += 1;
-                          }
-                      },
-                      
-                      authorID: widget.authorID,
-                      themeColor: widget.themeColor,
-                    )),
-                  ],
-                  child: const EpCommentView(),
-                );
-            }
+    return ValueListenableBuilder(
+      valueListenable: commentUpdateFlag,
+      builder: (_, _, _) {
+        //final currentEpCommentDetails = resultFilterCommentList[contentCommentIndex];
+        return MultiProvider(
+          providers: [
+            Provider<EpCommentDetails>.value(value: widget.currentEpCommentDetails),
+            Provider<EpCommentViewConfig>.value(value: EpCommentViewConfig(
+              contentID: widget.contentID,
+
+              postCommentType: widget.postCommentType,
+              /// 用户更改拥有的内容时
+              onUpdateComment: (content) {
+                widget.onUpdateComment?.call(content);
+                if (content != null) {
+                  commentUpdateFlag.value += 1;
+                }
+              },
+
+              authorID: widget.authorID,
+              themeColor: widget.themeColor,
+            )),
+          ],
+          child: const EpCommentView(),
         );
+      }
+    );
 
-    }
+  }
 }

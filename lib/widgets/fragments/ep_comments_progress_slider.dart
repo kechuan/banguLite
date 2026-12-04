@@ -2,17 +2,12 @@ import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class EpCommentsProgressSlider extends StatelessWidget {
-  const EpCommentsProgressSlider({
-    super.key,
-    this.commnetProgress = 0.0,
-    this.onChanged,
-    required this.offstage,
-  });
-
-  final double commnetProgress;
-  final Function(double)? onChanged;
-  final bool offstage;
+class const EpCommentsProgressSlider({
+  super.key,
+  final double commnetProgress = 0.0,
+  final Function(double)? onChanged,
+  required final bool offstage,
+}) extends StatelessWidget {
   
 
   @override

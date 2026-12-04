@@ -16,16 +16,11 @@ import 'package:flutter/material.dart';
 import 'package:photo_view/photo_view.dart';
 
 @FFRoute(name: '/photoView')
-
-class BangumiPictureViewPage extends StatefulWidget {
-  const BangumiPictureViewPage({
-    super.key,
-    required this.imageProvider,
-    this.name
-  });
-
-  final ImageProvider imageProvider;
-  final String? name;
+class const BangumiPictureViewPage({
+  super.key,
+  required final ImageProvider imageProvider,
+  final String? name,
+}) extends StatefulWidget {
 
   @override
   State<BangumiPictureViewPage> createState() => _BangumiPictureViewPageState();

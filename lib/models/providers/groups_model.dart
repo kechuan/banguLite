@@ -42,10 +42,12 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
     Map<String, String>? accessQuery,
     Function(String)? fallbackAction
   }) async {
+    if (isDisposed) return false;
 
     try {
       final response = await HttpApiClient.client.get(
         BangumiAPIUrls.groups(),
+        cancelToken: requestCancelToken,
         queryParameters: BangumiQuerys.groupsQuery(
           modeName: mode == BangumiSurfGroupType.created ? "managed" : mode.name,
           limit: limit,
@@ -53,6 +55,8 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
         ),
         options: Options(headers: accessQuery),
       );
+
+      if (isDisposed) return false;
 
       if (response.statusCode == HttpStatus.ok) {
         if (offset == 0) {
@@ -68,6 +72,8 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
       fallbackAction?.call('${response.statusCode} ${response.data is Map ? response.data["message"] : response.statusMessage}');
       return false;
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e) || isDisposed) return false;
+
       fallbackAction?.call('${e.response?.statusCode} ${extractDioException(e)}');
       return false;
     }

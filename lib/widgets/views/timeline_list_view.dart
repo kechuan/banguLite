@@ -14,28 +14,17 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class BangumiTimelineContentView extends StatefulWidget{
+class const BangumiTimelineContentView({
+  super.key,
 
-  const BangumiTimelineContentView({
-    super.key,
-
-    required this.currentTimelineSurfType,
-    required this.groupTypeNotifier,
-    required this.timelineSortTypeNotifier,
-    required this.timelineViewEasyRefreshController,
-
-  });
-
-  final BangumiSurfTimelineType currentTimelineSurfType;
-
-  final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier;
-  final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier;
-
-  final EasyRefreshController timelineViewEasyRefreshController;
+  required final BangumiSurfTimelineType currentTimelineSurfType,
+  required final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier,
+  required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
+  required final EasyRefreshController timelineViewEasyRefreshController,
+}) extends StatefulWidget {
 
   @override
   State<BangumiTimelineContentView> createState() => _BangumiTimelineContentView();
-
 
 }
 
@@ -67,7 +56,7 @@ class _BangumiTimelineContentView extends LifecycleRouteState<BangumiTimelineCon
 
       child: ValueListenableBuilder(
         valueListenable: refreshNotifier,
-        builder: (_, __, ___) {
+        builder: (_, _, _) {
 
           final currentTimelineTypeDetails = interceptSelectedSurfTimelineType(
             timelineFlowModel.timelinesData,
@@ -172,7 +161,8 @@ class _BangumiTimelineContentView extends LifecycleRouteState<BangumiTimelineCon
           ];
         }
 
-        case BangumiSurfTimelineType.subject:{queryParameters = [
+        case BangumiSurfTimelineType.subject:{
+          queryParameters = [
             BangumiQuerys.topicsQuery..["offset"] = selectedSurfTypeTimelines.length
           ];
         }
@@ -205,7 +195,8 @@ class _BangumiTimelineContentView extends LifecycleRouteState<BangumiTimelineCon
           ];
         }
 
-        default:{}
+        default:{
+        }
 
       }
 

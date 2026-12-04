@@ -8,7 +8,11 @@ import 'package:bangu_lite/models/informations/subjects/eps_info.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
-class EpModel extends ChangeNotifier{
+class EpModel({
+  var int subjectID = 0,
+  var num selectedEp = 0,
+  var int injectEpID = 0,
+}) extends ChangeNotifier {
 
   /// [EPModel] 将划分为 [单EP模式] 与 [正常模式]
   /// 正常模式 就是普通的透过 subjectID 进入 能正常的访问相邻的EP
@@ -18,29 +22,37 @@ class EpModel extends ChangeNotifier{
   /// 该模式下 [selectedEp] 将被强制设置为 0
   /// 
   /// 该情况适用于浏览帖子时遇到一个超链接导向ep的情况 如果是用户动态依旧是遵循 [正常模式] 来运行的
-  
-  
-  EpModel({
-    this.subjectID = 0,
-    this.selectedEp = 0,
-    this.injectEpID = 0,
-  }){
+  this {
     /// 一般来说 单EP模式的特征就是 [selectedEp],[subjectID] 皆为0(遇到EP.0的表示就算了)
     if(subjectID != 0) getEpsInformation();
     if(injectEpID != 0) getSingleEPInformation();
   }
 
   Completer? getEpsInformationCompleter;
-
-  int subjectID;
-  num selectedEp;
-
-  int injectEpID;
+  bool isDisposed = false;
+  final CancelToken requestCancelToken = CancelToken();
   
   final Map<num,EpsInfo> epsData = {};
   final Map<num,List<EpCommentDetails>> epCommentData = {};
 
   Color? bangumiThemeColor;
+
+  @override
+  void notifyListeners() {
+    if (isDisposed) return;
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    isDisposed = true;
+
+    if (!requestCancelToken.isCancelled) {
+      requestCancelToken.cancel('EpModel disposed');
+    }
+
+    super.dispose();
+  }
 
   void updateSelectedEp(num newEp){
     if(newEp == selectedEp) return;
@@ -52,6 +64,8 @@ class EpModel extends ChangeNotifier{
   }
 
 	Future<void> getEpsInformation({int? offset}) async {
+
+    if (isDisposed) return;
 
     if(getEpsInformationCompleter != null) return getEpsInformationCompleter!.future;
 
@@ -91,12 +105,15 @@ class EpModel extends ChangeNotifier{
     try {
       final response = await HttpApiClient.client.get(
         BangumiAPIUrls.eps,
+        cancelToken: requestCancelToken,
         queryParameters:
           BangumiQuerys.epQuery
             ..["offset"] = requestOffset
             ..["limit"] = requestLimit
             ..["subject_id"] = subjectID
       );
+
+      if (isDisposed) return;
 
       if(response.data["data"] != null){
         List<EpsInfo> currentRangeEpsData = loadEpsData(response.data["data"]);
@@ -119,6 +136,9 @@ class EpModel extends ChangeNotifier{
       }
     } on DioException catch (e) {
       epsData.remove(requestOffset + 1);
+
+      if (CancelToken.isCancel(e) || isDisposed) return;
+
       debugPrint("getEpsInformation DioException: $e");
     } finally {
       if (!completer.isCompleted) completer.complete();
@@ -129,18 +149,30 @@ class EpModel extends ChangeNotifier{
 	}
 
   Future<bool> getSingleEPInformation() async {
+    if (isDisposed) return false;
+
     try {
-      final singleEPResponse = await HttpApiClient.client.get(BangumiAPIUrls.ep(injectEpID));
+      final singleEPResponse = await HttpApiClient.client.get(
+        BangumiAPIUrls.ep(injectEpID),
+        cancelToken: requestCancelToken,
+      );
+
+      if (isDisposed) return false;
+
       epsData[0] = loadEpsData([singleEPResponse.data]).first;
       notifyListeners();
       return true;
     } on DioException catch (e) {
+      if (CancelToken.isCancel(e) || isDisposed) return false;
+
       debugPrint("getSingleEPInformation Error: $e");
       return false;
     }
   }
 
 	Future<bool> loadEpComment() async {
+    if (isDisposed) return false;
+
     final num targetEp = selectedEp;
     int requestID = 0;
 
@@ -148,14 +180,14 @@ class EpModel extends ChangeNotifier{
 
       if(epsData.isEmpty){
         await (getEpsInformationCompleter?.future ?? getEpsInformation());
-        if(epsData.isEmpty) return false;
+        if (isDisposed || epsData.isEmpty) return false;
       }
 
       else{
         if(epsData[targetEp] == null){
 
           await (getEpsInformationCompleter?.future ?? getEpsInformation(offset: convertSegment(targetEp.toInt(),100)));
-          if(epsData.isEmpty) return false;
+          if (isDisposed || epsData.isEmpty) return false;
         }
       }
 
@@ -194,6 +226,7 @@ class EpModel extends ChangeNotifier{
     try{
       final response = await HttpApiClient.client.get(
         BangumiAPIUrls.epComment(requestID),
+        cancelToken: requestCancelToken,
       )
       .timeout(
         const Duration(seconds: 10),
@@ -204,6 +237,8 @@ class EpModel extends ChangeNotifier{
           );
         },
       );
+
+      if (isDisposed) return false;
 
       if(response.statusCode == HttpStatus.ok){
 
@@ -233,6 +268,9 @@ class EpModel extends ChangeNotifier{
 
     on DioException catch (e){
       epCommentData.remove(targetEp);
+
+      if (CancelToken.isCancel(e) || isDisposed) return false;
+
       debugPrint("[EPComment Load] $targetEp ${e.toString()}");
       throw e.error ?? e;
     }

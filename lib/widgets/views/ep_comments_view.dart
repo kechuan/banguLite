@@ -74,20 +74,11 @@ class EpCommentView extends StatelessWidget {
   }
 }
 
-class EpCommentViewConfig{
-  EpCommentViewConfig({
-    required this.contentID,
+class EpCommentViewConfig({
+  required final int contentID,
 
-    this.postCommentType,
-    this.onUpdateComment,
-    this.authorID,
-    this.themeColor
-  });
-
-  final int contentID;
-
-  final PostCommentType? postCommentType;
-  final Function(String?)? onUpdateComment;
-  final int? authorID;
-  final Color? themeColor;
-}
+  final PostCommentType? postCommentType,
+  final Function(String?)? onUpdateComment,
+  final int? authorID,
+  final Color? themeColor,
+});

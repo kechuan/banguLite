@@ -3,17 +3,12 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/fragments/star_score_list.dart';
 import 'package:flutter/material.dart';
 
-class StarSliderPanel extends StatelessWidget {
-  const StarSliderPanel({
-    super.key,
-    required this.valueNotifier,
-    required this.onChanged,
-    this.themeColor,
-  });
-
-  final ValueNotifier<double> valueNotifier;
-  final Function(double) onChanged;
-  final Color? themeColor;
+class const StarSliderPanel({
+  super.key,
+  required final ValueNotifier<double> valueNotifier,
+  required final Function(double) onChanged,
+  final Color? themeColor,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

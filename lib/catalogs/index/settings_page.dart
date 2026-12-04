@@ -437,7 +437,7 @@ class ThemeModeTile extends StatelessWidget {
                 ),
                 child: Selector<IndexModel, ThemeMode>(
                   selector: (_, model) => model.userConfig.themeMode ?? ThemeMode.system,
-                  builder: (_, themeMode, __) {
+                  builder: (_, themeMode, _) {
                     return DefaultTabController(
                       key: ValueKey(themeMode),
                       initialIndex: themeMode.index,
@@ -783,7 +783,7 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
               padding: Padding6,
               child: ValueListenableBuilder(
                 valueListenable: updateStorageNotifier,
-                builder: (_, __, ___) {
+                builder: (_, _, _) {
                   return FutureBuilder(
                     future: imageStoragePath,
                     builder: (_, snapshot) {
@@ -800,7 +800,8 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                           resultText = snapshot.hasError ? "读取失败: ${snapshot.error}" : (snapshot.data ?? "未设置");
                         }
 
-                        default:{}
+                        default:{
+                        }
                       }
 
                       return ScalableText("存储目录: $resultText");

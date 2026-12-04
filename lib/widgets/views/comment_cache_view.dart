@@ -10,16 +10,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 
-class CommentCachePage extends StatefulWidget {
-  const CommentCachePage({
-    super.key,
-    required this.id,
-    required this.currentPageIndex,
-  });
-
-  final int id;
-  final int currentPageIndex;
-
+class const CommentCachePage({
+  super.key,
+  required final int id,
+  required final int currentPageIndex,
+}) extends StatefulWidget {
   @override
   State<CommentCachePage> createState() => _CommentCachePageState();
 
@@ -27,7 +22,7 @@ class CommentCachePage extends StatefulWidget {
 
 class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepAliveClientMixin {
 
-  bool judgeDisactive(){
+  bool judgeDisactive() {
 
     final commentModel = context.read<CommentModel>();
 
@@ -35,26 +30,26 @@ class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepA
 
     //判断页面是否为disactive状态: 透过 其在Model里的 currentPageIndex 与当前Page的相差值判断
 
-    if(commentModel.currentPageIndex.compareTo(widget.currentPageIndex+1) == 1){
-      
-      if(commentModel.currentPageIndex>=(widget.currentPageIndex+1)+disactivePageRange){
-        
-        commentModel.commentsData.remove(widget.currentPageIndex+1); //移除 以腾出内存
+    if (commentModel.currentPageIndex.compareTo(widget.currentPageIndex + 1) == 1) {
 
-        debugPrint("rebuild: [${widget.currentPageIndex+1}] it should be disposed"); 
+      if (commentModel.currentPageIndex >= (widget.currentPageIndex + 1) + disactivePageRange) {
+
+        commentModel.commentsData.remove(widget.currentPageIndex + 1); //移除 以腾出内存
+
+        debugPrint("rebuild: [${widget.currentPageIndex + 1}] it should be disposed"); 
         //debugPrint("data:${commentModel.commentsData.keys}");
         return true;
       }
     }
 
-    else if(commentModel.currentPageIndex.compareTo(widget.currentPageIndex+1) == -1){
-      if(commentModel.currentPageIndex<=(widget.currentPageIndex+1)-disactivePageRange){
-        
-        commentModel.commentsData.remove(widget.currentPageIndex+1); //移除 以腾出内存
+    else if (commentModel.currentPageIndex.compareTo(widget.currentPageIndex + 1) == -1) {
+      if (commentModel.currentPageIndex <= (widget.currentPageIndex + 1) - disactivePageRange) {
 
-        debugPrint("rebuild: [${widget.currentPageIndex+1}] it should be disposed");
+        commentModel.commentsData.remove(widget.currentPageIndex + 1); //移除 以腾出内存
+
+        debugPrint("rebuild: [${widget.currentPageIndex + 1}] it should be disposed");
         //debugPrint("data:${commentModel.commentsData}");
-        
+
         return true;
       }
     }
@@ -63,79 +58,76 @@ class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepA
   }
 
   @override 
-  void dispose(){
-    debugPrint("${widget.currentPageIndex+1} was disposed"); //并在UI方面也将其移除
+  void dispose() {
+    debugPrint("${widget.currentPageIndex + 1} was disposed"); //并在UI方面也将其移除
     super.dispose();
   }
-  
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    
-    debugPrint("page rebuild: ${widget.currentPageIndex+1}");
 
-    return Selector<CommentModel,int>(
+    debugPrint("page rebuild: ${widget.currentPageIndex + 1}");
+
+    return Selector<CommentModel, int>(
       selector: (_, commentModel) => commentModel.currentPageIndex,
-      shouldRebuild: (previous, next){
+      shouldRebuild: (previous, next) {
 
         final commentModel = context.read<CommentModel>();
 
-        debugPrint("received notify ${widget.currentPageIndex+1}"); 
+        debugPrint("received notify ${widget.currentPageIndex + 1}"); 
 
-        if(commentModel.currentPageIndex == widget.currentPageIndex+1) return true;
+        if (commentModel.currentPageIndex == widget.currentPageIndex + 1) return true;
 
         //每次被通知更新的时候 先检查当前的页面是否还在alive范围内
         updateKeepAlive();
         return !wantKeepAlive; //如果发现不在alive范围内 rebuild => dispose.
-        
+
       },
-      builder: (_, currentPageIndex, __){
-        
+      builder: (_, currentPageIndex, _) {
+
         final commentModel = context.read<CommentModel>();
-        final currentPageComments = commentModel.commentsData[widget.currentPageIndex+1];
+        final currentPageComments = commentModel.commentsData[widget.currentPageIndex + 1];
 
         //Status:Pending
-        if(currentPageComments == null){
+        if (currentPageComments == null) {
           //空数据 null 加载 尝试触发notifiedRebuild
-          debugPrint("null!: reLoading ${widget.currentPageIndex+1}");
+          debugPrint("null!: reLoading ${widget.currentPageIndex + 1}");
           //commentModel.loadComments(widget.id,pageIndex: widget.currentPageIndex+1);
-          commentModel.loadComments(pageIndex: widget.currentPageIndex+1);
+          commentModel.loadComments(pageIndex: widget.currentPageIndex + 1);
 
           //等待notfiyListener通知 再过一遍 commentModel.commentsData[currentPageIndex]!=null 检查
-          return WaitingBuilder(currentIndex: widget.currentPageIndex+1, subjectID: widget.id);
+          return WaitingBuilder(currentIndex: widget.currentPageIndex + 1, subjectID: widget.id);
         }
 
         //Status:Activing
-        if(currentPageComments.isEmpty){
+        if (currentPageComments.isEmpty) {
           //只给占位符时 [] 则说明数据已经在处理中 应多等一会.
           //如果超时 则应直接remove掉key 当作此页未进行加载
 
-          debugPrint("waiting ${widget.currentPageIndex+1}");
+          debugPrint("waiting ${widget.currentPageIndex + 1}");
           return WaitingBuilder(
             subjectID: widget.id,
             currentIndex: widget.currentPageIndex,
           );
         }
-        
+
         //Status:done
-        if(currentPageComments.isNotEmpty){
-          debugPrint("widget.currentPageIndex: ${widget.currentPageIndex+1} loadData");
+        if (currentPageComments.isNotEmpty) {
+          debugPrint("widget.currentPageIndex: ${widget.currentPageIndex + 1} loadData");
           //isDataLoaded = true;
 
-		  //提前加载页码以保持浏览体验流畅
-          WidgetsBinding.instance.addPostFrameCallback((timestamp){
+          //提前加载页码以保持浏览体验流畅
+          WidgetsBinding.instance.addPostFrameCallback((timestamp) {
             context.read<CommentModel>().loadComments(
               //widget.id,
               pageIndex: min(
-                widget.currentPageIndex+2,
-                convertTotalCommentPage(commentModel.commentLength,10)
+                widget.currentPageIndex + 2,
+                convertTotalCommentPage(commentModel.commentLength, 10)
               )
 
             );
           });
-
-
 
           int? itemCount = currentPageComments.length;
 
@@ -143,9 +135,9 @@ class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepA
             padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 20),
             child: ListView.separated(
               itemCount: itemCount == 0 ? 1 : itemCount,
-              itemBuilder: (_, index){
-            
-                if(itemCount == 0){
+              itemBuilder: (_, index) {
+
+                if (itemCount == 0) {
                   return const Center(child: ScalableText("空空如也..."));
                 }
 
@@ -159,32 +151,27 @@ class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepA
                       )
                     ),
                   ],
-                   child: const BangumiCommentTile(),
-                
-                 
+                  child: const BangumiCommentTile(),
+
                 );
-            
+
                 //return BangumiCommentTile(
                 //  contentID: currentPageComments[index].contentID ?? 0,
                 //  commentData: currentPageComments[index],
                 //  themeColor: Theme.of(context).colorScheme.primary,
                 //);
-            
+
               },
               separatorBuilder: (_, index) => const Divider(height: 2),
             ),
           );
         }
 
-
         return const SizedBox.shrink();
 
-       
-        
       }
     );
-  
-  
+
   }
 
   @override
@@ -192,33 +179,28 @@ class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepA
 
 }
 
-class WaitingBuilder extends StatelessWidget {
-  const WaitingBuilder({
-    super.key,
-    required this.currentIndex,
-    required this.subjectID
-  });
-
-  final int currentIndex;
-  final int subjectID;
-
+class const WaitingBuilder({
+  super.key,
+  required final int currentIndex,
+  required final int subjectID,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final commentModel = context.read<CommentModel>();
 
     return FutureBuilder(
       //通知等待时间——10s
-      future: Future.delayed(const Duration(seconds: 10)).then((value){
-        if(commentModel.commentsData[currentIndex]!.isEmpty){
+      future: Future.delayed(const Duration(seconds: 10)).then((value) {
+        if (commentModel.commentsData[currentIndex]!.isEmpty) {
           commentModel.commentsData.remove(currentIndex);
         }
       }),
-      builder: (_,snapshot) {
+      builder: (_, snapshot) {
         //这里实际上是等待上层的notifyListener Rebuild 
         //而不是等待Future 如果Future的10s通过了 那么就意味着这次请求肯定失败了
 
-        switch(snapshot.connectionState){
-    
+        switch (snapshot.connectionState){
+
           case ConnectionState.done:{
 
             return InkResponse(
@@ -232,7 +214,7 @@ class WaitingBuilder extends StatelessWidget {
                 final commentModel = context.read<CommentModel>();
 
                 //reset Page Status.
-                
+
                 commentModel.commentsData.remove(currentIndex);
                 commentModel.changePage(currentIndex);
                 commentModel.loadComments(
@@ -243,7 +225,7 @@ class WaitingBuilder extends StatelessWidget {
               child: const Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 mainAxisAlignment: MainAxisAlignment.center,
-                children:  [
+                children: [
                   ScalableText("数据加载失败, 请点击重试"),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8),
@@ -252,15 +234,15 @@ class WaitingBuilder extends StatelessWidget {
                 ],
               ),
             );
-            
+
           }
-    
+
           default: return const Center(
-            child: CircularProgressIndicator(),
-          );
-    
+              child: CircularProgressIndicator(),
+            );
+
         }
-        
+
       }
     );
 

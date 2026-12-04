@@ -12,29 +12,17 @@ import 'package:bangu_lite/widgets/dialogs/comment_replied_sheet.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-class EpRepliedTile extends StatelessWidget {
-  const EpRepliedTile({
-    super.key,
-    required this.contentID,
-    required this.epCommentData,
-    this.postCommentType,
-    this.themeColor,
-    this.readableThemeColor,
-    this.onUpdateComment,
+class const EpRepliedTile({
+  super.key,
+  required final int contentID,
+  required final EpCommentDetails epCommentData,
+  final PostCommentType? postCommentType,
+  final Color? themeColor,
+  final Color? readableThemeColor,
+  final Function(String?)? onUpdateComment,
 
-    this.floorHostUserID, 
-
-  });
-
-  final int contentID;
-
-  final EpCommentDetails epCommentData;
-  final PostCommentType? postCommentType;
-  final Color? themeColor;
-  final Color? readableThemeColor;
-  final Function(String?)? onUpdateComment;
-
-  final int? floorHostUserID;
+  final int? floorHostUserID,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
@@ -204,33 +192,17 @@ class EpRepliedTile extends StatelessWidget {
 
 }
 
-class ShowCommentTap extends StatelessWidget {
-  const ShowCommentTap({
-    super.key,
-    this.child,
-    required this.contentID,
-    required this.epCommentData,
-    this.onClickCommentIndex,
-    this.postCommentType,
-    this.themeColor, 
-    this.readableThemeColor,
-    this.floorHostUserID, 
-
-  });
-
-  final Widget? child;
-
-  final int contentID;
-
-  final EpCommentDetails epCommentData;
-  final int? onClickCommentIndex;
-  final PostCommentType? postCommentType;
-
-  final int? floorHostUserID;
-
-  final Color? themeColor;
-
-  final Color? readableThemeColor;
+class const ShowCommentTap({
+  super.key,
+  final Widget? child,
+  required final int contentID,
+  required final EpCommentDetails epCommentData,
+  final int? onClickCommentIndex,
+  final PostCommentType? postCommentType,
+  final Color? themeColor,
+  final Color? readableThemeColor,
+  final int? floorHostUserID,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

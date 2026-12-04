@@ -4,24 +4,15 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
 
-class BangumiTabContentSelect extends StatelessWidget {
-  const BangumiTabContentSelect({
-    super.key,
-    required this.selectOffstageNotifier,
-    required this.selectOffstageAnimatedNotifier,
-    required this.selectedList,
+class const BangumiTabContentSelect({
+  super.key,
+  required final ValueNotifier<bool> selectOffstageNotifier,
+  required final ValueNotifier<bool> selectOffstageAnimatedNotifier,
+  required final List selectedList,
 
-    this.initialIndex = 0,
-    this.onTap,
-  });
-
-  final ValueNotifier<bool> selectOffstageNotifier;
-  final ValueNotifier<bool> selectOffstageAnimatedNotifier;
-
-  final List selectedList;
-  final int initialIndex;
-  final Function(int)? onTap;
-
+  final int initialIndex = 0,
+  final Function(int)? onTap,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
 
