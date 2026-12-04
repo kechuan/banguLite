@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 /// 番剧放送日历与季度切换状态（从 [IndexModel] 拆分独立，避免切星期/刷新日历波及全局配置订阅者）。
 class CalendarModel extends ChangeNotifier {
+  static const Duration defaultCalendarLoadTimeout = Duration(seconds: 5);
+
+  Duration calendarLoadTimeout = defaultCalendarLoadTimeout;
+
   DateTime dataTime = DateTime.now();
 
   int selectedYear = DateTime.now().year;
@@ -13,6 +20,8 @@ class CalendarModel extends ChangeNotifier {
   SeasonType selectedSeason = getSeasonRange(DateTime.now().month, currentTime: true);
 
   Future<void>? loadingCalendarFuture;
+  bool lastLoadTimedOut = false;
+  bool hasShownNetworkGuideDialog = false;
 
   // 除了 星期一-日之外 还有一个 最热门 的属性存放评分7.0+的番剧
   Map<String, List<BangumiDetails>> calendarBangumis = {
@@ -45,19 +54,39 @@ class CalendarModel extends ChangeNotifier {
     return requestFuture;
   }
 
+  static bool isTimeoutError(Object error) {
+    if (error is TimeoutException) return true;
+
+    if (error is DioException) {
+      return error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout;
+    }
+
+    return false;
+  }
+
   Future<void> requestCalendarData({Future<List<BangumiDetails>> Function()? switchCalendar}) async {
     debugPrint("timestamp: ${DateTime.now()} calendar start");
 
+    lastLoadTimedOut = false;
+    final cancelToken = CancelToken();
+
     try {
       if (switchCalendar != null) {
-        final detailsList = await switchCalendar();
+        final detailsList = await switchCalendar().timeout(calendarLoadTimeout);
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
         calendarBangumis = searchDataAdapter(detailsList);
       }
 
       else {
-        final response = await HttpApiClient.client.get(BangumiAPIUrls.calendar);
+        final response = await HttpApiClient.client
+          .get(
+            BangumiAPIUrls.calendar,
+            cancelToken: cancelToken,
+          )
+          .timeout(calendarLoadTimeout);
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
         calendarBangumis = loadCalendarData(response, animeFilter: true);
@@ -70,8 +99,13 @@ class CalendarModel extends ChangeNotifier {
     }
 
     catch (e) {
+      if (!cancelToken.isCancelled && e is TimeoutException) {
+        cancelToken.cancel('calendar load timeout');
+      }
+
+      lastLoadTimedOut = isTimeoutError(e);
       loadingCalendarFuture = null;
-      debugPrint("[CalendarModel] loadCalendar error: $e");
+      debugPrint("[CalendarModel] loadCalendar error (timeout=$lastLoadTimedOut): $e");
     }
   }
 

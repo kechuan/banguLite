@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/subject/bangumi_detail_page.dart';
 import 'package:bangu_lite/internal/lifecycle.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
@@ -9,8 +10,10 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 import 'package:bangu_lite/models/providers/calendar_model.dart';
+import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/bangumi_tab_content_select.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
+import 'package:bangu_lite/widgets/dialogs/network_setup_guide_dialog.dart';
 import 'package:bangu_lite/widgets/dialogs/warp_season_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/cached_image_loader.dart';
 import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
@@ -67,8 +70,46 @@ class _BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage> with
   @override
   void initState() {
     carouselSpinTimer();
-    calendarLoadFuture = context.read<CalendarModel>().loadCalendar();
+    final calendarModel = context.read<CalendarModel>();
+    calendarLoadFuture = calendarModel.loadCalendar();
+    calendarLoadFuture?.whenComplete(() => checkNetworkSetupGuide(calendarModel));
     super.initState();
+  }
+
+  void checkNetworkSetupGuide(CalendarModel calendarModel) {
+    if (!mounted) return;
+    if (!calendarModel.lastLoadTimedOut || calendarModel.hasShownNetworkGuideDialog) return;
+
+    final indexModel = context.read<IndexModel>();
+    if (!shouldGuideNetworkSetup(indexModel.userConfig)) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      if (calendarModel.hasShownNetworkGuideDialog) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+
+      final latestConfig = context.read<IndexModel>().userConfig;
+      if (!shouldGuideNetworkSetup(latestConfig)) return;
+
+      calendarModel.hasShownNetworkGuideDialog = true;
+
+      final bool? shouldOpenNetworkConfig = await showNetworkSetupGuideDialog(context);
+
+      if (shouldOpenNetworkConfig != true || !mounted) return;
+
+      await Navigator.pushNamed(context, Routes.networkConfig);
+
+      if (!mounted) return;
+
+      final updatedConfig = context.read<IndexModel>().userConfig;
+      if (!shouldGuideNetworkSetup(updatedConfig) && calendarModel.hotBangumis.isEmpty) {
+        setState(() {
+          calendarLoadFuture = calendarModel.reloadCalendar();
+        });
+      }
+    });
+
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   @override
@@ -117,6 +158,7 @@ class _BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage> with
         ) {
           calendarLoadFuture = calendarModel.reloadCalendar();
           await calendarLoadFuture;
+          checkNetworkSetupGuide(calendarModel);
         }
 
       },

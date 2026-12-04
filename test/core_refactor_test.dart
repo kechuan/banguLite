@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:bangu_lite/bangu_lite_routes.dart';
+import 'package:bangu_lite/catalogs/index/bangumi_calendar_page.dart';
 import 'package:bangu_lite/catalogs/index/bangumi_index_page.dart';
 import 'package:bangu_lite/catalogs/index/settings_page.dart';
 import 'package:bangu_lite/catalogs/network_config_page.dart';
 import 'package:bangu_lite/catalogs/subject/bangumi_general_content_page.dart';
+import 'package:bangu_lite/hive/config_model.dart';
 import 'package:bangu_lite/hive/hive_registrar.g.dart';
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
@@ -39,6 +42,8 @@ import 'package:bangu_lite/models/providers/topic_model.dart';
 import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/models/state/async_state.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
+import 'package:bangu_lite/widgets/dialogs/network_setup_guide_dialog.dart';
+import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/star_button.dart';
@@ -79,6 +84,24 @@ class StaticHtmlResponseAdapter implements HttpClientAdapter {
         Headers.contentTypeHeader: ['text/html; charset=utf-8'],
       },
     );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class OAuthSequenceAdapter implements HttpClientAdapter {
+  OAuthSequenceAdapter({required this.onFetch});
+
+  final ResponseBody Function(RequestOptions options) onFetch;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return onFetch(options);
   }
 
   @override
@@ -595,11 +618,27 @@ void main() {
       expect(BangumiAPIUrls.baseResourceUrl, 'https://lain.bgm.lat');
       expect(BangumiWebUrls.baseUrl, 'https://bgm.lat');
       expect(BangumiWebUrls.relativeUrl, 'https://bgm.lat');
-      expect(BangumiWebUrls.oAuth, 'https://bgm.tv/oauth/authorize');
-      expect(BangumiWebUrls.oAuthToken, 'https://bgm.tv/oauth/access_token');
+      expect(BangumiWebUrls.oAuth, 'https://bgm.lat/oauth/authorize');
+      expect(BangumiWebUrls.oAuthToken, 'https://bgm.lat/oauth/access_token');
       expect(
         BangumiWebUrls.turnstileAuth(),
         'https://next.bgm.tv/p1/turnstile?redirect_uri=bangulite://turnstile/callback',
+      );
+      expect(
+        buildVerifyDialogTitle(BangumiWebUrls.oAuthToken),
+        '来自镜像站 bgm.lat 的验证',
+      );
+      expect(
+        buildVerifyDialogTitle(BangumiWebUrls.turnstileAuth()),
+        '来自 next.bgm.tv 的验证',
+      );
+      expect(
+        extractTurnstileTokenFromUrl('bangulite://turnstile/callback?token=cf_token_abc'),
+        'cf_token_abc',
+      );
+      expect(
+        extractTurnstileTokenFromUrl('bangulite://turnstile/callback'),
+        isNull,
       );
       expect(BangumiHostConfig.isBangumiApiHost('api.bgm.lat'), isTrue);
       expect(BangumiHostConfig.isBangumiApiHost('next.bgm.lat'), isTrue);
@@ -1137,6 +1176,280 @@ void main() {
       expect(result, isFalse);
       expect(accountModel.accountLoginStatus, LoginStatus.failed);
       expect(receivedError, contains('非有效 JSON'));
+    });
+
+    test('AccountModel.getAccessToken falls back to WebView on HTML 200 challenge and consumes official token JSON', () async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      final previousUserInfo = AccountModel.loginedUserInformations;
+      bool webViewTriggered = false;
+      String? capturedTokenUrl;
+
+      Hive.registerAdapters();
+      MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
+        HiveBoxKey.loginUserDataBase,
+        bytes: Uint8List(0),
+      );
+
+      HttpApiClient.client.httpClientAdapter = OAuthSequenceAdapter(
+        onFetch: (options) {
+          if (options.path.contains('/oauth/access_token')) {
+            return ResponseBody.fromString(
+              '<!doctype html><title>正在确认你是不是机器人！</title>',
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['text/html; charset=utf-8'],
+              },
+            );
+          }
+
+          if (options.path.endsWith('/me')) {
+            return ResponseBody.fromString(
+              '{"id": 12345, "username": "mirror_user", "nickname": "Mirror User", "avatar": {"large": "https://lain.bgm.lat/a.jpg"}}',
+              200,
+              headers: {
+                Headers.contentTypeHeader: ['application/json; charset=utf-8'],
+              },
+            );
+          }
+
+          return ResponseBody.fromString(
+            '{"data": []}',
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['application/json; charset=utf-8'],
+            },
+          );
+        },
+      );
+
+      addTearDown(() async {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+        AccountModel.loginedUserInformations = previousUserInfo;
+        await MyHive.loginUserDataBase.close();
+      });
+
+      final accountModel = AccountModel();
+
+      final result = await accountModel.getAccessToken(
+        'valid-code',
+        onNeedWebViewVerify: (tokenUrl, requestBody) async {
+          webViewTriggered = true;
+          capturedTokenUrl = tokenUrl;
+          expect(requestBody['code'], 'valid-code');
+
+          return {
+            'access_token': 'verified-token-123',
+            'expires_in': 604800,
+            'refresh_token': 'verified-refresh-456',
+          };
+        },
+      );
+
+      expect(webViewTriggered, isTrue);
+      expect(capturedTokenUrl, endsWith('/oauth/access_token'));
+      expect(result, isTrue);
+      expect(accountModel.accountLoginStatus, LoginStatus.logined);
+      expect(AccountModel.loginedUserInformations.accessToken, 'verified-token-123');
+      expect(AccountModel.loginedUserInformations.refreshToken, 'verified-refresh-456');
+    });
+
+    test('AccountModel.getAccessToken does not open WebView for official OAuth JSON error', () async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      bool webViewTriggered = false;
+
+      HttpApiClient.client.httpClientAdapter = OAuthSequenceAdapter(
+        onFetch: (options) => ResponseBody.fromString(
+          '{"error":"invalid_grant","error_description":"Authorization code expired"}',
+          400,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+      });
+
+      final accountModel = AccountModel();
+      String? receivedError;
+
+      final result = await accountModel.getAccessToken(
+        'expired-code',
+        onNeedWebViewVerify: (_, _) async {
+          webViewTriggered = true;
+          return null;
+        },
+        fallbackAction: (message) => receivedError = message,
+      );
+
+      expect(webViewTriggered, isFalse);
+      expect(result, isFalse);
+      expect(accountModel.accountLoginStatus, LoginStatus.failed);
+      expect(receivedError, contains('Authorization code expired'));
+    });
+  });
+
+  group('Network setup guide on calendar timeout', () {
+    test('shouldGuideNetworkSetup only returns true when neither proxy nor mirror is enabled', () {
+      BangumiHostConfig.applyConfig(isMirrorMode: false);
+
+      final defaultConfig = AppConfig();
+      expect(shouldGuideNetworkSetup(defaultConfig), isTrue);
+
+      final proxyWithoutAddress = AppConfig()
+        ..isProxyMode = true
+        ..currentProxyAddress = '   ';
+      expect(shouldGuideNetworkSetup(proxyWithoutAddress), isTrue);
+
+      final proxyEnabledConfig = AppConfig()
+        ..isProxyMode = true
+        ..currentProxyAddress = '127.0.0.1:7890';
+      expect(shouldGuideNetworkSetup(proxyEnabledConfig), isFalse);
+
+      final mirrorEnabledConfig = AppConfig()
+        ..isMirrorMode = true
+        ..bangumiMirrorMode = 'bgm.lat';
+      expect(shouldGuideNetworkSetup(mirrorEnabledConfig), isFalse);
+    });
+
+    test('CalendarModel marks lastLoadTimedOut on timeout and resets on normal response', () async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      final hangingAdapter = HangingCancelAdapter();
+      HttpApiClient.client.httpClientAdapter = hangingAdapter;
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+      });
+
+      final calendarModel = CalendarModel()
+        ..calendarLoadTimeout = const Duration(milliseconds: 40);
+
+      await calendarModel.loadCalendar();
+      await Future<void>.delayed(Duration.zero);
+      expect(calendarModel.lastLoadTimedOut, isTrue);
+      expect(hangingAdapter.wasCancelled, isTrue);
+
+      HttpApiClient.client.httpClientAdapter = OAuthSequenceAdapter(
+        onFetch: (_) => ResponseBody.fromString(
+          '[]',
+          200,
+          headers: {
+            Headers.contentTypeHeader: ['application/json'],
+          },
+        ),
+      );
+
+      await calendarModel.reloadCalendar();
+      expect(calendarModel.lastLoadTimedOut, isFalse);
+    });
+
+    testWidgets('BangumiCalendarPage shows guide dialog on timeout without proxy/mirror and navigates to network config', (tester) async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      BangumiHostConfig.applyConfig(isMirrorMode: false);
+
+      HttpApiClient.client.httpClientAdapter = OAuthSequenceAdapter(
+        onFetch: (options) {
+          throw DioException.connectionTimeout(
+            timeout: const Duration(seconds: 5),
+            requestOptions: options,
+          );
+        },
+      );
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+        BangumiHostConfig.applyConfig(isMirrorMode: false);
+      });
+
+      final indexModel = TestIndexModel()
+        ..userConfig = AppConfig();
+      final calendarModel = CalendarModel();
+      String? pushedRouteName;
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<IndexModel>.value(value: indexModel),
+            ChangeNotifierProvider<CalendarModel>.value(value: calendarModel),
+          ],
+          child: MaterialApp(
+            onGenerateRoute: (settings) {
+              pushedRouteName = settings.name;
+              return MaterialPageRoute(
+                builder: (_) => const Scaffold(body: Text('MockNetworkConfig')),
+              );
+            },
+            home: const BangumiCalendarPage(),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(calendarModel.lastLoadTimedOut, isTrue);
+      expect(calendarModel.hasShownNetworkGuideDialog, isTrue);
+      expect(find.text('网络连接超时'), findsOneWidget);
+      expect(find.text('前往网络设置'), findsOneWidget);
+
+      await tester.tap(find.text('前往网络设置'));
+      await tester.pumpAndSettle();
+
+      expect(pushedRouteName, Routes.networkConfig);
+      expect(find.text('MockNetworkConfig'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('BangumiCalendarPage does not show guide dialog when mirror mode is already enabled', (tester) async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      BangumiHostConfig.applyConfig(isMirrorMode: true, mirrorMode: 'bgm.lat');
+
+      HttpApiClient.client.httpClientAdapter = OAuthSequenceAdapter(
+        onFetch: (options) {
+          throw DioException.connectionTimeout(
+            timeout: const Duration(seconds: 5),
+            requestOptions: options,
+          );
+        },
+      );
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+        BangumiHostConfig.applyConfig(isMirrorMode: false);
+      });
+
+      final indexModel = TestIndexModel()
+        ..userConfig = (AppConfig()
+          ..isMirrorMode = true
+          ..bangumiMirrorMode = 'bgm.lat');
+      final calendarModel = CalendarModel();
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<IndexModel>.value(value: indexModel),
+            ChangeNotifierProvider<CalendarModel>.value(value: calendarModel),
+          ],
+          child: const MaterialApp(
+            home: BangumiCalendarPage(),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.text('网络连接超时'), findsNothing);
+      expect(calendarModel.hasShownNetworkGuideDialog, isFalse);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 }
