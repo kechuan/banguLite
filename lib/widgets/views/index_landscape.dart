@@ -45,8 +45,9 @@ class _IndexLandscapeState extends State<IndexLandscape> {
 
         expandedMenuNotifier.value = false;
 
-        return Row(
-          children: [
+        return Scaffold(
+          body: Row(
+            children: [
         
             Column(
         
@@ -135,14 +136,17 @@ class _IndexLandscapeState extends State<IndexLandscape> {
             Expanded(
               child: Stack(
                 children: [
-        
-                  IndexedStack(
-                    index: currentPageIndex,
-                    children: const [
-                      BangumiCalendarPage(),
-                      BangumiSortPage(),
-                      BangumiStarPage()
-                    ],
+
+                  // 隔离内部 3 个 Tab 子页面的 Scaffold，仅由外层 Scaffold 承接全局 SnackBar，避免路由切换时多个 SnackBar Hero tag 冲突
+                  ScaffoldMessenger(
+                    child: IndexedStack(
+                      index: currentPageIndex,
+                      children: const [
+                        BangumiCalendarPage(),
+                        BangumiSortPage(),
+                        BangumiStarPage()
+                      ],
+                    ),
                   ),
         
                   ValueListenableBuilder(
@@ -174,7 +178,8 @@ class _IndexLandscapeState extends State<IndexLandscape> {
             )
             
           ],
-        );
+        ),
+      );
       },
       child: Padding( 
         padding: const EdgeInsets.symmetric(vertical: 25),

@@ -39,9 +39,11 @@ class _HSLColorPickerState extends State<HSLColorPicker> {
 
           return ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-            child: Scaffold(
-              backgroundColor: currentColor.withValues(alpha: 0.6) ,
-              body: child!
+            child: ScaffoldMessenger(
+              child: Scaffold(
+                backgroundColor: currentColor.withValues(alpha: 0.6),
+                body: child!
+              ),
             ),
           );
           

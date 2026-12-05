@@ -99,16 +99,18 @@ class _IndexPortialState extends State<IndexPortial> {
                 onPopInvokedWithResult: (_, _) {
                   widget.onPop?.call(context);
                 },
-                child: PageView(
-
-                  controller: pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: const[
-                    BangumiCalendarPage(),
-                    BangumiSortPage(),
-                    BangumiStarPage()
-                  ],
-                )
+                // 隔离内部各 Tab 子页面的 Scaffold，避免与外层 Scaffold 同时注册到根 ScaffoldMessenger 引发 SnackBar Hero tag 冲突
+                child: ScaffoldMessenger(
+                  child: PageView(
+                    controller: pageController,
+                    physics: const NeverScrollableScrollPhysics(),
+                    children: const [
+                      BangumiCalendarPage(),
+                      BangumiSortPage(),
+                      BangumiStarPage()
+                    ],
+                  ),
+                ),
               );
             }
           ),

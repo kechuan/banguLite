@@ -78,8 +78,9 @@ class _CommentViewState extends LifecycleRouteState<CommentView> with SingleTick
         ),
         
       ),
-      child: Scaffold(
-        appBar: AppBar(
+      child: ScaffoldMessenger(
+        child: Scaffold(
+          appBar: AppBar(
           leading: const SizedBox.shrink(),  
           flexibleSpace: EasyRefresh(
             child: TabBar(
@@ -118,7 +119,8 @@ class _CommentViewState extends LifecycleRouteState<CommentView> with SingleTick
               id: widget.subjectID,
             ),
           ),
-        )
+        ),
+      ),
       ),
     );
   
@@ -132,8 +134,9 @@ class CommentLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     return DefaultTabController(
         length: 1,
-        child: Scaffold(
-          appBar: AppBar(
+        child: ScaffoldMessenger(
+          child: Scaffold(
+            appBar: AppBar(
             leading: const SizedBox.shrink(),  
             flexibleSpace: const TabBar(
               tabs: [
@@ -153,6 +156,7 @@ class CommentLoading extends StatelessWidget {
             ],
           ),
         ),
+      ),
       );
   }
 }
