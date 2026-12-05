@@ -151,6 +151,21 @@ class AccountModel extends ChangeNotifier {
         fallbackAction?.call(errorMessage);
         return false;
       },
+      onDataError: (summary, detail) {
+        if (scaffoldMessengerKey.currentState != null) {
+          showRequestSnackBar(
+            requestStatus: false,
+            message: summary,
+            detailText: detail,
+          );
+        }
+
+        else {
+          fallbackAction?.call(summary);
+        }
+
+        return false;
+      },
     );
 
   }

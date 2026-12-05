@@ -6,6 +6,7 @@ import 'package:bangu_lite/internal/utils/template.dart';
 import 'package:bangu_lite/models/informations/subjects/base_details.dart';
 import 'package:bangu_lite/models/informations/subjects/base_info.dart';
 import 'package:bangu_lite/models/state/async_state.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -95,8 +96,10 @@ abstract class BaseModel<
       contentListData.isEmpty ? null : List<I>.unmodifiable(contentListData),
     );
 
+    Response<dynamic>? response;
+
     try {
-      final response = await HttpApiClient.client.get(
+      response = await HttpApiClient.client.get(
         getContentListUrl(subjectID),
         cancelToken: requestCancelToken,
         queryParameters: queryParameters,
@@ -129,7 +132,21 @@ abstract class BaseModel<
     catch(e){
       debugPrint("[loadSubjectContentList] unexpected error: $e");
       infoListState = AsyncError('内容解析错误', infoListState.dataOrNull);
-      fallbackAction?.call('内容解析错误');
+
+      if (scaffoldMessengerKey.currentState != null) {
+        showResponseErrorSnackBar(
+          source: '$runtimeType',
+          requestUrl: getContentListUrl(subjectID),
+          statusCode: response?.statusCode,
+          responseData: response?.data,
+          error: e,
+        );
+      }
+
+      else {
+        fallbackAction?.call('内容解析错误');
+      }
+
       return false;
     }
   }
@@ -179,8 +196,10 @@ abstract class BaseModel<
 
     final int timeoutSeconds = isRefresh ? 30 : 10;
 
+    Response<dynamic>? response;
+
     try {
-      final response = await HttpApiClient.client
+      response = await HttpApiClient.client
         .get(
           detailUrl,
           cancelToken: requestCancelToken,
@@ -255,7 +274,20 @@ abstract class BaseModel<
       }
 
       detailStates[contentID] = AsyncError<D>('内容解析错误', previousDetail);
-      fallbackAction?.call('内容解析错误');
+
+      if (scaffoldMessengerKey.currentState != null) {
+        showResponseErrorSnackBar(
+          source: '$runtimeType',
+          requestUrl: detailUrl,
+          statusCode: response?.statusCode,
+          responseData: response?.data,
+          error: e,
+        );
+      }
+
+      else {
+        fallbackAction?.call('内容解析错误');
+      }
 
       return false;
     }

@@ -10,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 
 class CommentModel extends ChangeNotifier {
   
@@ -65,8 +66,10 @@ class CommentModel extends ChangeNotifier {
   Future<void> getCommentLength(int subjectID) async {
     if (isDisposed) return;
 
+    Response<dynamic>? response;
+
     try {
-      final response = await HttpApiClient.client.get(
+      response = await HttpApiClient.client.get(
         BangumiAPIUrls.subjectComment(subjectID),
         cancelToken: requestCancelToken,
         queryParameters: BangumiQuerys.commentAccessQuery..["limit"] = 1
@@ -83,6 +86,19 @@ class CommentModel extends ChangeNotifier {
       if (CancelToken.isCancel(e) || isDisposed) return;
 
       rethrow;
+    }
+
+    catch (e) {
+      if (isDisposed) return;
+
+      debugPrint("[CommentModel] getCommentLength parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'CommentModel',
+        requestUrl: BangumiAPIUrls.subjectComment(subjectID),
+        statusCode: response?.statusCode,
+        responseData: response?.data,
+        error: e,
+      );
     }
   }
 
@@ -103,8 +119,10 @@ class CommentModel extends ChangeNotifier {
 
     isLoadingUserComment = true;
 
+    Response<dynamic>? userStarInformation;
+
     try {
-      final userStarInformation = await HttpApiClient.client.get(
+      userStarInformation = await HttpApiClient.client.get(
         BangumiAPIUrls.userSubjectComment(currentUserInformation!.userName!, subjectID),
         cancelToken: requestCancelToken,
       );
@@ -150,6 +168,19 @@ class CommentModel extends ChangeNotifier {
         fallbackAction?.call("Request Error:${e.toString()}");
         debugPrint("Request Error:${e.toString()}");
       }
+    }
+
+    catch (e) {
+      if (isDisposed) return;
+
+      debugPrint("[CommentModel] loadUserComment parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'CommentModel',
+        requestUrl: BangumiAPIUrls.userSubjectComment(currentUserInformation!.userName!, subjectID),
+        statusCode: userStarInformation?.statusCode,
+        responseData: userStarInformation?.data,
+        error: e,
+      );
     }
 
     finally {
@@ -243,11 +274,13 @@ class CommentModel extends ChangeNotifier {
     //data Get
 
     //2024.10.01 update 官方数据似乎终于把 1 放到 最新的数据 而非最旧的数据了。
+    Response<dynamic>? detailInformation;
+
     try{
 
       int currentRequestRange = (pageRange)*(pageIndex - 1).abs();
 
-      final detailInformation = await HttpApiClient.client.get(
+      detailInformation = await HttpApiClient.client.get(
       BangumiAPIUrls.subjectComment(subjectID),
       cancelToken: requestCancelToken,
       queryParameters: BangumiQuerys.commentAccessQuery
@@ -287,6 +320,21 @@ class CommentModel extends ChangeNotifier {
 
       debugPrint("Request Error:${e.toString()}");
       fallbackAction?.call("Request Error:${e.toString()}");
+    }
+
+    catch (e) {
+      commentsData.remove(pageIndex);
+
+      if (isDisposed) return;
+
+      debugPrint("[CommentModel] loadComments parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'CommentModel',
+        requestUrl: BangumiAPIUrls.subjectComment(subjectID),
+        statusCode: detailInformation?.statusCode,
+        responseData: detailInformation?.data,
+        error: e,
+      );
     }
 
   }

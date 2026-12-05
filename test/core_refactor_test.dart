@@ -21,6 +21,7 @@ import 'package:bangu_lite/internal/request_task_information.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
+import 'package:bangu_lite/internal/utils/template.dart';
 import 'package:bangu_lite/models/informations/local/star_details.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 import 'package:bangu_lite/models/informations/subjects/blog_details.dart';
@@ -1450,6 +1451,171 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
+    });
+  });
+
+  group('SnackBar Hero isolation and expandable response errors', () {
+    test('buildResponseErrorInfo extracts readable HTML summary and pretty-prints JSON data', () {
+      const htmlOutage = '''
+      <p><b>Chobits Said</b>: Can not connect to MySQL server<br /><b>Script</b>: /router.php</p>
+      <script>console.log("hidden")</script>
+      ''';
+
+      final htmlInfo = buildResponseErrorInfo(
+        source: 'CalendarModel',
+        requestUrl: 'https://api.bgm.lat/calendar',
+        statusCode: 200,
+        responseData: htmlOutage,
+        error: "type 'String' is not a subtype of type 'List<dynamic>'",
+      );
+
+      expect(htmlInfo.summary, contains('CalendarModel'));
+      expect(htmlInfo.summary, contains('Chobits Said'));
+      expect(htmlInfo.summary, isNot(contains('console.log')));
+      expect(htmlInfo.detail, contains('来源: CalendarModel'));
+      expect(htmlInfo.detail, contains('状态码: 200'));
+      expect(htmlInfo.detail, contains('返回类型: String'));
+      expect(htmlInfo.detail, contains('/router.php'));
+
+      final jsonInfo = buildResponseErrorInfo(
+        source: 'TimelineFlowModel',
+        statusCode: 200,
+        responseData: {'code': 'SCHEMA_CHANGED', 'items': [1, 2]},
+        error: 'unexpected map',
+      );
+
+      expect(jsonInfo.detail, contains('"code": "SCHEMA_CHANGED"'));
+      expect(jsonInfo.detail, contains('"items": [\n    1,\n    2\n  ]'));
+    });
+
+    testWidgets('CalendarModel parse failure shows expandable SnackBar with full response data', (tester) async {
+      final previousAdapter = HttpApiClient.client.httpClientAdapter;
+      HttpApiClient.client.httpClientAdapter = StaticHtmlResponseAdapter(
+        '<p><b>Chobits Said</b>: Can not connect to MySQL server</p>',
+      );
+
+      addTearDown(() {
+        HttpApiClient.client.httpClientAdapter = previousAdapter;
+      });
+
+      final calendarModel = CalendarModel();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          scaffoldMessengerKey: scaffoldMessengerKey,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
+      );
+
+      await tester.runAsync(() => calendarModel.loadCalendar());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.textContaining('CalendarModel'), findsOneWidget);
+      expect(find.text('展开'), findsOneWidget);
+      expect(find.text('响应数据详情'), findsNothing);
+
+      await tester.tap(find.text('展开'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('响应数据详情'), findsOneWidget);
+      expect(find.text('收起'), findsOneWidget);
+      expect(find.textContaining('Can not connect to MySQL server'), findsWidgets);
+
+      // 展开后即使等待远超默认显示时长，也不应自动缩回
+      await tester.pump(const Duration(seconds: 60));
+      expect(find.text('响应数据详情'), findsOneWidget);
+
+      await tester.tap(find.text('收起'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('响应数据详情'), findsNothing);
+      expect(find.text('展开'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text('展开'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('关闭'));
+      await tester.pumpAndSettle();
+      expect(find.text('展开'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('BangumiIndexPage landscape route push with active SnackBar has no Hero tag collision', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+
+      Hive.registerAdapters();
+      MyHive.historySurfDataBase = await Hive.openBox<SurfTimelineDetails>(
+        HiveBoxKey.historySurfDataBase,
+        bytes: Uint8List(0),
+      );
+      MyHive.starBangumisDataBase = await Hive.openBox<StarBangumiDetails>(
+        HiveBoxKey.starBangumisDataBase,
+        bytes: Uint8List(0),
+      );
+      MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
+        HiveBoxKey.loginUserDataBase,
+        bytes: Uint8List(0),
+      );
+      MyHive.downloadDir = null;
+
+      final indexModel = TestIndexModel()
+        ..userConfig = (AppConfig()..isUpdateAlert = false);
+      final calendarModel = CalendarModel()
+        ..loadingCalendarFuture = Future<void>.value();
+      final timelineFlowModel = TimelineFlowModel();
+      final accountModel = AccountModel();
+      final userModel = UserModel();
+      final navigatorKey = GlobalKey<NavigatorState>();
+      AccountModel.loginedUserInformations = getDefaultLoginedUserInformations();
+
+      addTearDown(() async {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+        await MyHive.historySurfDataBase.close();
+        await MyHive.starBangumisDataBase.close();
+        await MyHive.loginUserDataBase.close();
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<IndexModel>.value(value: indexModel),
+            ChangeNotifierProvider<CalendarModel>.value(value: calendarModel),
+            ChangeNotifierProvider<TimelineFlowModel>.value(value: timelineFlowModel),
+            ChangeNotifierProvider<AccountModel>.value(value: accountModel),
+            ChangeNotifierProvider<UserModel>.value(value: userModel),
+          ],
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            scaffoldMessengerKey: scaffoldMessengerKey,
+            home: const BangumiIndexPage(),
+          ),
+        ),
+      );
+
+      await tester.pump();
+
+      showRequestSnackBar(message: '触发测试提示', requestStatus: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      navigatorKey.currentState!.push(
+        MaterialPageRoute(
+          builder: (_) => const Scaffold(body: Text('NextRoute')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('NextRoute'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 6));
     });
   });
 }

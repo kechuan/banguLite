@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 
 
 class BangumiModel({
@@ -61,8 +62,10 @@ class BangumiModel({
   Future<void> requestDetails() async {
     if (isDisposed) return;
 
+    Response<dynamic>? detailInformation;
+
     try {
-      final detailInformation = await HttpApiClient.client.get(
+      detailInformation = await HttpApiClient.client.get(
         "${BangumiAPIUrls.subject}/$subjectID",
         cancelToken: requestCancelToken,
       );
@@ -79,6 +82,19 @@ class BangumiModel({
       if (CancelToken.isCancel(e) || isDisposed) return;
 
       debugPrint("[BangumiModel] loadDetails error: $e");
+    }
+
+    catch (e) {
+      if (isDisposed) return;
+
+      debugPrint("[BangumiModel] parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'BangumiModel',
+        requestUrl: '${BangumiAPIUrls.subject}/$subjectID',
+        statusCode: detailInformation?.statusCode,
+        responseData: detailInformation?.data,
+        error: e,
+      );
     }
   }
 

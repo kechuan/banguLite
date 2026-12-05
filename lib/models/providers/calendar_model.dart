@@ -4,6 +4,7 @@ import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
@@ -71,6 +72,7 @@ class CalendarModel extends ChangeNotifier {
 
     lastLoadTimedOut = false;
     final cancelToken = CancelToken();
+    Response<dynamic>? response;
 
     try {
       if (switchCalendar != null) {
@@ -81,7 +83,7 @@ class CalendarModel extends ChangeNotifier {
       }
 
       else {
-        final response = await HttpApiClient.client
+        response = await HttpApiClient.client
           .get(
             BangumiAPIUrls.calendar,
             cancelToken: cancelToken,
@@ -106,6 +108,19 @@ class CalendarModel extends ChangeNotifier {
       lastLoadTimedOut = isTimeoutError(e);
       loadingCalendarFuture = null;
       debugPrint("[CalendarModel] loadCalendar error (timeout=$lastLoadTimedOut): $e");
+
+      final bool isCancelled = e is DioException && CancelToken.isCancel(e);
+      if (!lastLoadTimedOut && !isCancelled) {
+        final DioException? dioError = e is DioException ? e : null;
+
+        showResponseErrorSnackBar(
+          source: 'CalendarModel',
+          requestUrl: switchCalendar == null ? BangumiAPIUrls.calendar : null,
+          statusCode: response?.statusCode ?? dioError?.response?.statusCode,
+          responseData: response?.data ?? dioError?.response?.data,
+          error: e,
+        );
+      }
     }
   }
 

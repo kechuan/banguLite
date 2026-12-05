@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/bangumi_define/response_status_code.dart';
@@ -14,7 +15,10 @@ Future<T> generalRequest<T>(
   UserContentActionType? userContentActionType,
   required FutureOr<T> Function(Response response) onSuccess,
   required FutureOr<T> Function(String errorMessage) onError,
+  FutureOr<T> Function(String summary, String detail)? onDataError,
 }) async {
+  Response<dynamic>? lastResponse;
+
   try {
     final Response<dynamic> response = switch (userContentActionType) {
       null => await HttpApiClient.client.get(
@@ -45,6 +49,8 @@ Future<T> generalRequest<T>(
       ),
     };
 
+    lastResponse = response;
+
     final statusCode = response.statusCode;
 
     if (statusCode != null && statusCode >= 200 && statusCode < 300) {
@@ -66,7 +72,20 @@ Future<T> generalRequest<T>(
 
   catch (e) {
     debugPrint('[generalRequest - $requestUrl]: unexpected error: $e');
-    return await onError('请求处理异常: $e');
+
+    final errorInfo = buildResponseErrorInfo(
+      source: 'API',
+      requestUrl: requestUrl,
+      statusCode: lastResponse?.statusCode,
+      responseData: lastResponse?.data,
+      error: e,
+    );
+
+    if (onDataError != null) {
+      return await onDataError(errorInfo.summary, errorInfo.detail);
+    }
+
+    return await onError(errorInfo.summary);
   }
 }
 
@@ -80,4 +99,117 @@ String extractDioException(DioException e) {
   }
 
   return e.response?.statusMessage ?? e.message ?? e.type.name;
+}
+
+/// 将任意响应体格式化为适合展开排查的可读文本（Map/List 走格式化 JSON，字符串/HTML 保留原始片段并限制最大长度）
+String formatRawResponseData(dynamic responseData, {int maxLength = 3000}) {
+  if (responseData == null) return 'null';
+
+  String formatted;
+
+  if (responseData is Map || responseData is List) {
+    try {
+      formatted = const JsonEncoder.withIndent('  ').convert(responseData);
+    }
+
+    catch (_) {
+      formatted = responseData.toString();
+    }
+  }
+
+  else if (responseData is String) {
+    final trimmed = responseData.trim();
+
+    if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        formatted = const JsonEncoder.withIndent('  ').convert(decoded);
+      }
+
+      catch (_) {
+        formatted = trimmed;
+      }
+    }
+
+    else {
+      formatted = trimmed;
+    }
+  }
+
+  else {
+    formatted = responseData.toString();
+  }
+
+  if (formatted.length > maxLength) {
+    return '${formatted.substring(0, maxLength)}\n... (已截断，共 ${formatted.length} 字符)';
+  }
+
+  return formatted;
+}
+
+/// 从异常响应数据中提炼单行摘要（HTML 剔除脚本与标签，JSON 优先取 message，否则展示错误本身）
+String summarizeUnexpectedResponse(dynamic responseData, {Object? error}) {
+  if (responseData is Map && responseData['message'] != null) {
+    return responseData['message'].toString().trim();
+  }
+
+  if (responseData is String) {
+    final trimmed = responseData.trim();
+
+    if (trimmed.isNotEmpty) {
+      final bool looksLikeHtml = trimmed.contains('<') && trimmed.contains('>');
+
+      if (looksLikeHtml) {
+        final plainText = trimmed
+          .replaceAll(RegExp(r'<script[\s\S]*?</script>', caseSensitive: false), ' ')
+          .replaceAll(RegExp(r'<style[\s\S]*?</style>', caseSensitive: false), ' ')
+          .replaceAll(RegExp(r'<[^>]+>'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+
+        if (plainText.isNotEmpty) {
+          return plainText.length > 100 ? '${plainText.substring(0, 100)}...' : plainText;
+        }
+      }
+
+      return trimmed.length > 100 ? '${trimmed.substring(0, 100)}...' : trimmed;
+    }
+  }
+
+  if (error != null) {
+    return error.toString();
+  }
+
+  return '返回数据类型异常 (${responseData.runtimeType})';
+}
+
+/// 组装接口数据异常时的 SnackBar 简短提示与可展开完整详情
+({String summary, String detail}) buildResponseErrorInfo({
+  required String source,
+  Object? error,
+  dynamic responseData,
+  int? statusCode,
+  String? requestUrl,
+}) {
+  final String shortReason = summarizeUnexpectedResponse(responseData, error: error);
+  final String summary = '[$source] 返回数据异常: $shortReason';
+
+  final List<String> lines = [
+    '来源: $source',
+    if (requestUrl != null && requestUrl.isNotEmpty) '请求: $requestUrl',
+    if (statusCode != null) '状态码: $statusCode',
+    if (error != null) '错误: $error',
+    if (responseData != null) '返回类型: ${responseData.runtimeType}',
+  ];
+
+  if (responseData != null) {
+    lines.add('');
+    lines.add('返回数据:');
+    lines.add(formatRawResponseData(responseData));
+  }
+
+  return (
+    summary: summary,
+    detail: lines.join('\n'),
+  );
 }

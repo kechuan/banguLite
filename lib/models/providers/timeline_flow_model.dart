@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -112,18 +113,21 @@ class TimelineFlowModel extends ChangeNotifier {
         };
     }
 
+    Response<dynamic>? currentResponse;
+
     try {
       final responseList = await timelineFuture();
       bool hasEmptyResponse = false;
 
       for (int responseIndex = 0; responseIndex < responseList.length; responseIndex++) {
         final response = responseList[responseIndex];
+        currentResponse = response;
 
         if (response.statusCode != HttpStatus.ok) {
           return false;
         }
 
-        if (response.data.isEmpty) {
+        if (response.data == null || (response.data is Iterable && response.data.isEmpty) || (response.data is Map && response.data.isEmpty)) {
           fallbackAction?.call(
             'request ${response.requestOptions.path} failed '
             '${response.statusCode} ${extractResponseMessage(response.data)}',
@@ -162,6 +166,18 @@ class TimelineFlowModel extends ChangeNotifier {
       return false;
     }
 
+    catch (e) {
+      debugPrint('[TimelineFlowModel] unexpected error: $e');
+      showResponseErrorSnackBar(
+        source: 'TimelineFlowModel',
+        requestUrl: currentResponse?.requestOptions.path,
+        statusCode: currentResponse?.statusCode,
+        responseData: currentResponse?.data,
+        error: e,
+      );
+      return false;
+    }
+
   }
 
   Future<bool> requestTrendTopicTimeline({
@@ -191,8 +207,10 @@ class TimelineFlowModel extends ChangeNotifier {
     Map<String, dynamic>? queryParameters,
     Function(String message)? fallbackAction,
   }) async {
+    Response<dynamic>? response;
+
     try {
-      final response = await HttpApiClient.client.get(
+      response = await HttpApiClient.client.get(
         BangumiAPIUrls.trendTopics(),
         queryParameters: queryParameters ?? BangumiQuerys.trendTopicQuery,
       );
@@ -211,13 +229,27 @@ class TimelineFlowModel extends ChangeNotifier {
       );
 
       return true;
-    } on DioException catch (e) {
+    }
+
+    on DioException catch (e) {
       debugPrint(
         '[TrendTopics] ${e.response?.statusCode} '
         'error:${extractResponseMessage(e.response?.data)}',
       );
       fallbackAction?.call(
         '${e.type} ${extractResponseMessage(e.response?.data)}',
+      );
+      return false;
+    }
+
+    catch (e) {
+      debugPrint('[TrendTopics] unexpected error: $e');
+      showResponseErrorSnackBar(
+        source: 'TrendTopics',
+        requestUrl: BangumiAPIUrls.trendTopics(),
+        statusCode: response?.statusCode,
+        responseData: response?.data,
+        error: e,
       );
       return false;
     }

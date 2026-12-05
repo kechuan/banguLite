@@ -3,6 +3,7 @@ import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/informations/surf/timeline_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 
@@ -27,8 +28,10 @@ class UserModel extends ChangeNotifier{
     //初始化占位
     userData[userName] = UserDetails();
 
+    List<Response<dynamic>>? responseList;
+
     try {
-      final responseList = await Future.wait([
+      responseList = await Future.wait([
         HttpApiClient.client.get(BangumiAPIUrls.user(userName)),
         loadUserTimeline(userName)
       ]);
@@ -56,6 +59,22 @@ class UserModel extends ChangeNotifier{
     } on DioException catch (e) {
       userData.remove(userName);
       debugPrint("[UserModel] loadUserInfomation error: $e");
+    } catch (e) {
+      userData.remove(userName);
+      debugPrint("[UserModel] loadUserInfomation parse error: $e");
+
+      final Response<dynamic>? failedResponse =
+        responseList != null && responseList.isNotEmpty
+          ? (responseList[0].data is! Map ? responseList[0] : responseList.elementAtOrNull(1) ?? responseList[0])
+          : null;
+
+      showResponseErrorSnackBar(
+        source: 'UserModel',
+        requestUrl: failedResponse?.requestOptions.path ?? BangumiAPIUrls.user(userName),
+        statusCode: failedResponse?.statusCode,
+        responseData: failedResponse?.data,
+        error: e,
+      );
     }
 
   }

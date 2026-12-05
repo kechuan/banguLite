@@ -5,6 +5,7 @@ import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/informations/subjects/eps_info.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
@@ -102,8 +103,10 @@ class EpModel({
     //get Start. 占位符
     epsData[requestOffset+1] = EpsInfo.empty();
 
+    Response<dynamic>? response;
+
     try {
-      final response = await HttpApiClient.client.get(
+      response = await HttpApiClient.client.get(
         BangumiAPIUrls.eps,
         cancelToken: requestCancelToken,
         queryParameters:
@@ -140,6 +143,19 @@ class EpModel({
       if (CancelToken.isCancel(e) || isDisposed) return;
 
       debugPrint("getEpsInformation DioException: $e");
+    } catch (e) {
+      epsData.remove(requestOffset + 1);
+
+      if (isDisposed) return;
+
+      debugPrint("getEpsInformation parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'EpModel',
+        requestUrl: BangumiAPIUrls.eps,
+        statusCode: response?.statusCode,
+        responseData: response?.data,
+        error: e,
+      );
     } finally {
       if (!completer.isCompleted) completer.complete();
       if (identical(getEpsInformationCompleter, completer)) {
@@ -151,8 +167,10 @@ class EpModel({
   Future<bool> getSingleEPInformation() async {
     if (isDisposed) return false;
 
+    Response<dynamic>? singleEPResponse;
+
     try {
-      final singleEPResponse = await HttpApiClient.client.get(
+      singleEPResponse = await HttpApiClient.client.get(
         BangumiAPIUrls.ep(injectEpID),
         cancelToken: requestCancelToken,
       );
@@ -166,6 +184,18 @@ class EpModel({
       if (CancelToken.isCancel(e) || isDisposed) return false;
 
       debugPrint("getSingleEPInformation Error: $e");
+      return false;
+    } catch (e) {
+      if (isDisposed) return false;
+
+      debugPrint("getSingleEPInformation parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'EpModel',
+        requestUrl: BangumiAPIUrls.ep(injectEpID),
+        statusCode: singleEPResponse?.statusCode,
+        responseData: singleEPResponse?.data,
+        error: e,
+      );
       return false;
     }
   }
@@ -223,8 +253,10 @@ class EpModel({
 		epCommentData[targetEp] = [];
 
 
+    Response<dynamic>? response;
+
     try{
-      final response = await HttpApiClient.client.get(
+      response = await HttpApiClient.client.get(
         BangumiAPIUrls.epComment(requestID),
         cancelToken: requestCancelToken,
       )
@@ -273,6 +305,22 @@ class EpModel({
 
       debugPrint("[EPComment Load] $targetEp ${e.toString()}");
       throw e.error ?? e;
+    }
+
+    catch (e) {
+      epCommentData.remove(targetEp);
+
+      if (isDisposed) return false;
+
+      debugPrint("[EPComment Load] parse error: $e");
+      showResponseErrorSnackBar(
+        source: 'EpModel',
+        requestUrl: BangumiAPIUrls.epComment(requestID),
+        statusCode: response?.statusCode,
+        responseData: response?.data,
+        error: e,
+      );
+      return false;
     }
 	}
 	

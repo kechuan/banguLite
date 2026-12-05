@@ -7,6 +7,7 @@ import 'package:bangu_lite/models/informations/subjects/group_details.dart';
 import 'package:bangu_lite/models/informations/subjects/group_topic_details.dart';
 import 'package:bangu_lite/models/informations/subjects/group_topic_info.dart';
 import 'package:bangu_lite/models/providers/base_model.dart';
+import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 
 //全局Model 
@@ -44,8 +45,10 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
   }) async {
     if (isDisposed) return false;
 
+    Response<dynamic>? response;
+
     try {
-      final response = await HttpApiClient.client.get(
+      response = await HttpApiClient.client.get(
         BangumiAPIUrls.groups(),
         cancelToken: requestCancelToken,
         queryParameters: BangumiQuerys.groupsQuery(
@@ -75,6 +78,17 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
       if (CancelToken.isCancel(e) || isDisposed) return false;
 
       fallbackAction?.call('${e.response?.statusCode} ${extractDioException(e)}');
+      return false;
+    } catch (e) {
+      if (isDisposed) return false;
+
+      showResponseErrorSnackBar(
+        source: 'GroupsModel',
+        requestUrl: BangumiAPIUrls.groups(),
+        statusCode: response?.statusCode,
+        responseData: response?.data,
+        error: e,
+      );
       return false;
     }
   }
