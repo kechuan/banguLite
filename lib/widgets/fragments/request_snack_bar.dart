@@ -46,7 +46,7 @@ void showRequestSnackBar({
   scaffoldMessengerKey.currentState?.showSnackBar(
     SnackBar(
       backgroundColor: backgroundColor,
-      // 带展开详情的 SnackBar 使用 Flutter 原生 persist 接管关闭时机：未展开时按定时器自动收起，点击「展开」后取消定时器不再自动消失
+      // Flutter 3.38+ 带展开详情的 SnackBar - ExpandableSnackBarContent
       persist: hasDetail ? true : null,
       duration: hasDetail ? Duration.zero : (duration ?? const Duration(seconds: 5)),
       content: hasDetail
@@ -54,6 +54,8 @@ void showRequestSnackBar({
             message: message,
             detailText: detailText,
             textColor: contentTextColor,
+            //此时 实质上是由 ExpandableSnackBarContent 的 回调来控制snackbar 而并非 snackbar自身
+            // 未展开时按定时器自动收起，点击「展开」后取消定时器不再自动消失
             autoDismissDuration: autoDismissDuration,
           )
         : Row(
