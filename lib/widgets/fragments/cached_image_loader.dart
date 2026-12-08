@@ -56,14 +56,24 @@ class const CachedImageLoader({
                   showProgressIndicator = true;
                 }
 
-                return DecoratedBox(                              
+                final colorScheme = Theme.of(context).colorScheme;
+                final BoxShape shape = borderDecoration?.shape ?? BoxShape.rectangle;
+                return DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: Colors.grey,
+                    shape: shape,
+                    borderRadius: shape == BoxShape.circle
+                        ? null
+                        : (borderDecoration?.borderRadius ?? BorderRadius.circular(16)),
+                    color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
                   ),
-
                   child: Center(
-                    child: ScalableText("loading... ${showProgressIndicator ? "${((progress.progress ?? 0.0) * 100).toStringAsFixed(2)}%" : ""}"), //loading
+                    child: ScalableText(
+                      "loading... ${showProgressIndicator ? "${((progress.progress ?? 0.0) * 100).toStringAsFixed(2)}%" : ""}",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.72),
+                      ),
+                    ),
                   ),
                 );
 

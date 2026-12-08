@@ -268,7 +268,7 @@ BangumiDetails loadDetailsData(Map<String, dynamic> bangumiData, {bool detailFla
 
   bangumiDetails.ratingList = 
   {
-    "rank": bangumiData["rating"]?["rank"] ?? 0, //返回的是一个数值0
+    "rank": bangumiData["rating"]?["rank"] ?? bangumiData["rank"] ?? 0, //返回的是一个数值0
     "total": bangumiData["rating"]?["total"] ?? 0,
     "score": bangumiData["rating"]?["score"] ?? 0.0,
 

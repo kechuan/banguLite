@@ -107,6 +107,14 @@ class MainApp extends StatelessWidget {
 
             scaffoldMessengerKey: scaffoldMessengerKey,
 
+            // 规避 Flutter 3.47 Windows 端 AccessibilityBridge (flutter/flutter#193715/#195144)
+            // 在后台 UIA 轮询与高频动画/路由切换并发时触发 flutter_windows.dll 0xc0000005 闪退
+            builder: Platform.isWindows
+                ? (context, child) => ExcludeSemantics(
+                      child: child ?? const SizedBox.shrink(),
+                    )
+                : null,
+
             //debugShowCheckedModeBanner: false,
             theme: ThemeData(
               colorScheme: ColorScheme.fromSeed(seedColor: currentRecord.$1),

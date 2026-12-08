@@ -33,7 +33,6 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
   StreamSubscription<String>? loginRouteSubscription;
 
   bool readyQuitFlag = false;
-  bool isDrawerOpen = false;
 
   @override
   void initState() {
@@ -98,64 +97,42 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
   @override
   Widget build(BuildContext context) {
 
-    return NotificationListener<DrawerStatusNotification>(
-      onNotification: (isOpenNotification) {
-        // 接收到里层的状态，更新本地变量
-        isDrawerOpen = isOpenNotification.isOpen;
-        return true; // 停止通知继续冒泡
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (_, _) async {
+
+        if (!readyQuitFlag) {
+          readyQuitFlag = true;
+
+          Future.delayed(const Duration(seconds: 3)).then((_) => readyQuitFlag = false);
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: getCurrentThemeColor(context),
+              content: const ScalableText("再返回一次以退出", style: TextStyle(color: Colors.black)),
+              duration: const Duration(seconds: 3),
+            )
+          );
+
+        }
+
+        else {
+          await SystemChannels.platform.invokeMethod('SystemNavigator.pop');
+        }
+
       },
-      child: PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (_, _) async {
-
-          //if(ModalRoute.of(context)?.isCurrent != true) return;
-          debugPrint("drawer:${ModalRoute.of(context)?.isCurrent}");
-
-          if (isDrawerOpen) return;
-
-          if (!readyQuitFlag) {
-            readyQuitFlag = true;
-
-            Future.delayed(const Duration(seconds: 3)).then((_) => readyQuitFlag = false);
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                backgroundColor: getCurrentThemeColor(context),
-                content: const ScalableText("再返回一次以退出", style: TextStyle(color: Colors.black)),
-                duration: const Duration(seconds: 3),
-              )
-            );
-
-          }
-
-          else {
-            await SystemChannels.platform.invokeMethod('SystemNavigator.pop');
-          }
-
-        },
-        child: OrientationBuilder(
-          builder: (_, orientation) {
-            return orientation == Orientation.portrait ?
-            IndexPortial(
-              selectedPageIndexNotifier: selectedPageIndexNotifier,
-              onPop: invokeDrawerPopOut,
-            ) :
-            IndexLandscape(
-              selectedPageIndexNotifier: selectedPageIndexNotifier
-            );
-          }
-        ),
+      child: OrientationBuilder(
+        builder: (_, orientation) {
+          return orientation == Orientation.portrait ?
+          IndexPortial(
+            selectedPageIndexNotifier: selectedPageIndexNotifier,
+          ) :
+          IndexLandscape(
+            selectedPageIndexNotifier: selectedPageIndexNotifier
+          );
+        }
       ),
     );
-
-  }
-
-  void invokeDrawerPopOut(BuildContext innerContext) async {
-
-    if (Scaffold.of(innerContext).isDrawerOpen) {
-      Scaffold.of(innerContext).closeDrawer();
-      return;
-    }
 
   }
 

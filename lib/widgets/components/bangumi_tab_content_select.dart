@@ -1,89 +1,118 @@
 import 'package:bangu_lite/internal/utils/const.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
+import 'package:bangu_lite/internal/utils/convert.dart';
+import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
-
 
 class const BangumiTabContentSelect({
   super.key,
   required final ValueNotifier<bool> selectOffstageNotifier,
   required final ValueNotifier<bool> selectOffstageAnimatedNotifier,
   required final List selectedList,
-
   final int initialIndex = 0,
   final Function(int)? onTap,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-
+    final palette = AppSurfacePalette.of(context);
     final currentTime = DateTime.now();
+    final int todayIndex = currentTime.weekday - 1;
 
-    return ValueListenableBuilder(
-      valueListenable: selectOffstageNotifier,
-      builder: (_, selectOffstage, tabRow) {
-        return Offstage(
-          offstage: selectOffstage,
-          child: SizedBox(
-            height: 60,
-            child: ValueListenableBuilder(
-              valueListenable: selectOffstageAnimatedNotifier,
-              builder: (_, animatedStatus, animated) {
-                return TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 200),
-                  tween: Tween(
-                    begin: 0,
-                    end: animatedStatus ? 0 : 1.0 ,
+    return ValueListenableBuilder<bool>(
+      valueListenable: selectOffstageAnimatedNotifier,
+      builder: (_, isExpanded, _) {
+        return AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          onEnd: () {
+            if (!isExpanded && !selectOffstageNotifier.value) {
+              selectOffstageNotifier.value = true;
+            }
+          },
+          child: isExpanded
+            ? Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Container(
+                  padding: Padding6,
+                  decoration: BoxDecoration(
+                    color: palette.canvas,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: palette.border),
                   ),
-                  onEnd: () {
-                    if (!animatedStatus) selectOffstageNotifier.value = true;
-                  },
+                  child: Row(
+                    spacing: 6,
+                    children: List.generate(WeekDay.values.length, (dayIdx) {
+                      final DateTime date = currentTime.add(
+                        Duration(days: dayIdx - todayIndex),
+                      );
+                      final bool isSelected = dayIdx == initialIndex;
+                      final bool isToday = dayIdx == todayIndex;
 
-                  builder: (_, animationProgress, child) {
-                    return Opacity(
-                      opacity: 1.0 - animationProgress,
-                      child: Transform.translate(
-                        offset: Offset(0, -animationProgress * 60),
-                        child: tabRow!,
-                      ),
-                    );
-                  }
-                );
-              }
-            ),
-          )
-        );
-      },
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(12),
-        ),
-        child: ColoredBox(
-          color: getCurrentThemeColor(context).withValues(alpha: 0.8),
-          child: DefaultTabController(
-            initialIndex: initialIndex,
-            length: selectedList.length,
-            child: TabBar(
-              labelPadding: const EdgeInsets.all(0),
-              onTap: onTap,
-              dividerColor: Colors.transparent,
-              indicatorSize: TabBarIndicatorSize.label,
-              tabs: List.generate(
-                WeekDay.values.length, 
-                (currentDay) => Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      ScalableText(WeekDay.values[currentDay].dayText),
-                      Text("${currentTime.add(Duration(days: currentDay - currentTime.weekday + 1)).month}/${currentTime.add(Duration(days: currentDay - currentTime.weekday + 1)).day}")
-                    ],
-                  )
+                      return Expanded(
+                        child: Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => onTap?.call(dayIdx),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              padding: PaddingV6,
+                              decoration: BoxDecoration(
+                                color: isSelected ? palette.accentSoft : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 3,
+                                children: [
+                                  ScalableText(
+                                    WeekDay.values[dayIdx].dayText,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.s14,
+                                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                      color: isSelected ? palette.accent : palette.textPrimary,
+                                    ),
+                                  ),
+
+                                  Text(
+                                    '${date.month}/${date.day}',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.fade,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.s12,
+                                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                      fontFamilyFallback: convertSystemFontFamily(),
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                      color: isSelected ? palette.accent : palette.textTertiary,
+                                    ),
+                                  ),
+
+                                  Container(
+                                    width: 4,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isToday ? palette.accent : Colors.transparent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               )
-            ),
-          ),
-        ),
-      ),
-
+            : const SizedBox.shrink(),
+        );
+      },
     );
   }
 }

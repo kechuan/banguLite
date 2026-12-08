@@ -1,3 +1,4 @@
+import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:flutter/material.dart';
 
@@ -24,6 +25,8 @@ class const ScalableText(
       AppFontSize.getScaledSize(originalSize) : 
       AppFontSize.getScaledSize(AppFontSize.s16)
       ,
+      fontFamilyFallback:
+          currentStyle.fontFamilyFallback ?? convertSystemFontFamily(),
       overflow: overflow
     );
 

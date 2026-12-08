@@ -1,4 +1,3 @@
-
 import 'dart:math';
 
 import 'package:bangu_lite/bangu_lite_routes.dart';
@@ -7,9 +6,11 @@ import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/mdi_extendsion_icons.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
+import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/models/informations/local/star_details.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/dialogs/general_transition_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_tile.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
@@ -18,7 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
-List<SortType> valueList = const[
+List<SortType> valueList = const [
   SortType.joinTime,
   SortType.updateTime,
   SortType.airDate,
@@ -26,7 +27,7 @@ List<SortType> valueList = const[
   SortType.rank,
 ];
 
-List<Icon> iconList = const[
+List<Icon> iconList = const [
   Icon(MdiExtendsionIcons.calendarImport),
   Icon(Icons.history),
   Icon(Icons.calendar_month),
@@ -42,7 +43,8 @@ class BangumiStarPage extends StatefulWidget {
 }
 
 class _BangumiStarPageState extends State<BangumiStarPage> {
-  final ValueNotifier<SortType> sortTypeNotifier = ValueNotifier<SortType>(SortType.joinTime);
+  final ValueNotifier<SortType> sortTypeNotifier =
+    ValueNotifier<SortType>(SortType.joinTime);
   final ValueNotifier<bool> reversedSortNotifier = ValueNotifier<bool>(false);
 
   @override
@@ -54,241 +56,343 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
 
   @override
   Widget build(BuildContext context) {
-
-    //final ValueNotifier<StarNetworkType> starNetworkTypeNotifier = ValueNotifier(StarNetworkType.local);
-
     final indexModel = context.read<IndexModel>();
+    final palette = AppSurfacePalette.of(context);
+    final double horizontalPadding = indexHorizontalPadding(MediaQuery.sizeOf(context).width);
 
     return Scaffold(
-
+      backgroundColor: palette.canvas,
       appBar: AppBar(
+        backgroundColor: palette.surface,
         surfaceTintColor: Colors.transparent,
-        toolbarHeight: 60,
-        title: const Padding(
-          padding: PaddingH6,
-          child: ScalableText("番剧收藏", style: TextStyle(fontSize: 18),),
+        scrolledUnderElevation: 0,
+        toolbarHeight: 54,
+        titleSpacing: horizontalPadding,
+        leading: const SizedBox.shrink(),
+        leadingWidth: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: palette.border),
         ),
-
+        title: ScalableText(
+          '番剧收藏',
+          style: TextStyle(
+            fontSize: AppFontSize.s16,
+            fontWeight: FontWeight.w700,
+            color: palette.textPrimary,
+          ),
+        ),
         actions: [
+          Padding(
+            padding: EdgeInsets.only(right: horizontalPadding),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                ValueListenableBuilder<SortType>(
+                  valueListenable: sortTypeNotifier,
+                  builder: (_, currentSortType, _) {
+                    return Semantics(
+                      button: true,
+                      label: '排序方式',
+                      child: PopupMenuButton<SortType>(
+                        tooltip: '',
+                        initialValue: currentSortType,
+                        position: PopupMenuPosition.under,
+                        color: palette.surface,
+                        surfaceTintColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: palette.border),
+                        ),
+                        itemBuilder: (_) {
+                          return List.generate(
+                            valueList.length,
+                            (index) {
+                              final bool active = valueList[index] == currentSortType;
+                              return PopupMenuItem<SortType>(
+                                value: valueList[index],
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  spacing: 12,
+                                  children: [
+                                    IconTheme(
+                                      data: IconThemeData(
+                                        size: 18,
+                                        color: active ? palette.accent : palette.textSecondary,
+                                      ),
+                                      child: iconList[index],
+                                    ),
 
-          ValueListenableBuilder(
-            valueListenable: sortTypeNotifier,
-            builder: (_, currentSortType, child) {
+                                    Text(
+                                      valueList[index].label,
+                                      style: TextStyle(
+                                        fontSize: AppFontSize.s14,
+                                        fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                                        color: active ? palette.accent : palette.textPrimary,
+                                        fontFamilyFallback: convertSystemFontFamily(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        onSelected: (selectedValue) => sortTypeNotifier.value = selectedValue,
+                        child: Container(
+                          height: 36,
+                          padding: PaddingH12,
+                          decoration: BoxDecoration(
+                            color: palette.accentSoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconTheme(
+                                data: IconThemeData(size: 18, color: palette.accent),
+                                child: iconList[valueList.indexOf(currentSortType)],
+                              ),
 
-              return SizedBox(
-                width: 60,
-                child: PopupMenuButton<SortType>(
-                  tooltip: "排序方式",
-                  initialValue: currentSortType,
-                  position: PopupMenuPosition.under,
-                  itemBuilder: (_) {
-                    return List.generate(
-                      valueList.length, 
-                      (index) => PopupMenuItem(
-                        value: valueList[index],
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            iconList[index],
-                            Text(valueList[index].label)
-                          ],),
+                              Icon(
+                                Icons.arrow_drop_down_rounded,
+                                size: 18,
+                                color: palette.accent,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
+                ),
 
-                  onSelected: (selectedValue) => sortTypeNotifier.value = selectedValue,
-
-                  child: SizedBox(
-                    height: 50,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Padding(
-                            padding: PaddingH6,
-                            child: iconList[valueList.indexOf(currentSortType)],
+                ValueListenableBuilder<bool>(
+                  valueListenable: reversedSortNotifier,
+                  builder: (_, reversedStatus, _) {
+                    return Semantics(
+                      button: true,
+                      label: reversedStatus ? '倒序' : '正序',
+                      child: Material(
+                        color: palette.subtle,
+                        borderRadius: BorderRadius.circular(12),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () =>
+                            reversedSortNotifier.value = !reversedSortNotifier.value,
+                          child: SizedBox(
+                            width: 36,
+                            height: 36,
+                            child: reversedStatus
+                              ? Icon(Icons.sort_rounded, size: 18, color: palette.accent)
+                              : Transform.rotate(
+                                  angle: 180 * pi / 180,
+                                  child: Icon(
+                                    Icons.sort_rounded,
+                                    size: 18,
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
                           ),
                         ),
+                      ),
+                    );
+                  },
+                ),
 
-                        const Icon(Icons.arrow_drop_down)
-
-                      ],
+                Semantics(
+                  button: true,
+                  label: '清空订阅',
+                  child: Material(
+                    color: palette.subtle,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        showTransitionAlertDialog(
+                          context,
+                          title: '重置确认',
+                          content: '要清空所有的订阅信息吗?',
+                          cancelAction: () {},
+                          confirmAction: () {
+                            MyHive.starBangumisDataBase.clear();
+                            indexModel.starsUpdateRating.clear();
+                            indexModel.updateStar();
+                          },
+                        );
+                      },
+                      child: SizedBox(
+                        width: 36,
+                        height: 36,
+                        child: Icon(
+                          Icons.delete_forever_outlined,
+                          size: 18,
+                          color: palette.textSecondary,
+                        ),
+                      ),
                     ),
                   ),
-
                 ),
-              );
-            }
+              ],
+            ),
           ),
-
-          const Padding(padding: PaddingH6),
-
-          ValueListenableBuilder(
-            valueListenable: reversedSortNotifier,
-            builder: (_, reversedStatus, _) {
-              return IconButton(
-                onPressed: () => reversedSortNotifier.value = !reversedSortNotifier.value,
-                icon: 
-                reversedStatus ? 
-                const Icon(Icons.sort) : 
-                Transform.rotate(
-                  angle: 180 * pi / 180,
-                  child: const Icon(Icons.sort, color: Colors.grey)
-                )
-              );
-            }
-          ),
-
-          const Padding(padding: PaddingH6),
-
-          IconButton(
-            onPressed: () {
-
-              showTransitionAlertDialog(
-                context,
-                title: "重置确认",
-                content: "要清空所有的订阅信息吗?",
-                cancelAction: () {
-                  //debugPrint("stars one: ${MyHive.starBangumisDataBase.values}");
-                  //debugPrint("appConfigDataBase List: ${MyHive.appConfigDataBase.keys}");
-                  //debugPrint("loginUserDataBase List: ${MyHive.loginUserDataBase.keys}");
-                },
-                confirmAction: () {
-                  MyHive.starBangumisDataBase.clear();
-                  indexModel.starsUpdateRating.clear();
-                  indexModel.updateStar();
-                }
-              );
-
-            },
-            icon: const Icon(Icons.delete_forever_outlined)
-          ),
-
-          const Padding(padding: PaddingH6),
-
         ],
-        leading: const SizedBox.shrink(),
-        leadingWidth: 0,
       ),
       body: Selector<IndexModel, int>(
         selector: (_, indexModel) => indexModel.starUpdateFlag,
-
         builder: (_, _, _) {
-
           return EasyRefresh(
-            child: ValueListenableBuilder(
+            child: ValueListenableBuilder<bool>(
               valueListenable: reversedSortNotifier,
-              builder: (_, reversedStatus, child) {
-                return ValueListenableBuilder(
+              builder: (_, reversedStatus, _) {
+                return ValueListenableBuilder<SortType>(
                   valueListenable: sortTypeNotifier,
-                  builder: (_, sortType, _) {
-
+                  builder: (sortContext, sortType, _) {
                     SortStrategy currentStrategy = AirDateSortStrategy();
 
-                    switch (sortType){
-                      case SortType.airDate: {
+                    switch (sortType) {
+                      case SortType.airDate:
                         currentStrategy = AirDateSortStrategy();
-                        break;
-                      }
-                      case SortType.joinTime: {
+                      case SortType.joinTime:
                         currentStrategy = JoinTimeSortStrategy();
-                        break;
-                      }
-                      case SortType.updateTime: {
+                      case SortType.updateTime:
                         currentStrategy = UpdateTimeSortStrategy();
-                        break;
-                      }
-                      case SortType.rank: {
+                      case SortType.rank:
                         currentStrategy = RankSortStrategy();
-                        break;
-                      }
-                      case SortType.score: {
+                      case SortType.score:
                         currentStrategy = ScoreSortStrategy();
+                      default:
                         break;
-                      }
-
-                      default: {
-                      }
-
                     }
 
+                    final List<Widget> slivers = seasonTypeSort(
+                      context: sortContext,
+                      sortStrategy: currentStrategy,
+                      isReversed: reversedStatus,
+                    );
+
                     return CustomScrollView(
-                      slivers: seasonTypeSort(
-                        context: context,
-                        sortStrategy: currentStrategy,
-                        isReversed: reversedStatus
-                      ),
                       physics: const ClampingScrollPhysics(),
+                      slivers: [
+                        if (slivers.isEmpty)
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding,
+                              12,
+                              horizontalPadding,
+                              0,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: AppSurfaceCard(
+                                padding: Padding24,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 12,
+                                  children: [
+                                    Container(
+                                      width: 48,
+                                      height: 48,
+                                      decoration: BoxDecoration(
+                                        color: palette.accentSoft,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Icon(
+                                        Icons.star_border_rounded,
+                                        size: 24,
+                                        color: palette.accent,
+                                      ),
+                                    ),
+
+                                    Column(
+                                      spacing: 6,
+                                      children: [
+                                        ScalableText(
+                                          '暂无本地收藏番剧',
+                                          style: TextStyle(
+                                            fontSize: AppFontSize.s14,
+                                            fontWeight: FontWeight.w700,
+                                            color: palette.textPrimary,
+                                          ),
+                                        ),
+
+                                        ScalableText(
+                                          '在番剧详情页点击收藏后，会按时间或评分自动归类在此',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: AppFontSize.s12,
+                                            color: palette.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          ...slivers,
+
+                        SliverToBoxAdapter(
+                          child: SizedBox(height: indexBottomSafePadding(context)),
+                        ),
+                      ],
                     );
                   },
-
                 );
-              }
+              },
             ),
           );
-
         },
-
       ),
-
     );
   }
 }
-
 
 // 重构后的主函数
 List<Widget> seasonTypeSort({
   required BuildContext context,
   required SortStrategy sortStrategy,
-
-  bool? isReversed
+  bool? isReversed,
 }) {
   final indexModel = context.read<IndexModel>();
   List<StarBangumiDetails> dataSource = MyHive.starBangumisDataBase.values.toList();
 
-  //重排新获得的分数
-  dataSource = List.generate(
-    dataSource.length,
-    (index) {
+  // 重排新获得的分数
+  dataSource = List.generate(dataSource.length, (index) {
+    int matchID = unExistID;
 
-      int matchID = unExistID;
+    indexModel.starsUpdateRating.keys.any((currentID) {
+      if (dataSource[index].bangumiID == currentID) {
+        matchID = currentID;
+        return true;
+      }
+      return false;
+    });
 
-      indexModel.starsUpdateRating.keys.any((currentID) {
-        if (dataSource[index].bangumiID == currentID) {
-          matchID = currentID;
-          return true;
-        }
-        return false;
-      });
+    if (matchID == -1) return dataSource[index];
 
-      if (matchID == -1) return dataSource[index];
-
-      return dataSource[index]
-        ..rank = indexModel.starsUpdateRating[matchID]!["rank"]!.toInt()
-        ..score = indexModel.starsUpdateRating[matchID]!["score"]!.toDouble()
-      ;
-
-    }
-  );
+    return dataSource[index]
+      ..rank = indexModel.starsUpdateRating[matchID]!['rank']!.toInt()
+      ..score = indexModel.starsUpdateRating[matchID]!['score']!.toDouble();
+  });
 
   // 使用策略进行排序 本质是各种抽象的值划为比大小
-  dataSource.sort((prev, next) => 
-    sortStrategy.getSort(prev)
-      .compareTo(sortStrategy.getSort(next))
+  dataSource.sort(
+    (prev, next) => sortStrategy.getSort(prev).compareTo(sortStrategy.getSort(next)),
   );
 
   // 根据排序内容 生成的分组信息(headerText) 其记录着排序过后的 每个分组的起始下标
   final Map<String, int> groupIndices = {};
 
   for (int starIndex = 0; starIndex < dataSource.length; starIndex++) {
-
-    String headerText = "";
-
-    headerText = sortStrategy.generateHeaderText(
-      sortStrategy.getSort(dataSource[starIndex])
+    final String headerText = sortStrategy.generateHeaderText(
+      sortStrategy.getSort(dataSource[starIndex]),
     );
 
     groupIndices[headerText] ??= starIndex;
-
   }
 
   // 计算各分组数量
@@ -296,21 +400,18 @@ List<Widget> seasonTypeSort({
 
   // 构建Sliver列表
   return List.generate(groupIndices.length, (index) {
-
-    String headerText = "";
+    String headerText = '';
     int startIndex = 0;
     int itemCount = 0;
 
     if (isReversed == true) {
-      headerText = groupIndices.keys.elementAt(((groupIndices.length - 1) - index)); //当前所属组别
-      startIndex = groupIndices.values.elementAt(((groupIndices.length - 1) - index)); //dataSource的起始下标
-      itemCount = groupCounts[((groupIndices.length - 1) - index)]; //这个组别一共有多少个
-    }
-
-    else {
-      headerText = groupIndices.keys.elementAt(index); //当前所属组别
-      startIndex = groupIndices.values.elementAt(index); //dataSource的起始下标
-      itemCount = groupCounts[index]; //这个组别一共有多少个
+      headerText = groupIndices.keys.elementAt((groupIndices.length - 1) - index);
+      startIndex = groupIndices.values.elementAt((groupIndices.length - 1) - index);
+      itemCount = groupCounts[(groupIndices.length - 1) - index];
+    } else {
+      headerText = groupIndices.keys.elementAt(index);
+      startIndex = groupIndices.values.elementAt(index);
+      itemCount = groupCounts[index];
     }
 
     return MultiSliver(
@@ -324,11 +425,10 @@ List<Widget> seasonTypeSort({
           itemCount: itemCount,
           indexModel: indexModel,
           sortType: sortStrategy.currentSort,
-          isReversed: isReversed
+          isReversed: isReversed,
         ),
       ],
     );
-
   });
 }
 
@@ -338,21 +438,27 @@ List<int> calculateGroupCounts(Map<String, int> groups, int total) {
   return List.generate(groups.length, (i) => indices[i + 1] - indices[i]);
 }
 
-// 构建分区标题
+// 构建分区吸顶标题
 Widget buildSectionHeader(BuildContext context, String text) {
+  final palette = AppSurfacePalette.of(context);
+  final double horizontalPadding = indexHorizontalPadding(MediaQuery.sizeOf(context).width);
+
   return SliverPinnedHeader(
-    child: Container(
-      padding: PaddingH12,
-      decoration: BoxDecoration(
-        border: Border(bottom: Divider.createBorderSide(context)),
-        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.6),
-      ),
+    child: PinnedFrostedHeader(
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: SizedBox(
-        height: 50,
+        height: 48,
         child: Align(
           alignment: Alignment.centerLeft,
-          child: ScalableText(text, style: const TextStyle(fontSize: 18))
-        )
+          child: ScalableText(
+            text,
+            style: TextStyle(
+              fontSize: AppFontSize.s16,
+              fontWeight: FontWeight.w700,
+              color: palette.textPrimary,
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -360,159 +466,140 @@ Widget buildSectionHeader(BuildContext context, String text) {
 
 // 构建分区列表
 Widget buildSectionList(
-  BuildContext context,
-  {
-    required List<StarBangumiDetails> data,
-    required int startIndex,
-    required int itemCount,
-    required IndexModel indexModel,
-    required SortType sortType,
-    bool? isReversed
-  }
-) {
+  BuildContext context, {
+  required List<StarBangumiDetails> data,
+  required int startIndex,
+  required int itemCount,
+  required IndexModel indexModel,
+  required SortType sortType,
+  bool? isReversed,
+}) {
+  final palette = AppSurfacePalette.of(context);
+  final double horizontalPadding = indexHorizontalPadding(MediaQuery.sizeOf(context).width);
 
-  return Padding(
-    padding: PaddingH6V12,
-    child: SizedBox(
-      height: (150 + 12) * itemCount.toDouble(),
-      child: ListView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: itemCount,
-        //shrinkWrap: true,
-        itemExtent: (150 + 12),
-        itemBuilder: (_, index) {
+  return SliverPadding(
+    padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 6),
+    sliver: SliverList.separated(
+      itemCount: itemCount,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, index) {
+        final StarBangumiDetails starBangumiDetail = isReversed == true
+          ? data[startIndex + (itemCount - 1) - index]
+          : data[startIndex + index];
 
-          StarBangumiDetails starBangumiDetail = StarBangumiDetails();
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: palette.cardShadow,
+          ),
+          child: Material(
+            color: palette.cardSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: palette.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: MultiProvider(
+              providers: [
+                Provider<BangumiDetails?>.value(
+                  value: loadStarDetailsData(starBangumiDetail),
+                ),
+                Provider<BangumiListTileConfig?>.value(
+                  value: BangumiListTileConfig(
+                    trailing: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      spacing: 6,
+                      children: [
+                        Builder(
+                          builder: (_) {
+                            final String resultText = getUpdateText(
+                              starsUpdateRating: indexModel.starsUpdateRating,
+                              item: starBangumiDetail,
+                              sortType: sortType,
+                            );
 
-          if (isReversed == true) {
-            starBangumiDetail = data[startIndex + (itemCount - 1) - index];
-          }
+                            if (resultText.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
 
-          else {
-            starBangumiDetail = data[startIndex + index];
-          }
+                            return ScalableText(
+                              resultText,
+                              style: TextStyle(
+                                fontSize: resultText.length > 6
+                                  ? AppFontSize.s12
+                                  : AppFontSize.s14,
+                                color: palette.textSecondary,
+                              ),
+                              maxLines: 2,
+                            );
+                          },
+                        ),
 
-          return MultiProvider(
-            providers: [
-              Provider<BangumiDetails?>.value(value: loadStarDetailsData(starBangumiDetail)),
-              Provider<BangumiListTileConfig?>.value(
-                value: BangumiListTileConfig(
-                  trailing: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    spacing: 12,
-                    children: [
-
-                      Builder(
-                        builder: (_) {
-
-                          String resultText = getUpdateText(
-                            starsUpdateRating: indexModel.starsUpdateRating,
-                            item: starBangumiDetail,
-                            sortType: sortType,
-                            //resultIndex:startIndex + index
-                          );
-
-                          if (resultText.isEmpty) {
-                            return const SizedBox();
-                          }
-
-                          return ScalableText(
-                            resultText,
-                            style: TextStyle(fontSize: resultText.length > 6 ? 12 : null),
-                            maxLines: 2,
-                          );
-                        }
-                      ),
-
-                      IconButton(
-                        icon: const Icon(Icons.star),
-                        onPressed: () {
-                          MyHive.starBangumisDataBase.delete(starBangumiDetail.bangumiID);
-                          indexModel.updateStar();
-                        },
-                      ),
-
-                    ],
+                        IconButton(
+                          icon: Icon(Icons.star_rounded, color: palette.accent),
+                          onPressed: () {
+                            MyHive.starBangumisDataBase.delete(starBangumiDetail.bangumiID);
+                            indexModel.updateStar();
+                          },
+                        ),
+                      ],
+                    ),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      Routes.subjectDetail,
+                      arguments: {'subjectID': starBangumiDetail.bangumiID},
+                    ),
                   ),
-                  onTap: () => Navigator.pushNamed(
-                    context,
-                    Routes.subjectDetail,
-                    arguments: {"subjectID": starBangumiDetail.bangumiID},
-                  ),
-
-                )
-              )
-            ],
-            child: const BangumiListTile()
-          );
-        },
-      ),
+                ),
+              ],
+              child: const BangumiListTile(),
+            ),
+          ),
+        );
+      },
     ),
   );
 }
 
-
-String getUpdateText(
-{
+String getUpdateText({
   required Map<int, Map<String, num>> starsUpdateRating,
   required StarBangumiDetails item,
   required SortType sortType,
-  //required int resultIndex,
-}
-) {
-
-  String resultContent = "";
+}) {
+  String resultContent = '';
   if (starsUpdateRating.isEmpty) return resultContent;
 
-  final currentStarBangumiDetails = MyHive.starBangumisDataBase.values.firstWhere((currentStarBangumiDetails) {
-    return currentStarBangumiDetails.bangumiID == item.bangumiID;
-  });
+  final currentStarBangumiDetails = MyHive.starBangumisDataBase.values.firstWhere(
+    (currentStarBangumiDetails) => currentStarBangumiDetails.bangumiID == item.bangumiID,
+  );
 
-  switch (sortType){
-
-    case SortType.rank:{
-
-      //debugPrint("resultIndex:$resultIndex item: ${item.name}/${item.rank}/${item.score} => ${starsUpdateRating[resultIndex]} ");
-
-      int starRank = currentStarBangumiDetails.rank!;
+  switch (sortType) {
+    case SortType.rank:
+      final int starRank = currentStarBangumiDetails.rank!;
 
       if (starRank == item.rank) {
-        resultContent = "${item.rank}";
+        resultContent = '${item.rank}';
+      } else {
+        resultContent = '收藏时: $starRank\n现在时: ${item.rank}';
       }
 
-      else {
-        resultContent = "收藏时: $starRank\n现在时: ${item.rank}"; 
-      }
-
-      break;
-    }
-
-    case SortType.score:{
-
-      double starScore = currentStarBangumiDetails.score!;
+    case SortType.score:
+      final double starScore = currentStarBangumiDetails.score!;
 
       if (starScore == item.score) {
-        resultContent = "${item.score}";
+        resultContent = '${item.score}';
+      } else {
+        resultContent = '收藏时: $starScore\n现在时: ${item.score}';
       }
 
-      else {
-        resultContent = "收藏时: $starScore\n现在时: ${item.score}"; 
-      }
+    case SortType.joinTime:
+      resultContent = '${item.joinDate}';
 
-      break;
-    }
+    case SortType.airDate:
+      resultContent = '${item.airDate}';
 
-    case SortType.joinTime:{
-      resultContent = "${item.joinDate}";
+    default:
       break;
-    }
-    case SortType.airDate:{
-      resultContent = "${item.airDate}";
-      break;
-    }
-
-    default:{
-    }
   }
 
   return resultContent;
