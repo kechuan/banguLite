@@ -1,11 +1,7 @@
-
-import 'dart:math';
-
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
-import 'package:bangu_lite/internal/mdi_extendsion_icons.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
@@ -14,307 +10,630 @@ import 'package:bangu_lite/models/informations/subjects/group_details.dart';
 import 'package:bangu_lite/models/informations/subjects/group_topic_info.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:bangu_lite/models/providers/groups_model.dart';
+import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
+import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_user_avatar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
-import 'package:bangu_lite/widgets/fragments/star_score_list.dart';
-import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class BangumiTimelineTile extends StatelessWidget{
+/// 宽屏与窄屏卡片布局切换阈值（按卡片自身可用宽度判定）。
+const double kTileWideLayoutThreshold = 520;
 
-  const BangumiTimelineTile({
-    super.key,
-  });
-
+class const BangumiTimelineTile({super.key}) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) {	
-
+  Widget build(BuildContext context) {
     final SurfTimelineDetails surfTimelineDetails = context.watch<SurfTimelineDetails>();
-    final bool? isRecordMode = context.read<BangumiTimelineTileUIConfig?>()?.isRecordMode;
-    final bool Function()? onInterception = context.read<BangumiTimelineTileUIConfig?>()?.onInterception;
+    final BangumiTimelineTileUIConfig? uiConfig = context.read<BangumiTimelineTileUIConfig?>();
+    final bool isRecordMode = uiConfig?.isRecordMode == true;
+    final bool Function()? onInterception = uiConfig?.onInterception;
+    final bool hideSource = uiConfig?.hideSource == true;
+    final int? rank = uiConfig?.rank;
+    final bool useInsetSurface = uiConfig?.useInsetSurface ?? !isRecordMode;
+    final void Function(SurfTimelineDetails details)? onSourceTap = uiConfig?.onSourceTap;
 
-    debugPrint('[BangumiTimelineTile build]: ${surfTimelineDetails.detailID}');
+    final palette = AppSurfacePalette.of(context);
+    final Color insetTileColor = Color.lerp(
+      palette.surface,
+      palette.canvas,
+      palette.isDark ? 0.55 : 0.45,
+    )!;
+
+    final Widget content = LayoutBuilder(
+      builder: (context, constraints) {
+        final bool isWide = constraints.maxWidth >= kTileWideLayoutThreshold;
+        final EdgeInsetsGeometry tilePadding =
+          useInsetSurface ?
+          (isWide ? PaddingH16V12 : Padding12) :
+          PaddingH6V12;
+
+        return Padding(
+          padding: tilePadding,
+          child:
+            isWide ?
+            TimelineTileLandscape(
+              details: surfTimelineDetails,
+              isRecordMode: isRecordMode,
+              hideSource: hideSource,
+              rank: rank,
+              onSourceTap: onSourceTap,
+            ) :
+            TimelineTilePortrait(
+              details: surfTimelineDetails,
+              isRecordMode: isRecordMode,
+              hideSource: hideSource,
+              rank: rank,
+              onSourceTap: onSourceTap,
+            ),
+        );
+      },
+    );
 
     return RepaintBoundary(
-      child: InkResponse(
-        containedInkWell: true,
-        hoverColor: Colors.transparent,
-        focusColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        onTap: () {
+      child: Material(
+        color: useInsetSurface ? insetTileColor : Colors.transparent,
+        shape:
+          useInsetSurface ?
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kSocialHubRadiusMd),
+            side: BorderSide(color: palette.border.withValues(alpha: 0.55)),
+          ) :
+          null,
+        clipBehavior: useInsetSurface ? Clip.antiAlias : Clip.none,
+        child: InkWell(
+          borderRadius: useInsetSurface ? BorderRadius.circular(kSocialHubRadiusMd) : null,
+          hoverColor: palette.accentSoft.withValues(alpha: 0.35),
+          splashColor: palette.accentSoft.withValues(alpha: 0.55),
+          onTap: () => handleTileTap(context, surfTimelineDetails, onInterception),
+          child: content,
+        ),
+      ),
+    );
+  }
 
-          if (onInterception?.call() == false) return;
+  void handleTileTap(
+    BuildContext context,
+    SurfTimelineDetails surfTimelineDetails,
+    bool Function()? onInterception,
+  ) {
+    if (onInterception?.call() == false) return;
 
-          debugPrint("timeline DetailID:${surfTimelineDetails.detailID} timelineType:${surfTimelineDetails.bangumiSurfTimelineType}");
+    debugPrint(
+      "timeline DetailID:${surfTimelineDetails.detailID} timelineType:${surfTimelineDetails.bangumiSurfTimelineType}",
+    );
 
-          ///历史记录的updatedAt 与 展示用的 updatedAt 效果不一致
-          switch (surfTimelineDetails.bangumiSurfTimelineType){
-            case BangumiSurfTimelineType.subject:{
-              //错误 因为 单独透过Link 访问时得到的 同样会是null 没办法
-              if (surfTimelineDetails.commentDetails?.userInformation?.userID == null) {
-                Navigator.pushNamed(
-                  context,
-                  Routes.subjectDetail,
-                  arguments: {"subjectID":surfTimelineDetails.detailID},
-                );
-              }
+    switch (surfTimelineDetails.bangumiSurfTimelineType) {
+      case BangumiSurfTimelineType.subject:
+        if (surfTimelineDetails.commentDetails?.userInformation?.userID == null) {
+          Navigator.pushNamed(
+            context,
+            Routes.subjectDetail,
+            arguments: {"subjectID": surfTimelineDetails.detailID},
+          );
+        } else if (surfTimelineDetails.sourceTitle?.contains("[日志]") == true) {
+          bus.emitAppRoute(
+            '${BangumiWebUrls.userBlog(surfTimelineDetails.detailID ?? 0)}'
+            '?sourceID=${surfTimelineDetails.sourceID}'
+            '${surfTimelineDetails.sourceTitle != null ? "&sourceTitle=${surfTimelineDetails.sourceTitle}" : ""}',
+          );
+        } else {
+          bus.emitAppRoute(
+            '${BangumiWebUrls.subjectTopic(surfTimelineDetails.detailID ?? 0)}'
+            '?sourceID=${surfTimelineDetails.sourceID}'
+            '&topicTitle=${surfTimelineDetails.title}'
+            '${surfTimelineDetails.sourceTitle != null ? "&sourceTitle=${surfTimelineDetails.sourceTitle}" : ""}',
+          );
+        }
 
-              else {
+      case BangumiSurfTimelineType.group:
+        if (surfTimelineDetails.detailID != null) {
+          Navigator.pushNamed(
+            context,
+            Routes.groupTopic,
+            arguments: {
+              "groupsModel": GroupsModel(subjectID: surfTimelineDetails.sourceID?.toString()),
+              "groupTopicInfo": GroupTopicInfo(id: surfTimelineDetails.detailID)
+                ..contentTitle = surfTimelineDetails.title,
+              'sourceTitle': surfTimelineDetails.sourceTitle,
+              "themeColor": getCurrentThemeColor(context),
+            },
+          );
+        }
 
-                if (surfTimelineDetails.sourceTitle?.contains("[日志]") == true) {
+      default:
+        break;
+    }
+  }
+}
 
-                  //目前唯一从这个渠道(timeline)打开 博客 的地方 只有历史记录了
-                  bus.emitAppRoute(
-                    '${BangumiWebUrls.userBlog(surfTimelineDetails.detailID ?? 0)}'
-                    '?sourceID=${surfTimelineDetails.sourceID}' 
-                    '${surfTimelineDetails.sourceTitle != null ? "&sourceTitle=${surfTimelineDetails.sourceTitle}" : ""}'
-                  );
-                }
+/// 帖子卡片桌面/横屏布局：左（序标 + 头像） · 中（标题 / 评分 / 引用 / 类型与来源） · 右（回复数 + 作者ID与时间）
+class const TimelineTileLandscape({
+  super.key,
+  required final SurfTimelineDetails details,
+  required final bool isRecordMode,
+  required final bool hideSource,
+  final int? rank,
+  final void Function(SurfTimelineDetails details)? onSourceTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final String authorName = details.commentDetails?.userInformation?.nickName ?? '';
+    final String displayTime = isRecordMode ? '' : covertDisplayRecordTime(details.updatedAt);
+    final bool hasSourceMeta = !hideSource && shouldShowTimelineSourceRow(details);
 
-                else {
-                  bus.emitAppRoute(
-                    '${BangumiWebUrls.subjectTopic(surfTimelineDetails.detailID ?? 0)}'
-                    '?sourceID=${surfTimelineDetails.sourceID}'
-                    '&topicTitle=${surfTimelineDetails.title}'
-                    '${surfTimelineDetails.sourceTitle != null ? "&sourceTitle=${surfTimelineDetails.sourceTitle}" : ""}'
-                  );
-                }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (rank != null)
+            Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: PaddingV6,
+                child: SocialHubRankBadge(rank: rank!),
+              ),
+            ),
 
-              }
+          Align(
+            alignment: Alignment.topCenter,
+            child: TimelineTileAvatar(details: details, size: 36),
+          ),
 
-            }
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 6,
+              children: [
+                TimelineTileTitle(details: details, fontSize: AppFontSize.s15),
 
-            //历史记录 & 时间线的 GroupTopic 兼用卡 
-            //但是这样一来从历史记录进入的 GroupTopic就只能更新 timeStamp 更新不了Replied了
-            case BangumiSurfTimelineType.group:{
+                if (hasTimelineRating(details))
+                  TimelineTileRatingRow(details: details),
 
-              if (surfTimelineDetails.detailID != null) {
-                //MyHive.historySurfDataBase.put(
-                //  surfTimelineDetails.detailID!,
-                //  surfTimelineDetails.copyWithUpdateAt(surfTimelineDetails)
-                //);
+                if (hasTimelineQuote(details))
+                  TimelineTileQuoteBox(details: details, compact: false),
 
-                Navigator.pushNamed(
-                  context, 
-                  Routes.groupTopic,
-                  arguments: {
-                    "groupsModel": GroupsModel(subjectID: surfTimelineDetails.sourceID?.toString()),
-                    "groupTopicInfo":
-                    GroupTopicInfo(id: surfTimelineDetails.detailID)
-                      ..contentTitle = surfTimelineDetails.title
-                    ,
-                    'sourceTitle': surfTimelineDetails.sourceTitle,
-                    "themeColor":getCurrentThemeColor(context),
-                  }
-                );
+                if (hasSourceMeta)
+                  TimelineTileSourceRow(details: details, onSourceTap: onSourceTap),
+              ],
+            ),
+          ),
 
-              }
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              spacing: 6,
+              children: [
+                if (details.replies != null)
+                  SocialHubReplyPill(replies: details.replies!)
+                else
+                  const SizedBox.shrink(),
 
-            }
-
-            default:{}
-          }
-
-        },
-        child: Padding(
-          padding: PaddingH6V12,
-          child: Column(
-            spacing: 12,
-            children: [
-
-              Row(
-                spacing: 12,
-                children: [
-
-                  BangumiUserAvatar(
-                    size: 50,
-                    userInformation: surfTimelineDetails.commentDetails?.userInformation,
-                  ),
-
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-
-                        AdapterBBCodeText(
-                          data: '${surfTimelineDetails.title}',
-                          stylesheet: appDefaultBBStyleSheet(context),
-                          maxLine: 3,
-                        ),
-
-                        if(
-                        surfTimelineDetails.commentDetails?.rate != null &&
-                          surfTimelineDetails.commentDetails?.rate != 0
-                        )
-                        SizedBox( 
-                          height: 50,
-                          child: StarScoreList(
-                            ratingScore: surfTimelineDetails.commentDetails?.rate ?? 0,
-                            //themeColor: getCurrentThemeColor(context),
-                          )
-                        )
-                      ],
-                    ),
-                  ),
-
-                  if(surfTimelineDetails.replies != null)
+                if (authorName.isNotEmpty || displayTime.isNotEmpty)
                   Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
                     children: [
-                      Icon(MdiExtendsionIcons.chat, size: 16, color: Colors.grey.shade700),
-                      ScalableText("${surfTimelineDetails.replies}", style: TextStyle(fontSize: 14, color: Colors.grey.shade700)),
-                    ],
-                  ),
-
-                ],
-              ),
-
-              if(surfTimelineDetails.commentDetails?.comment != null)
-              LayoutBuilder(
-                builder: (_, constraint) {
-                  return Align(
-                    alignment: Alignment.centerLeft,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth: min(constraint.maxWidth * 2 / 3, 250),
-                        maxWidth: constraint.maxWidth - 80,
-                      ),
-                      child: AdapterBBCodeText(
-                        data: "[quote]${surfTimelineDetails.commentDetails?.comment}[/quote]",
-                        stylesheet: appDefaultBBStyleSheet(context, richless: true)
-                      )
-                    ),
-                  );
-
-                }
-              ),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                spacing: 6,
-                children: [
-                  Flexible(
-                    flex: 3,
-                    child: Row(
-                      children: [
-
-                        Builder(
-                          builder: (_) {
-
-                            String sourceDescriptionText = "";
-
-                            if (surfTimelineDetails.sourceTitle != BangumiPrivateHubType.email.typeName) {
-                              sourceDescriptionText = 
-                              "${surfTimelineDetails.bangumiSurfTimelineType?.typeName ?? ""}"
-                              "${surfTimelineDetails.sourceTitle == null ? "" : " · "}";
-                            }
-
-                            return ScalableText(
-                              sourceDescriptionText,
-                              style: const TextStyle(fontSize: 14, color: Colors.grey)
-                            );
-                          }
-                        ),
-
+                      if (authorName.isNotEmpty)
                         Flexible(
-                          child: UnVisibleResponse(
-                            onTap: () {
-
-                              //debugPrint("sourceID: ${surfTimelineDetails.sourceID}");
-
-                              if (surfTimelineDetails.sourceID == null) return;
-
-                              switch (surfTimelineDetails.bangumiSurfTimelineType) {
-
-                                //利用callback 加载数据? 否则历史记录里面会缺失avatar 
-                                //或者干脆直接在subjectDetail里加载得了。。
-                                case BangumiSurfTimelineType.subject:{
-                                  Navigator.pushNamed(
-                                    context,
-                                    Routes.subjectDetail,
-                                    arguments: {"subjectID":surfTimelineDetails.sourceID},
-                                  );
-                                }
-
-                                case BangumiSurfTimelineType.group:{
-                                  Navigator.pushNamed(
-                                    context,
-                                    Routes.groups,
-                                    arguments: {
-                                      "selectedGroupInfo":GroupInfo(
-                                        id: surfTimelineDetails.detailID
-                                      )
-                                        ..groupName = surfTimelineDetails.sourceID
-                                        ..groupTitle = surfTimelineDetails.sourceTitle
-                                    },
-                                  );
-                                }
-
-                                default:{}
-
-                              }
-
-                            },
-                            child: ScalableText(                              
-                              surfTimelineDetails.sourceTitle ?? "",
-                              style: TextStyle(
-                                fontSize: 14, 
-                                color: Colors.grey, 
-                                decoration: surfTimelineDetails.sourceID != null ? TextDecoration.underline : null,
-                              ),
-                              strutStyle: const StrutStyle(
-                                forceStrutHeight: true,
-                                height: 1.0
-                              ),
-
-                              maxLines: 2,
-                              textAlign: TextAlign.left,
-                              overflow: TextOverflow.ellipsis,
+                          child: ScalableText(
+                            authorName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: AppFontSize.s12,
+                              fontWeight: FontWeight.w500,
+                              color: palette.textSecondary,
                             ),
                           ),
                         ),
 
-                      ],
-                    ),
-                  ),
-
-                  Expanded(
-                    flex: 2,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      spacing: 6,
-
-                      children: [
-                        Flexible(
-                          child: ScalableText(
-                            surfTimelineDetails.commentDetails?.userInformation?.nickName ?? "",
-                            style: const TextStyle(fontSize: 12, color: Colors.grey)
+                      if (displayTime.isNotEmpty)
+                        ScalableText(
+                          displayTime,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: AppFontSize.s12,
+                            color: palette.textTertiary,
                           ),
                         ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-                        if(isRecordMode != true)
-                        ScalableText(
-                          covertDisplayRecordTime(surfTimelineDetails.updatedAt),
-                          style: const TextStyle(fontSize: 12, color: Colors.grey)
-                        ),
+/// 帖子卡片移动/竖屏双层布局：上（序标 + 头像 + 标题 + 回复胶囊） · 中（可选引用块） · 下（左类型来源，右作者与时间）
+class const TimelineTilePortrait({
+  super.key,
+  required final SurfTimelineDetails details,
+  required final bool isRecordMode,
+  required final bool hideSource,
+  final int? rank,
+  final void Function(SurfTimelineDetails details)? onSourceTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final String authorName = details.commentDetails?.userInformation?.nickName ?? '';
+    final String displayTime = isRecordMode ? '' : covertDisplayRecordTime(details.updatedAt);
+    final bool hasSourceMeta = !hideSource && shouldShowTimelineSourceRow(details);
 
-                      ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          spacing: 6,
+          children: [
+            if (rank != null)
+              Padding(
+                padding: PaddingV6,
+                child: SocialHubRankBadge(rank: rank!, compact: true),
+              ),
+
+            TimelineTileAvatar(details: details, size: 30),
+
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 6,
+                children: [
+                  TimelineTileTitle(details: details, fontSize: AppFontSize.s14),
+
+                  if (hasTimelineRating(details))
+                    TimelineTileRatingRow(details: details),
+                ],
+              ),
+            ),
+
+            if (details.replies != null)
+              SocialHubReplyPill(replies: details.replies!, compact: true),
+          ],
+        ),
+
+        if (hasTimelineQuote(details))
+          TimelineTileQuoteBox(details: details, compact: true),
+
+        if (hasSourceMeta || authorName.isNotEmpty || displayTime.isNotEmpty)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 6,
+            children: [
+              if (hasSourceMeta)
+                Flexible(
+                  child: TimelineTileSourceRow(details: details, onSourceTap: onSourceTap),
+                )
+              else if (authorName.isNotEmpty)
+                Flexible(
+                  child: ScalableText(
+                    authorName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFontSize.s12,
+                      fontWeight: FontWeight.w500,
+                      color: palette.textSecondary,
                     ),
                   ),
-                ],
-              )
+                ),
 
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  if (hasSourceMeta && authorName.isNotEmpty)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: ScalableText(
+                        authorName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          fontWeight: FontWeight.w500,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                    ),
+
+                  if (displayTime.isNotEmpty)
+                    ScalableText(
+                      displayTime,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: AppFontSize.s12,
+                        color: palette.textTertiary,
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+class const TimelineTileAvatar({
+  super.key,
+  required final SurfTimelineDetails details,
+  required final double size,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
+    return Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: palette.border.withValues(alpha: 0.7)),
+      ),
+      child: ClipOval(
+        child: BangumiUserAvatar(
+          size: size,
+          userInformation: details.commentDetails?.userInformation,
         ),
       ),
     );
-
   }
+}
+
+class const TimelineTileTitle({
+  super.key,
+  required final SurfTimelineDetails details,
+  required final double fontSize,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
+    return AdapterBBCodeText(
+      data: details.title ?? '',
+      stylesheet: appDefaultBBStyleSheet(
+        context,
+        fontSize: fontSize,
+        textColor: palette.textPrimary,
+        fontWeight: FontWeight.w600,
+      ),
+      maxLine: 3,
+    );
+  }
+}
+
+class const TimelineTileRatingRow({
+  super.key,
+  required final SurfTimelineDetails details,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final int rate = details.commentDetails?.rate ?? 0;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(5, (scoreIndex) {
+            final IconData starIcon;
+            if (rate >= (scoreIndex + 1) * 2) {
+              starIcon = Icons.star_rounded;
+            } else if (rate == (scoreIndex * 2) + 1) {
+              starIcon = Icons.star_half_rounded;
+            } else {
+              starIcon = Icons.star_outline_rounded;
+            }
+
+            return Icon(starIcon, size: 16, color: palette.amberFg);
+          }),
+        ),
+
+        Container(
+          padding: PaddingH6,
+          decoration: BoxDecoration(
+            color: palette.amberSoft,
+            borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
+          ),
+          child: ScalableText(
+            '${rate.toDouble().toStringAsFixed(1)} 分',
+            style: TextStyle(
+              fontSize: AppFontSize.s12,
+              fontWeight: FontWeight.w700,
+              color: palette.amberFg,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class const TimelineTileQuoteBox({
+  super.key,
+  required final SurfTimelineDetails details,
+  required final bool compact,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final Color barColor =
+      details.bangumiSurfTimelineType == BangumiSurfTimelineType.timeline ?
+      palette.machaFg :
+      palette.accent;
+
+    return Container(
+      width: double.infinity,
+      padding: PaddingH12V6,
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(kSocialHubRadiusSm),
+        border: Border.all(color: palette.border.withValues(alpha: 0.55)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Container(
+              width: 3,
+              decoration: BoxDecoration(
+                color: barColor,
+                borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
+              ),
+            ),
+
+            Expanded(
+              child: AdapterBBCodeText(
+                data: details.commentDetails?.comment ?? '',
+                stylesheet: appDefaultBBStyleSheet(
+                  context,
+                  richless: true,
+                  fontSize: compact ? AppFontSize.s12 : AppFontSize.s13,
+                  textColor: palette.textSecondary,
+                ),
+                maxLine: 3,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class const TimelineTileSourceRow({
+  super.key,
+  required final SurfTimelineDetails details,
+  final void Function(SurfTimelineDetails details)? onSourceTap,
+}) extends StatelessWidget {
+  void navigateToSource(BuildContext context) {
+    if (details.sourceID == null) return;
+
+    switch (details.bangumiSurfTimelineType) {
+      case BangumiSurfTimelineType.subject:
+        Navigator.pushNamed(
+          context,
+          Routes.subjectDetail,
+          arguments: {"subjectID": details.sourceID},
+        );
+
+      case BangumiSurfTimelineType.group:
+        final String? groupName = details.sourceID?.toString();
+        final GroupInfo? cachedGroup =
+          groupName != null ?
+          context.read<TimelineFlowModel?>()?.groupInfoCache[groupName] :
+          null;
+        Navigator.pushNamed(
+          context,
+          Routes.groups,
+          arguments: {
+            "selectedGroupInfo": cachedGroup ?? (
+              GroupInfo()
+                ..groupName = groupName
+                ..groupTitle = details.sourceTitle
+            ),
+          },
+        );
+
+      default:
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final BangumiSurfTimelineType? type = details.bangumiSurfTimelineType;
+    final String sourceTitle = details.sourceTitle?.trim() ?? '';
+    final bool showTypeBadge =
+      type != null && sourceTitle != BangumiPrivateHubType.email.typeName;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        if (showTypeBadge)
+          SocialHubTypeBadge(timelineType: type),
+
+        if (sourceTitle.isNotEmpty)
+          Flexible(
+            child: Material(
+              color: palette.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(kSocialHubRadiusSm),
+                side: BorderSide(color: palette.border.withValues(alpha: 0.45)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap:
+                  details.sourceID != null ?
+                  () {
+                    if (onSourceTap != null) {
+                      onSourceTap!(details);
+                    } else {
+                      navigateToSource(context);
+                    }
+                  } :
+                  null,
+                child: Padding(
+                  padding: PaddingH6,
+                  child: ScalableText(
+                    sourceTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFontSize.s12,
+                      fontWeight: FontWeight.w500,
+                      color: palette.textSecondary,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+bool hasTimelineRating(SurfTimelineDetails details) {
+  final int? rate = details.commentDetails?.rate;
+  return rate != null && rate != 0;
+}
+
+bool hasTimelineQuote(SurfTimelineDetails details) {
+  final String? comment = details.commentDetails?.comment;
+  return comment != null && comment.trim().isNotEmpty;
+}
+
+bool shouldShowTimelineSourceRow(SurfTimelineDetails details) {
+  final bool hasType = details.bangumiSurfTimelineType != null &&
+    details.sourceTitle != BangumiPrivateHubType.email.typeName;
+  final bool hasSource = details.sourceTitle?.trim().isNotEmpty == true;
+  return hasType || hasSource;
 }
 
 class BangumiTimelineTileUIConfig({
   var bool? isRecordMode,
   var bool Function()? onInterception,
+  var bool? hideSource,
+  var int? rank,
+  var bool? useInsetSurface,
+  var void Function(SurfTimelineDetails details)? onSourceTap,
 });

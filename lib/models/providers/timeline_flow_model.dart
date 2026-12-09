@@ -1,7 +1,9 @@
 import 'dart:io';
 
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
+import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/request_client.dart';
+import 'package:bangu_lite/models/informations/subjects/group_details.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
@@ -12,6 +14,8 @@ class TimelineFlowModel extends ChangeNotifier {
 
   final Set<SurfTimelineDetails> timelinesData = {};
   final Set<SurfTimelineDetails> trendTimelinesData = {};
+  final Map<int, SubjectType> trendSubjectTypes = {};
+  final Map<String, GroupInfo> groupInfoCache = {};
 
   Future<bool>? requestTimelineFuture;
   Future<bool>? requestTrendTopicTimelineFuture;
@@ -141,12 +145,18 @@ class TimelineFlowModel extends ChangeNotifier {
             ? response.data
             : response.data['data'];
 
+        final BangumiSurfTimelineType resolvedType = timelineType == BangumiSurfTimelineType.all
+          ? BangumiSurfTimelineType.values[responseIndex + 1]
+          : timelineType;
+
+        if (resolvedType == BangumiSurfTimelineType.group && extractResponseData is List) {
+          cacheGroupInfosFromTopicList(extractResponseData);
+        }
+
         timelinesData.addAll(
           loadSurfTimelineDetails(
             extractResponseData,
-            bangumiSurfTimelineType: timelineType == BangumiSurfTimelineType.all
-              ? BangumiSurfTimelineType.values[responseIndex + 1]
-              : timelineType,
+            bangumiSurfTimelineType: resolvedType,
           ),
         );
       }
@@ -219,11 +229,34 @@ class TimelineFlowModel extends ChangeNotifier {
         return false;
       }
 
-      if (queryParameters == null) trendTimelinesData.clear();
+      if (queryParameters == null) {
+        trendTimelinesData.clear();
+        trendSubjectTypes.clear();
+      }
+
+      final dynamic rawList = response.data['data'];
+      if (rawList is List) {
+        for (final rawItem in rawList) {
+          if (rawItem is! Map) continue;
+          final dynamic subject = rawItem['subject'];
+          if (subject is! Map) continue;
+          final dynamic rawId = subject['id'] ?? rawItem['parentID'];
+          final dynamic rawType = subject['type'];
+          final int? subjectId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+          final int? typeCode = rawType is int ? rawType : int.tryParse(rawType?.toString() ?? '');
+          if (subjectId == null || typeCode == null) continue;
+          for (final type in SubjectType.values) {
+            if (type.subjectType == typeCode) {
+              trendSubjectTypes[subjectId] = type;
+              break;
+            }
+          }
+        }
+      }
 
       trendTimelinesData.addAll(
         loadSurfTimelineDetails(
-          response.data['data'],
+          rawList,
           bangumiSurfTimelineType: BangumiSurfTimelineType.subject,
         ),
       );
@@ -252,6 +285,34 @@ class TimelineFlowModel extends ChangeNotifier {
         error: e,
       );
       return false;
+    }
+  }
+
+  void cacheGroupInfosFromTopicList(List<dynamic> rawTopicList) {
+    for (final rawItem in rawTopicList) {
+      if (rawItem is! Map) continue;
+      final dynamic rawGroup = rawItem['group'];
+      if (rawGroup is! Map) continue;
+
+      final String? groupName = rawGroup['name']?.toString();
+      if (groupName == null || groupName.isEmpty) continue;
+
+      final dynamic rawIcon = rawGroup['icon'];
+      final String? avatarUrl = rawIcon is Map
+        ? (rawIcon['large'] ?? rawIcon['medium'] ?? rawIcon['small'])?.toString()
+        : null;
+
+      final dynamic rawId = rawGroup['id'];
+      final int? groupId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+      final dynamic rawMembers = rawGroup['members'];
+      final int? members = rawMembers is int ? rawMembers : int.tryParse(rawMembers?.toString() ?? '');
+
+      groupInfoCache[groupName] = GroupInfo(id: groupId)
+        ..groupName = groupName
+        ..groupTitle = rawGroup['title']?.toString()
+        ..groupAvatar = (avatarUrl != null && avatarUrl.trim().isNotEmpty) ? avatarUrl : null
+        ..membersCount = members
+        ..accessible = rawGroup['accessible'] is bool ? rawGroup['accessible'] as bool : null;
     }
   }
 

@@ -62,12 +62,13 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
       if (isDisposed) return false;
 
       if (response.statusCode == HttpStatus.ok) {
-        if (offset == 0) {
+        if (offset == null || offset == 0) {
           groupsData[mode] = loadGroupsInfo(response.data["data"]);
         } else {
           groupsData[mode]!.addAll(loadGroupsInfo(response.data["data"]));
         }
 
+        syncSelectedGroupMetadata();
         notifyListeners();
         return true;
       }
@@ -126,6 +127,34 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
   );
   @override
   GroupTopicDetails convertResponseToDetail(Map<String, dynamic> contentResponseData) => loadGroupTopicDetails(contentResponseData);
+
+  GroupInfo? findGroupByName(String? groupName) {
+    if (groupName == null || groupName.isEmpty) return null;
+
+    for (final list in groupsData.values) {
+      for (final group in list) {
+        if (group.groupName == groupName) return group;
+      }
+    }
+
+    return null;
+  }
+
+  void syncSelectedGroupMetadata() {
+    final GroupInfo? current = selectedGroupInfo;
+    if (current?.groupName == null) return;
+
+    final GroupInfo? matched = findGroupByName(current!.groupName);
+    if (matched == null) return;
+
+    if (current.groupAvatar == null || current.groupAvatar!.trim().isEmpty) {
+      current.groupAvatar = matched.groupAvatar;
+    }
+    current.membersCount ??= matched.membersCount;
+    if (current.groupTitle == null || current.groupTitle!.trim().isEmpty) {
+      current.groupTitle = matched.groupTitle;
+    }
+  }
 
   /// 外部(列表追加动画完成后)需要让依赖 groupsData/contentListData 的组件刷新时调用
   void notifyGroupDataChanged() => notifyListeners();

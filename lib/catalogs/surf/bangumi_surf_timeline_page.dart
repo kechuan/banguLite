@@ -1,275 +1,331 @@
-
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/lifecycle.dart';
+import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
+import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
+import 'package:bangu_lite/widgets/components/timeline_filter_panel.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
-import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/views/timeline_list_view.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-
 @FFRoute(name: '/Timeline')
-class BangumiTimelinePage extends StatefulWidget {
-  const BangumiTimelinePage({
-    super.key,
-  });
-
+class const BangumiTimelinePage({super.key}) extends StatefulWidget {
   @override
-  State<BangumiTimelinePage> createState() => _BangumiTimelinePageState();
+  State<BangumiTimelinePage> createState() => BangumiTimelinePageState();
 }
 
-class _BangumiTimelinePageState extends LifecycleRouteState<BangumiTimelinePage> with SingleTickerProviderStateMixin {
-
+class BangumiTimelinePageState extends LifecycleRouteState<BangumiTimelinePage> {
   final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier = ValueNotifier(BangumiSurfGroupType.all);
   final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier = ValueNotifier(BangumiTimelineSortType.all);
+  final ValueNotifier<int> selectedIndexNotifier = ValueNotifier(BangumiSurfTimelineType.all.index);
 
   final PageController timelinePageController = PageController();
 
-  final EasyRefreshController timelineViewEasyRefreshController = EasyRefreshController();
-  late TabController tabController; // 新增TabController声明
-
-  double residualOffset = 0.0;
+  late final Map<BangumiSurfTimelineType, EasyRefreshController> refreshControllers;
 
   @override
   void initState() {
-
     super.initState();
 
-    tabController = TabController(
-      initialIndex: BangumiSurfTimelineType.all.index,
-      vsync: this,
-      length: BangumiSurfTimelineType.values.length,
-    );
+    refreshControllers = {
+      for (final type in BangumiSurfTimelineType.values) type: EasyRefreshController(),
+    };
   }
 
   @override
   void dispose() {
-    tabController.dispose();
     timelinePageController.dispose();
+    groupTypeNotifier.dispose();
+    timelineSortTypeNotifier.dispose();
+    selectedIndexNotifier.dispose();
+    for (final controller in refreshControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-
-    final accountModel = context.read<AccountModel>();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('浏览时间线'),
-      ),
-      floatingActionButton: 
-
-      accountModel.isLogined() ?
-      FloatingActionButton.extended(
-        onPressed: () {
-
-          final indexModel = context.read<IndexModel>();
-
-          invokeRequestSnackBar({String? message, bool? requestStatus}) => showRequestSnackBar(
-            message: message,
-            requestStatus: requestStatus,
-            backgroundColor: getCurrentThemeColor(context)
-          );
-
-          invokeSendComment(String message) => accountModel.postContent(
-            content: message,
-            postContentType: PostCommentType.postTimeline,
-            actionType: UserContentActionType.post,
-            fallbackAction: (errorMessage) => invokeRequestSnackBar(message: errorMessage, requestStatus: false)
-          );
-
-          onPostContent(int timelineID, String message) => Navigator.pushNamed(
-            context,
-            Routes.timelineChat,
-            arguments: {
-              'timelineID':timelineID, //时间线独有ID
-              'message':message,
-            }
-          );
-
-          Navigator.pushNamed(
-            context,
-            Routes.sendComment,
-            arguments: {
-              'contentID':0, //时间线独有ID
-              'postCommentType':PostCommentType.postTimeline,
-              'title': '发表时间线吐槽',
-              'preservationContent': indexModel.draftContent[0]
-            }
-          ).then((content) async {
-
-              if (content is String) {
-
-                //仅UI层测试
-                //onPostContent(1, content);
-
-                //正常行为
-                await invokeSendComment(content).then((resultID) {
-                  debugPrint("[PostContent] sendMessageresultID:$resultID SendContent: $content");
-                  if (resultID != 0) {
-                    onPostContent(resultID, content);
-                  }
-
-                });
-
-              }
-
-            });
-
-        },
-        label: const Row(
-          spacing: 6,
-          children: [
-            Icon(Icons.edit, color: Colors.black),
-            ScalableText("发帖", style: TextStyle(color: Colors.black)),
-          ],
-        ) 
-      ) :
-      const SizedBox.shrink(),
-
-      body: Column(
-        children: [
-          TabBar( // 直接使用显式控制器
-            controller: tabController, // 关联控制器
-            indicatorSize: TabBarIndicatorSize.tab,
-            onTap: (value) {
-
-              timelinePageControllerAction(value);
-
-            },
-            tabs: List.generate(
-              BangumiSurfTimelineType.values.length, (index) {
-
-                if (index == BangumiSurfTimelineType.group.index) {
-                  return specialTab(index, BangumiSurfGroupType.values, groupTypeNotifier);
-                }
-
-                else if (index == BangumiSurfTimelineType.timeline.index) {
-                  return specialTab(index, BangumiTimelineSortType.values, timelineSortTypeNotifier);
-                }
-
-                return Tab(text: BangumiSurfTimelineType.values[index].typeName);
-              }
-            )
-          ),
-
-          Expanded(
-            child: EasyRefresh(
-              child: PageView.builder(
-                itemCount: BangumiSurfTimelineType.values.length,
-                controller: timelinePageController,
-                onPageChanged: (value) {
-
-                  tabController.animateTo(value);
-
-                  debugPrint("PageView Changed:$value");
-
-                },
-                itemBuilder: (_, timelineIndex) {
-                  return BangumiTimelineContentView(
-                    currentTimelineSurfType: BangumiSurfTimelineType.values.elementAt(timelineIndex),
-                    groupTypeNotifier: groupTypeNotifier,
-                    timelineSortTypeNotifier: timelineSortTypeNotifier,
-                    timelineViewEasyRefreshController: timelineViewEasyRefreshController,
-
-                  );
-                }
-
-              ),
-            ),
-          )
-        ],
-      ),
-    );
+  void triggerCurrentRefresh() {
+    final currentType = BangumiSurfTimelineType.values[selectedIndexNotifier.value];
+    refreshControllers[currentType]?.callRefresh();
   }
 
-  Widget specialTab(
-    int index, 
-    List<dynamic> enumList,
-    ValueNotifier<dynamic> notifier
-  ) {
+  void selectCategory(int newIndex) {
+    selectedIndexNotifier.value = newIndex;
 
-    return Tab(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
+    if (!timelinePageController.hasClients) return;
+    final double currentPage = timelinePageController.page ?? 0;
 
-          ValueListenableBuilder(
-            valueListenable: notifier,
-            builder: (_, notifierValue, child) {
-              if (notifierValue.index == 0) return const SizedBox.shrink();
-              return ScalableText(notifier.value.typeName, style: const TextStyle(fontSize: 12));
-            }
-          ),
-
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            spacing: 6,
-            children: [
-              ScalableText(BangumiSurfTimelineType.values[index].typeName),
-
-              PopupMenuButton<dynamic>(
-                padding: EdgeInsets.zero,
-                initialValue: enumList.first,
-                itemBuilder: (_) {
-                  return enumList.map(
-                    (currentGroupType) {
-                      return PopupMenuItem<dynamic>(
-                        value: currentGroupType,
-                        child: Text(currentGroupType.typeName),
-                      );
-                    }
-                  ).toList();
-                },
-                onSelected: (value) {
-
-                  tabController.animateTo(index);
-                  timelinePageControllerAction(index);
-
-                  notifier.value = value;
-
-                  /// 如果直接执行 会让当前的页面丢失callRefresh 从而无法触发 onRefresh回调
-                  /// 笨方法 但有用 反正动画效果都是 300ms 的 即使没动画这样的latency也是完全可以接受
-
-                  Future.delayed(const Duration(milliseconds: 200)).then((_) {
-                    timelineViewEasyRefreshController.callRefresh();
-                  });
-
-                },
-                child: const Icon(Icons.arrow_drop_down),
-
-              )
-
-            ],
-          ),
-        ],
-      ),
-    );
-
-  }
-
-  void timelinePageControllerAction(int newIndex) {
-    if ((newIndex - timelinePageController.page!).abs().toInt() > 1) {
+    if ((newIndex - currentPage).abs().toInt() > 1) {
       timelinePageController.jumpToPage(newIndex);
-    }
-
-    else {
+    } else {
       timelinePageController.animateToPage(
         newIndex,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
       );
     }
   }
 
+  void selectGroupSubScope(BangumiSurfGroupType value) {
+    if (value != BangumiSurfGroupType.all && !context.read<AccountModel>().isLogined()) {
+      return;
+    }
 
+    final int groupIndex = BangumiSurfTimelineType.group.index;
+    selectCategory(groupIndex);
+    groupTypeNotifier.value = value;
 
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
+      refreshControllers[BangumiSurfTimelineType.group]?.callRefresh();
+    });
+  }
+
+  void selectTimelineSubScope(BangumiTimelineSortType value) {
+    if (value != BangumiTimelineSortType.all && !context.read<AccountModel>().isLogined()) {
+      return;
+    }
+
+    final int timelineIndex = BangumiSurfTimelineType.timeline.index;
+    selectCategory(timelineIndex);
+    timelineSortTypeNotifier.value = value;
+
+    Future.delayed(const Duration(milliseconds: 200), () {
+      if (!mounted) return;
+      refreshControllers[BangumiSurfTimelineType.timeline]?.callRefresh();
+    });
+  }
+
+  void handleComposeTimeline() {
+    final accountModel = context.read<AccountModel>();
+    final indexModel = context.read<IndexModel>();
+
+    void invokeRequestSnackBar({String? message, bool? requestStatus}) => showRequestSnackBar(
+      message: message,
+      requestStatus: requestStatus,
+      backgroundColor: getCurrentThemeColor(context),
+    );
+
+    Future<int> invokeSendComment(String message) => accountModel.postContent(
+      content: message,
+      postContentType: PostCommentType.postTimeline,
+      actionType: UserContentActionType.post,
+      fallbackAction: (errorMessage) => invokeRequestSnackBar(
+        message: errorMessage,
+        requestStatus: false,
+      ),
+    );
+
+    void onPostContent(int timelineID, String message) => Navigator.pushNamed(
+      context,
+      Routes.timelineChat,
+      arguments: {
+        'timelineID': timelineID,
+        'message': message,
+      },
+    );
+
+    Navigator.pushNamed(
+      context,
+      Routes.sendComment,
+      arguments: {
+        'contentID': 0,
+        'postCommentType': PostCommentType.postTimeline,
+        'title': '发表时间线吐槽',
+        'preservationContent': indexModel.draftContent[0],
+      },
+    ).then((content) async {
+      if (content is String) {
+        final int resultID = await invokeSendComment(content);
+        debugPrint('[PostContent] sendMessageResultID:$resultID SendContent: $content');
+        if (mounted && resultID != 0) {
+          onPostContent(resultID, content);
+        }
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accountModel = context.watch<AccountModel>();
+    final palette = AppSurfacePalette.of(context);
+    final double viewportWidth = MediaQuery.sizeOf(context).width;
+    final bool isWide = viewportWidth >= kSocialHubWideBreakpoint;
+    final bool isLoggedIn = accountModel.isLogined();
+
+    final Widget pageView = PageView.builder(
+      itemCount: BangumiSurfTimelineType.values.length,
+      controller: timelinePageController,
+      onPageChanged: (value) {
+        selectedIndexNotifier.value = value;
+      },
+      itemBuilder: (_, timelineIndex) {
+        final type = BangumiSurfTimelineType.values[timelineIndex];
+        return BangumiTimelineContentView(
+          currentTimelineSurfType: type,
+          groupTypeNotifier: groupTypeNotifier,
+          timelineSortTypeNotifier: timelineSortTypeNotifier,
+          timelineViewEasyRefreshController: refreshControllers[type]!,
+        );
+      },
+    );
+
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      appBar: SocialHubAppBar(
+        activeHub: BangumiSocialHubType.timeline,
+        title: '浏览时间线',
+        onRefresh: triggerCurrentRefresh,
+      ),
+      floatingActionButton:
+        (!isWide && isLoggedIn) ?
+        SocialHubPrimaryButton(
+          label: '发帖',
+          icon: Icons.edit_outlined,
+          onTap: handleComposeTimeline,
+        ) :
+        null,
+      body:
+        isWide ?
+        TimelineLandscape(
+          viewportWidth: viewportWidth,
+          isLoggedIn: isLoggedIn,
+          feedView: pageView,
+          selectedIndexNotifier: selectedIndexNotifier,
+          groupTypeNotifier: groupTypeNotifier,
+          timelineSortTypeNotifier: timelineSortTypeNotifier,
+          onSelectCategory: selectCategory,
+          onSelectGroupScope: selectGroupSubScope,
+          onSelectTimelineScope: selectTimelineSubScope,
+          onCompose: handleComposeTimeline,
+        ) :
+        TimelinePortrait(
+          isLoggedIn: isLoggedIn,
+          feedView: pageView,
+          selectedIndexNotifier: selectedIndexNotifier,
+          groupTypeNotifier: groupTypeNotifier,
+          timelineSortTypeNotifier: timelineSortTypeNotifier,
+          onSelectCategory: selectCategory,
+          onSelectGroupScope: selectGroupSubScope,
+          onSelectTimelineScope: selectTimelineSubScope,
+        ),
+    );
+  }
+}
+
+/// 时间线宽屏 1-1 正式布局：左侧纯内容外层容器 + 右侧手风琴分类筛选面板与等宽扁平「发帖」按钮。
+class const TimelineLandscape({
+  super.key,
+  required final double viewportWidth,
+  required final bool isLoggedIn,
+  required final Widget feedView,
+  required final ValueNotifier<int> selectedIndexNotifier,
+  required final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier,
+  required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
+  required final ValueChanged<int> onSelectCategory,
+  required final ValueChanged<BangumiSurfGroupType> onSelectGroupScope,
+  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineScope,
+  required final VoidCallback onCompose,
+}) extends StatelessWidget {
+
+  @override
+  Widget build(BuildContext context) {
+    final double hPad = indexHorizontalPadding(viewportWidth);
+
+    return Padding(
+      padding: EdgeInsetsDirectional.symmetric(horizontal: hPad) + PaddingV16,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 24,
+        children: [
+          Expanded(
+            child: AppSurfaceCard(
+              padding: Padding16,
+              elevated: true,
+              child: feedView,
+            ),
+          ),
+
+          SizedBox(
+            width: kSocialHubSideRailWidth,
+            child: SingleChildScrollView(
+              child: Column(
+                spacing: 12,
+                children: [
+                  TimelineFilterPanel(
+                    selectedIndexNotifier: selectedIndexNotifier,
+                    groupTypeNotifier: groupTypeNotifier,
+                    timelineSortTypeNotifier: timelineSortTypeNotifier,
+                    isLoggedIn: isLoggedIn,
+                    onSelectCategory: onSelectCategory,
+                    onSelectGroupScope: onSelectGroupScope,
+                    onSelectTimelineScope: onSelectTimelineScope,
+                  ),
+
+                  if (isLoggedIn)
+                    SocialHubPrimaryButton(
+                      label: '发帖',
+                      icon: Icons.edit_outlined,
+                      expand: true,
+                      onTap: onCompose,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 时间线窄屏移动端布局：外层 surface 容器包裹顶部水平筛选栏 + 淡分割线 + 内嵌帖子流。
+class const TimelinePortrait({
+  super.key,
+  required final bool isLoggedIn,
+  required final Widget feedView,
+  required final ValueNotifier<int> selectedIndexNotifier,
+  required final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier,
+  required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
+  required final ValueChanged<int> onSelectCategory,
+  required final ValueChanged<BangumiSurfGroupType> onSelectGroupScope,
+  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineScope,
+}) extends StatelessWidget {
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: Padding12,
+      child: AppSurfaceCard(
+        padding: Padding12,
+        elevated: true,
+        child: Column(
+          spacing: 12,
+          children: [
+            TimelineCompactFilterBar(
+              selectedIndexNotifier: selectedIndexNotifier,
+              groupTypeNotifier: groupTypeNotifier,
+              timelineSortTypeNotifier: timelineSortTypeNotifier,
+              isLoggedIn: isLoggedIn,
+              onSelectCategory: onSelectCategory,
+              onSelectGroupScope: onSelectGroupScope,
+              onSelectTimelineScope: onSelectTimelineScope,
+            ),
+
+            const SocialHubDivider(),
+
+            Expanded(child: feedView),
+          ],
+        ),
+      ),
+    );
+  }
 }

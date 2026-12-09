@@ -1,18 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:bangu_lite/internal/utils/const.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
+import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 
-final iconsList = [
-  Icons.refresh,
-  
-];
-
-/// See [ProgressIndicator] _kMinCircularProgressIndicatorSize.
-const double _kCircularProgressIndicatorSize = 48;
+/// 刷新指示器胶囊基准高度（用于计算随下拉距离过渡的内边距）。
+const double kRefreshIndicatorBaseHeight = 48;
 
 class const TextIndicator({
   super.key,
@@ -61,135 +57,193 @@ class const TextIndicator({
   /// See [BezierBackground.bounce].
   final bool bezierBackgroundBounce = false,
 }) extends StatefulWidget {
-  //class TextIndicator extends _MaterialIndicator {
-
   @override
   State<TextIndicator> createState() => TextIndicatorState();
 }
 
 class TextIndicatorState extends State<TextIndicator> {
+  IndicatorMode get mode => widget.state.mode;
+  IndicatorResult get result => widget.state.result;
+  Axis get axis => widget.state.axis;
+  double get offset => widget.state.offset;
+  double get actualTriggerOffset => widget.state.actualTriggerOffset;
 
-  IndicatorMode get _mode => widget.state.mode;
-  IndicatorResult get _result => widget.state.result;
-
-  Axis get _axis => widget.state.axis;
-
-  double get _offset => widget.state.offset;
-
-  double get _actualTriggerOffset => widget.state.actualTriggerOffset;
-
-  /// Build [RefreshProgressIndicator].
-  Widget _buildIndicator() {
-    //debugPrint("_buildIndicator mode: $_mode value:$_value");
-    if (_offset <= 0) {
-      return const SizedBox();
+  Widget buildIndicator(AppSurfacePalette palette) {
+    if (offset <= 0) {
+      return const SizedBox.shrink();
     }
 
-    String stateText = "";
-    IconData stateIcon = Icons.abc;
+    final bool isNoMore = result == IndicatorResult.noMore;
+    final double progress =
+      actualTriggerOffset > 0 ?
+      (offset / actualTriggerOffset).clamp(0.0, 1.5) :
+      1.0;
 
-    switch (_mode) {
-      case IndicatorMode.drag: {
-        stateText = widget.reverse ? "上拉加载获取更多内容" : "下拉刷新内容";
-        stateIcon = Icons.refresh;
+    late final String stateText;
+    late final Color bgColor;
+    late final Color borderColor;
+    late final Color iconColor;
+    late final Color textColor;
+    late final Widget leadingWidget;
+
+    if (isNoMore) {
+      stateText = '没有更多内容了';
+      bgColor = widget.backgroundColor ?? palette.cardSurface;
+      borderColor = palette.border;
+      iconColor = palette.textTertiary;
+      textColor = palette.textTertiary;
+      leadingWidget = widget.noMoreIcon ??
+        Icon(Icons.horizontal_rule_rounded, size: 16, color: iconColor);
+    } else {
+      switch (mode) {
+        case IndicatorMode.drag:
+          stateText = widget.reverse ? '上拉加载更多' : '下拉刷新内容';
+          bgColor = widget.backgroundColor ?? palette.hotCardSurface;
+          borderColor = palette.border;
+          iconColor = widget.color ?? palette.textSecondary;
+          textColor = palette.textSecondary;
+          leadingWidget = Transform.rotate(
+            angle: progress * math.pi * 1.5,
+            child: Icon(Icons.refresh_rounded, size: 16, color: iconColor),
+          );
+
+        case IndicatorMode.armed:
+        case IndicatorMode.ready:
+          stateText = widget.reverse ? '释放以加载' : '释放以刷新';
+          bgColor = widget.backgroundColor ??
+            Color.lerp(palette.cardSurface, palette.accentSoft, palette.isDark ? 0.40 : 0.72)!;
+          borderColor = Color.lerp(palette.border, palette.accent, 0.45)!;
+          iconColor = widget.color ?? palette.accent;
+          textColor = palette.textPrimary;
+          leadingWidget = Icon(Icons.refresh_rounded, size: 16, color: iconColor);
+
+        case IndicatorMode.processing:
+        case IndicatorMode.processed:
+          stateText = widget.reverse ? '加载中' : '刷新中';
+          bgColor = widget.backgroundColor ??
+            Color.lerp(palette.cardSurface, palette.accentSoft, palette.isDark ? 0.40 : 0.72)!;
+          borderColor = Color.lerp(palette.border, palette.accent, 0.45)!;
+          iconColor = widget.color ?? palette.accent;
+          textColor = palette.textPrimary;
+          leadingWidget = SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: iconColor,
+            ),
+          );
+
+        case IndicatorMode.done:
+          stateText = widget.reverse ? '加载完成' : '刷新成功';
+          bgColor = widget.backgroundColor ??
+            Color.lerp(palette.cardSurface, palette.machaSoft, palette.isDark ? 0.40 : 0.72)!;
+          borderColor = Color.lerp(palette.border, palette.machaFg, 0.45)!;
+          iconColor = palette.machaFg;
+          textColor = palette.machaFg;
+          leadingWidget = Icon(Icons.check_rounded, size: 16, color: iconColor);
+
+        default:
+          stateText = widget.reverse ? '加载中' : '刷新中';
+          bgColor = widget.backgroundColor ?? palette.cardSurface;
+          borderColor = palette.border;
+          iconColor = widget.color ?? palette.textSecondary;
+          textColor = palette.textSecondary;
+          leadingWidget = Icon(Icons.refresh_rounded, size: 16, color: iconColor);
       }
-
-      case IndicatorMode.armed:
-      case IndicatorMode.ready: {
-        stateText = widget.reverse ? "释放以加载" : "释放以刷新";
-        stateIcon = Icons.refresh;
-      }
-
-      case IndicatorMode.processing: 
-      case IndicatorMode.processed: {
-        stateText = widget.reverse ? '获取中' : '刷新中';
-        stateIcon = widget.reverse ? Icons.more_horiz : Icons.more_horiz;
-      }
-
-      case IndicatorMode.done: {
-        stateText = widget.reverse ? "加载完成" : "刷新成功";
-        stateIcon = Icons.done;
-      }
-
-      default: {
-        stateText = 'default Text';
-      }
-
     }
 
     return Container(
-      alignment: _axis == Axis.vertical
-        ? (widget.reverse ? Alignment.topCenter : Alignment.bottomCenter)
-        : (widget.reverse ? Alignment.centerLeft : Alignment.centerRight),
-      height: _axis == Axis.vertical ? _actualTriggerOffset : double.infinity,
-      width: _axis == Axis.horizontal ? _actualTriggerOffset : double.infinity,
-      child: Container(
+      alignment:
+        axis == Axis.vertical ?
+        (widget.reverse ? Alignment.topCenter : Alignment.bottomCenter) :
+        (widget.reverse ? Alignment.centerLeft : Alignment.centerRight),
+      height: axis == Axis.vertical ? actualTriggerOffset : double.infinity,
+      width: axis == Axis.horizontal ? actualTriggerOffset : double.infinity,
+      padding: Padding6,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: PaddingH16V6,
         decoration: BoxDecoration(
-          color: getCurrentThemeColor(context),
-          borderRadius: BorderRadius.circular(16),
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: borderColor),
+          boxShadow: palette.cardShadow,
         ),
-        child: Padding(
-          padding: Padding12,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 12,
-            children: [
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 6,
+          children: [
+            leadingWidget,
 
-              _mode == IndicatorMode.drag ?
-              Transform.rotate(
-                angle: math.max(0, _offset).clamp(0, 360).toDouble() * math.pi / 45,
-                child: Icon(stateIcon)
-              ) :
-              Icon(stateIcon),
-
-              ScalableText(stateText),
-            ],
-          ),
+            ScalableText(
+              stateText,
+              style: TextStyle(
+                fontSize: AppFontSize.s13,
+                fontWeight: FontWeight.w600,
+                color: textColor,
+              ),
+            ),
+          ],
         ),
       ),
-
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    double offset = _offset;
+    final palette = AppSurfacePalette.of(context);
+    double effectiveOffset = offset;
     if (widget.state.indicator.infiniteOffset != null &&
       widget.state.indicator.position == IndicatorPosition.locator &&
-      (_mode != IndicatorMode.inactive ||
-        _result == IndicatorResult.noMore)) {
-      offset = _actualTriggerOffset;
+      (mode != IndicatorMode.inactive || result == IndicatorResult.noMore)) {
+      effectiveOffset = actualTriggerOffset;
     }
-    final padding = math.max(_offset - _kCircularProgressIndicatorSize, 0) / 2;
+
+    final double padding = math.max(offset - kRefreshIndicatorBaseHeight, 0) / 2;
+    final bool isActiveMode = const [
+      IndicatorMode.armed,
+      IndicatorMode.ready,
+      IndicatorMode.processing,
+      IndicatorMode.processed,
+      IndicatorMode.done,
+    ].contains(mode);
+    final double pullRatio =
+      actualTriggerOffset > 0 ?
+      (offset / actualTriggerOffset).clamp(0.0, 1.0) :
+      1.0;
+    final double resolvedOpacity = isActiveMode ? 1.0 : math.max(0.35, pullRatio);
+
     return Opacity(
-      opacity: [IndicatorMode.ready, IndicatorMode.processed].contains(_mode) ? 1 : math.max(0.5, padding / 20).clamp(0, 1),
+      opacity: resolvedOpacity,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           SizedBox(
-            width: _axis == Axis.vertical ? double.infinity : offset,
-            height: _axis == Axis.horizontal ? double.infinity : offset,
+            width: axis == Axis.vertical ? double.infinity : effectiveOffset,
+            height: axis == Axis.horizontal ? double.infinity : effectiveOffset,
           ),
 
           Positioned(
-            top: _axis == Axis.vertical
-              ? widget.reverse
-                ? padding
-                : null
-              : 0,
-            bottom: _axis == Axis.vertical
-              ? widget.reverse
-                ? null
-                : padding
-              : 0,
-            left: math.max(0, (padding - 25) / 1.5).clamp(0, 16).toDouble(),
-            right: _axis == Axis.horizontal
-              ? widget.reverse
-                ? null
-                : padding
-              : 0,
+            top:
+              axis == Axis.vertical ?
+              (widget.reverse ? padding : null) :
+              0,
+            bottom:
+              axis == Axis.vertical ?
+              (widget.reverse ? null : padding) :
+              0,
+            left:
+              axis == Axis.horizontal ?
+              (widget.reverse ? padding : null) :
+              0,
+            right:
+              axis == Axis.horizontal ?
+              (widget.reverse ? null : padding) :
+              0,
             child: Center(
-              child: _buildIndicator(),
+              child: buildIndicator(palette),
             ),
           ),
         ],
@@ -198,14 +252,9 @@ class TextIndicatorState extends State<TextIndicator> {
   }
 }
 
-
-class TextHeader extends MaterialHeader{
-
-  const TextHeader({
-    this.reverse
-  });
-
-  final bool? reverse;
+class const TextHeader({
+  final bool? reverse,
+}) extends MaterialHeader {
 
   @override
   Widget build(BuildContext context, IndicatorState state) {
@@ -228,13 +277,9 @@ class TextHeader extends MaterialHeader{
   }
 }
 
-class TextFooter extends MaterialFooter{
-
-  const TextFooter({
-    this.reverse = true
-  });
-
-  final bool? reverse;
+class const TextFooter({
+  final bool? reverse = true,
+}) extends MaterialFooter {
 
   @override
   Widget build(BuildContext context, IndicatorState state) {
