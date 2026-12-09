@@ -770,6 +770,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('NetworkConfigPage preserves saved proxy address after restart in mirror mode', (tester) async {
+      final previousProxy = HttpApiClient.currentProxyAddress;
+      addTearDown(() {
+        HttpApiClient.currentProxyAddress = previousProxy;
+        BangumiHostConfig.applyConfig(isMirrorMode: false);
+      });
+
+      // 模拟关闭代理并开启镜像站重启后的状态：运行时代理为空，但 Hive userConfig 仍保留代理地址
+      HttpApiClient.currentProxyAddress = '';
+      BangumiHostConfig.applyConfig(isMirrorMode: true, mirrorMode: 'bgm.lat');
+
+      final indexModel = TestIndexModel();
+      indexModel.userConfig.isMirrorMode = true;
+      indexModel.userConfig.bangumiMirrorMode = 'bgm.lat';
+      indexModel.userConfig.isProxyMode = false;
+      indexModel.userConfig.currentProxyAddress = '127.0.0.1:7890';
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<IndexModel>.value(
+          value: indexModel,
+          child: const MaterialApp(
+            home: NetworkConfigPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final proxyTextField = tester.widget<TextField>(find.byType(TextField).first);
+      expect(proxyTextField.controller?.text, '127.0.0.1:7890');
+
+      // 重新打开代理开关后，输入框与运行时代理地址都应恢复为已保存的地址
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+
+      expect(indexModel.userConfig.isProxyMode, isTrue);
+      expect(proxyTextField.controller?.text, '127.0.0.1:7890');
+      expect(HttpApiClient.currentProxyAddress, '127.0.0.1:7890');
+    });
+
     testWidgets('NetworkConfigPage supports mirror switch, custom input, and security dialog', (tester) async {
       addTearDown(() {
         BangumiHostConfig.applyConfig(isMirrorMode: false);
@@ -1312,6 +1351,30 @@ void main() {
         ..isMirrorMode = true
         ..bangumiMirrorMode = 'bgm.lat';
       expect(shouldGuideNetworkSetup(mirrorEnabledConfig), isFalse);
+    });
+
+    test('CalendarModel relaxes total timeout when mirror or proxy is configured', () {
+      final previousProxy = HttpApiClient.currentProxyAddress;
+      addTearDown(() {
+        BangumiHostConfig.applyConfig(isMirrorMode: false);
+        HttpApiClient.currentProxyAddress = previousProxy;
+      });
+
+      final calendarModel = CalendarModel();
+
+      BangumiHostConfig.applyConfig(isMirrorMode: false);
+      HttpApiClient.currentProxyAddress = '';
+      expect(calendarModel.resolveLoadTimeout(), CalendarModel.defaultCalendarLoadTimeout);
+
+      BangumiHostConfig.applyConfig(isMirrorMode: true, mirrorMode: 'bgm.lat');
+      expect(calendarModel.resolveLoadTimeout(), CalendarModel.defaultConfiguredLoadTimeout);
+
+      BangumiHostConfig.applyConfig(isMirrorMode: false);
+      HttpApiClient.currentProxyAddress = '127.0.0.1:7890';
+      expect(calendarModel.resolveLoadTimeout(), CalendarModel.defaultConfiguredLoadTimeout);
+
+      calendarModel.calendarLoadTimeout = const Duration(seconds: 8);
+      expect(calendarModel.resolveLoadTimeout(), const Duration(seconds: 8));
     });
 
     test('CalendarModel marks lastLoadTimedOut on timeout and resets on normal response', () async {

@@ -404,9 +404,10 @@ class _BangumiGeneralContentViewState<
               child: CachedNetworkImage(
                 imageUrl: trailingPhotos![index],
                 httpHeaders: HttpApiClient.browserHeader,
-                cacheManager: judgeIsProxyMode(context)
-                  ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress)
-                  : null,
+                cacheManager: ProxyCacheManager.resolve(
+                  useProxy: judgeIsProxyMode(context),
+                  proxyAddress: HttpApiClient.currentProxyAddress,
+                ),
               ),
             );
           },

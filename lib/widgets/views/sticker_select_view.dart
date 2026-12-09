@@ -123,7 +123,11 @@ class _StickerSelectViewState extends State<StickerSelectView> {
                         onTap: () => insertBgmSticker(stickerOffset + index, isMusume: isMusume),
                         child: CachedNetworkImage(
                           imageUrl: convertBangumiNetworkGirlStickerPath(stickerOffset + index, pinkVersion: isMusume),
-                          cacheManager: judgeIsProxyMode(context) ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress) : null,
+                          httpHeaders: HttpApiClient.browserHeader,
+                          cacheManager: ProxyCacheManager.resolve(
+                            useProxy: judgeIsProxyMode(context),
+                            proxyAddress: HttpApiClient.currentProxyAddress,
+                          ),
                           progressIndicatorBuilder: (context, url, progress) => Transform.scale(
                             scale: 0.4,
                             child: CircularProgressIndicator(

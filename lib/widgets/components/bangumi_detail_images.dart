@@ -34,7 +34,11 @@ class const BuildDetailImages({
 
     CachedNetworkImage(
       imageUrl: detailImageUrl!,
-      cacheManager: judgeIsProxyMode(context) ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress) : null,
+      httpHeaders: HttpApiClient.browserHeader,
+      cacheManager: ProxyCacheManager.resolve(
+        useProxy: judgeIsProxyMode(context),
+        proxyAddress: HttpApiClient.currentProxyAddress,
+      ),
       imageBuilder: (_, imageProvider) {
 
         if (bangumiModel.imageColor == null) {

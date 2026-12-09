@@ -56,10 +56,18 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
     growable: false
   );
 
+  String resolveSavedProxyAddress() {
+    final String storedAddress = (indexModel.userConfig.currentProxyAddress ?? '').trim();
+
+    return storedAddress.isNotEmpty ?
+      storedAddress :
+      HttpApiClient.currentProxyAddress.trim();
+  }
+
   @override
   void initState() {
     super.initState();
-    httpProxyAddressEditingController.text = HttpApiClient.currentProxyAddress;
+    httpProxyAddressEditingController.text = resolveSavedProxyAddress();
     customMirrorEditingController.text = indexModel.userConfig.customMirrorDomain ?? '';
     refreshWikiMirrors();
   }
@@ -218,15 +226,18 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                               child: Switch(
                                 value: isProxyMode,
                                 onChanged: (value) {
-                                  //确保输入框跟随保存内容
-                                  httpProxyAddressEditingController.text = HttpApiClient.currentProxyAddress;
+                                  // 确保输入框与生效配置都读取持久化的代理地址，避免停用代理重启后输入框被清空
+                                  final String savedProxyAddress = resolveSavedProxyAddress();
+                                  httpProxyAddressEditingController.text = savedProxyAddress;
                                   indexModel.updateProxyMode(value);
 
                                   if (value) {
-                                    HttpApiClient.client.httpClientAdapter = HttpApiClient.configHTTPProxySetting(HttpApiClient.currentProxyAddress);
+                                    HttpApiClient.currentProxyAddress = savedProxyAddress;
+                                    HttpApiClient.client.httpClientAdapter = HttpApiClient.configHTTPProxySetting(savedProxyAddress);
                                   }
 
                                   else {
+                                    HttpApiClient.currentProxyAddress = '';
                                     HttpApiClient.client.httpClientAdapter = HttpApiClient.configHTTPProxySetting("");
                                   }
                                 }
@@ -313,9 +324,10 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
 
                         TextButton(
                           onPressed: () async {
-                            HttpApiClient.currentProxyAddress = httpProxyAddressEditingController.text;
-                            HttpApiClient.client.httpClientAdapter = HttpApiClient.configHTTPProxySetting(httpProxyAddressEditingController.text);
-                            context.read<IndexModel>().updateCurrentProxyAddress(HttpApiClient.currentProxyAddress);
+                            final String savedProxyAddress = httpProxyAddressEditingController.text.trim();
+                            HttpApiClient.currentProxyAddress = savedProxyAddress;
+                            HttpApiClient.client.httpClientAdapter = HttpApiClient.configHTTPProxySetting(savedProxyAddress);
+                            context.read<IndexModel>().updateCurrentProxyAddress(savedProxyAddress);
                           },
                           child: const ScalableText('保存'),
                         ),

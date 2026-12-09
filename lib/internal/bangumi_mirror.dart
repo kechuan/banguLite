@@ -308,6 +308,27 @@ class BangumiHostConfig {
     return uri.replace(scheme: targetUri.scheme, host: targetUri.host).toString();
   }
 
+  /// 将镜像图床链接还原为官方 lain.bgm.tv 地址，供第三方图片中转（如 wsrv.nl / WordPress）直接回源
+  static String toOfficialResourceUrl(String url) {
+    if (url.isEmpty) return url;
+
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return url;
+
+    final host = uri.host.toLowerCase();
+    final isKnownLainHost =
+      host == 'lain.bgm.tv' ||
+      host == 'lain.bgm.lat' ||
+      (activeMirror != null && host == activeMirror!.lainHost);
+
+    if (!isKnownLainHost) return url;
+
+    final officialUri = Uri.parse(officialResourceUrl);
+    if (host == officialUri.host && uri.scheme == officialUri.scheme) return url;
+
+    return uri.replace(scheme: officialUri.scheme, host: officialUri.host).toString();
+  }
+
   /// 兼容站内链接解析：无论当前是否启用镜像站，官方域名与镜像域名都能被路由识别
   static String convertToActiveWebLink(String link) {
     final uri = Uri.tryParse(link);

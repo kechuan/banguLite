@@ -160,11 +160,15 @@ class _CommentImagePanelState extends State<CommentImagePanel> {
                       imageUrl: activeImageUrl,
                       httpHeaders: HttpApiClient.browserHeader,
                       cacheManager:
-                        BangumiHostConfig.isBangumiResourceUrl(activeImageUrl)
-                          ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress)
-                          : (judgeIsProxyMode(context, isOuterImageProxy: indexModel.userConfig.isImgTagProxy)
-                            ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress)
-                            : null),
+                        BangumiHostConfig.isBangumiResourceUrl(activeImageUrl) ?
+                        ProxyCacheManager.resolve(
+                          useProxy: judgeIsProxyMode(context),
+                          proxyAddress: HttpApiClient.currentProxyAddress,
+                        ) :
+                        ProxyCacheManager.resolve(
+                          useProxy: judgeIsProxyMode(context, isOuterImageProxy: indexModel.userConfig.isImgTagProxy),
+                          proxyAddress: HttpApiClient.currentProxyAddress,
+                        ),
 
                       progressIndicatorBuilder: (context, url, progress) { 
 

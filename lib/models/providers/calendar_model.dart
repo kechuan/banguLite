@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bangu_lite/internal/bangumi_mirror.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
@@ -11,8 +12,21 @@ import 'package:flutter/foundation.dart';
 /// 番剧放送日历与季度切换状态（从 [IndexModel] 拆分独立，避免切星期/刷新日历波及全局配置订阅者）。
 class CalendarModel extends ChangeNotifier {
   static const Duration defaultCalendarLoadTimeout = Duration(seconds: 5);
+  static const Duration defaultConfiguredLoadTimeout = Duration(seconds: 20);
 
-  Duration calendarLoadTimeout = defaultCalendarLoadTimeout;
+  Duration? calendarLoadTimeout;
+
+  Duration resolveLoadTimeout() {
+    if (calendarLoadTimeout != null) return calendarLoadTimeout!;
+
+    final bool hasConfiguredRoute =
+      BangumiHostConfig.isUsingMirror ||
+      HttpApiClient.currentProxyAddress.trim().isNotEmpty;
+
+    return hasConfiguredRoute ?
+      defaultConfiguredLoadTimeout :
+      defaultCalendarLoadTimeout;
+  }
 
   DateTime dataTime = DateTime.now();
 
@@ -72,11 +86,12 @@ class CalendarModel extends ChangeNotifier {
 
     lastLoadTimedOut = false;
     final cancelToken = CancelToken();
+    final Duration effectiveTimeout = resolveLoadTimeout();
     Response<dynamic>? response;
 
     try {
       if (switchCalendar != null) {
-        final detailsList = await switchCalendar().timeout(calendarLoadTimeout);
+        final detailsList = await switchCalendar().timeout(effectiveTimeout);
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
         calendarBangumis = searchDataAdapter(detailsList);
@@ -88,7 +103,7 @@ class CalendarModel extends ChangeNotifier {
             BangumiAPIUrls.calendar,
             cancelToken: cancelToken,
           )
-          .timeout(calendarLoadTimeout);
+          .timeout(effectiveTimeout);
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
         calendarBangumis = loadCalendarData(response, animeFilter: true);
@@ -107,7 +122,11 @@ class CalendarModel extends ChangeNotifier {
 
       lastLoadTimedOut = isTimeoutError(e);
       loadingCalendarFuture = null;
-      debugPrint("[CalendarModel] loadCalendar error (timeout=$lastLoadTimedOut): $e");
+      debugPrint(
+        "[CalendarModel] loadCalendar error (timeout=$lastLoadTimedOut, "
+        "limit=${effectiveTimeout.inMilliseconds}ms, "
+        "url=${switchCalendar == null ? BangumiAPIUrls.calendar : 'switchCalendar'}): $e",
+      );
 
       final bool isCancelled = e is DioException && CancelToken.isCancel(e);
       if (!lastLoadTimedOut && !isCancelled) {

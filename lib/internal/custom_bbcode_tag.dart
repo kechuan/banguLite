@@ -23,7 +23,9 @@ BBStylesheet appDefaultBBStyleSheet(
   BuildContext context, {
     bool selectableText = false,
     bool richless = false,
-    double? fontSize
+    double? fontSize,
+    Color? textColor,
+    FontWeight? fontWeight,
   }
 ) {
   return BBStylesheet(
@@ -32,8 +34,9 @@ BBStylesheet appDefaultBBStyleSheet(
     defaultText: TextStyle(
       overflow: TextOverflow.ellipsis,
       fontSize: fontSize ?? AppFontSize.s16,
+      fontWeight: fontWeight,
       fontFamilyFallback: convertSystemFontFamily(),
-      color: judgeDarknessMode(context) ? Colors.white : Colors.black,
+      color: textColor ?? (judgeDarknessMode(context) ? Colors.white : Colors.black),
     )
   );
 }
@@ -479,9 +482,13 @@ class BangumiNetStickerTag extends AdvancedTag{
         builder: (context) {
           return CachedNetworkImage(
             imageUrl: element.textContent,
+            httpHeaders: HttpApiClient.browserHeader,
             scale: 3,
             //这里没有context环境 只能自己Builder标一个了
-            cacheManager: judgeIsProxyMode(context) ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress) : null,
+            cacheManager: ProxyCacheManager.resolve(
+              useProxy: judgeIsProxyMode(context),
+              proxyAddress: HttpApiClient.currentProxyAddress,
+            ),
           );
         }
       ),

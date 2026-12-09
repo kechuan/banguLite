@@ -32,7 +32,10 @@ class const CachedImageLoader({
 
             return CachedNetworkImage(
               httpHeaders: HttpApiClient.browserHeader,
-              cacheManager: judgeIsProxyMode(context) ? ProxyCacheManager(proxyAddress: HttpApiClient.currentProxyAddress) : null,
+              cacheManager: ProxyCacheManager.resolve(
+                useProxy: judgeIsProxyMode(context),
+                proxyAddress: HttpApiClient.currentProxyAddress,
+              ),
               imageUrl: BangumiHostConfig.rewriteResourceUrl(imageUrl!),
               imageBuilder: (_, imageProvider) {
                 return DecoratedBox(
