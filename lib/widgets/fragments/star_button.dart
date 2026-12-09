@@ -15,14 +15,11 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class StarButton extends StatefulWidget{
-  const StarButton({
-    super.key,
-    required this.bangumiDetails,
-
-  });
-
-  final BangumiDetails bangumiDetails;
+class const StarButton({
+  super.key,
+  required final BangumiDetails bangumiDetails,
+  final Color? bangumiThemeColor
+}) extends StatefulWidget{
 
   @override
   State<StarButton> createState() => _StarButtonState();
@@ -107,14 +104,14 @@ class _StarButtonState extends State<StarButton> {
             child: ValueListenableBuilder(
               valueListenable: starInformationNotifier,
               builder: (_, _, child) {
-
+          
                 final isStared = MyHive.starBangumisDataBase.containsKey(widget.bangumiDetails.id);
                 final activeStarType = localStarType ?? userCommentDetails?.type;
                 final isOnlineStared = activeStarType != null && activeStarType != StarType.none;
-
+          
                 String starText = isStared ? "已收藏" : "加入收藏";
                 if (isOnlineStared) starText = activeStarType.starTypeName;
-
+          
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 6,

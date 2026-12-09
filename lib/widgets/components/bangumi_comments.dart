@@ -74,9 +74,7 @@ class _CommentViewState extends LifecycleRouteState<CommentView> with SingleTick
         fontFamilyFallback: convertSystemFontFamily(),
         scrollbarTheme: const ScrollbarThemeData(
           thickness: WidgetStatePropertyAll(0.0) //it work
-
         ),
-        
       ),
       child: ScaffoldMessenger(
         child: Scaffold(

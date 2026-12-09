@@ -10,19 +10,15 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-class Searchfilter extends StatefulWidget {
-  const Searchfilter({
-    super.key,
-    this.onSubmit,
-  });
-
-  final ValueChanged<Map<String, dynamic>>? onSubmit;
-
+class const Searchfilter({
+  super.key,
+  final ValueChanged<Map<String, dynamic>>? onSubmit,
+}) extends StatefulWidget {
   @override
-  State<Searchfilter> createState() => _SearchfilterState();
+  State<Searchfilter> createState() => SearchfilterState();
 }
 
-class _SearchfilterState extends State<Searchfilter> {
+class SearchfilterState extends State<Searchfilter> {
   RangeValues ratingRange = const RangeValues(0, 1);
 
   final TextEditingController yearEditingControllerStart =
@@ -49,7 +45,7 @@ class _SearchfilterState extends State<Searchfilter> {
     super.dispose();
   }
 
-  void _addTag() {
+  void addTag() {
     final String raw = tagsEditingController.text.trim();
     if (raw.isEmpty) return;
 
@@ -61,7 +57,7 @@ class _SearchfilterState extends State<Searchfilter> {
     });
   }
 
-  void _resetFilters() {
+  void resetFilters() {
     final DateTime now = DateTime.now();
     setState(() {
       yearEditingControllerStart.text = '${now.year}';
@@ -76,7 +72,7 @@ class _SearchfilterState extends State<Searchfilter> {
     });
   }
 
-  void _submitFilters() {
+  void submitFilters() {
     FocusScope.of(context).unfocus();
     fadeToaster(
       color: getCurrentThemeColor(context),
@@ -121,12 +117,30 @@ class _SearchfilterState extends State<Searchfilter> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: LayoutBuilder(
-          builder: (context, constraints) {
+          builder: (_, constraints) {
             final bool isWide = constraints.maxWidth >= 680;
-            final Widget dateCell = _buildDateCell(palette);
-            final Widget rankCell = _buildRankCell(palette);
-            final Widget ratingCell = _buildRatingCell(palette);
-            final Widget tagCell = _buildTagCell(palette);
+            final Widget dateCell = SearchFilterDateCell(
+              yearEditingControllerStart: yearEditingControllerStart,
+              yearEditingControllerEnd: yearEditingControllerEnd,
+              startMonth: startMonth,
+              endMonth: endMonth,
+              onStartMonthSelected: (month) => setState(() => startMonth = month),
+              onEndMonthSelected: (month) => setState(() => endMonth = month),
+            );
+            final Widget rankCell = SearchFilterRankCell(
+              rankEditingControllerStart: rankEditingControllerStart,
+              rankEditingControllerEnd: rankEditingControllerEnd,
+            );
+            final Widget ratingCell = SearchFilterRatingCell(
+              ratingRange: ratingRange,
+              onChanged: (values) => setState(() => ratingRange = values),
+            );
+            final Widget tagCell = SearchFilterTagCell(
+              tagsEditingController: tagsEditingController,
+              tagsList: tagsList,
+              onAddTag: addTag,
+              onRemoveTagAt: (index) => setState(() => tagsList.removeAt(index)),
+            );
 
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -168,7 +182,6 @@ class _SearchfilterState extends State<Searchfilter> {
 
                 Divider(height: 1, thickness: 1, color: palette.border),
 
-                // 紧凑底栏：重置 + 开始筛选
                 Padding(
                   padding: PaddingH12V6,
                   child: Row(
@@ -177,17 +190,16 @@ class _SearchfilterState extends State<Searchfilter> {
                     children: [
                       Material(
                         color: palette.subtle,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(18),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: _resetFilters,
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: resetFilters,
                           child: Padding(
                             padding: PaddingH12V6,
                             child: ScalableText(
                               '重置',
                               style: TextStyle(
                                 fontSize: AppFontSize.s12,
-                                fontWeight: FontWeight.w500,
                                 color: palette.textSecondary,
                               ),
                             ),
@@ -197,10 +209,10 @@ class _SearchfilterState extends State<Searchfilter> {
 
                       Material(
                         color: palette.accent,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(18),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: _submitFilters,
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: submitFilters,
                           child: Padding(
                             padding: PaddingH12V6,
                             child: Row(
@@ -209,7 +221,7 @@ class _SearchfilterState extends State<Searchfilter> {
                               children: [
                                 const Icon(
                                   Icons.search_rounded,
-                                  size: 16,
+                                  size: 18,
                                   color: Colors.white,
                                 ),
 
@@ -217,7 +229,6 @@ class _SearchfilterState extends State<Searchfilter> {
                                   '开始筛选',
                                   style: TextStyle(
                                     fontSize: AppFontSize.s12,
-                                    fontWeight: FontWeight.w700,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -236,8 +247,17 @@ class _SearchfilterState extends State<Searchfilter> {
       ),
     );
   }
+}
 
-  Widget _buildRowLabel(String label, AppSurfacePalette palette) {
+/// 筛选行左侧固定宽度标签。
+class const SearchFilterRowLabel({
+  super.key,
+  required final String label,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return SizedBox(
       width: 36,
       child: ScalableText(
@@ -245,32 +265,44 @@ class _SearchfilterState extends State<Searchfilter> {
         maxLines: 1,
         style: TextStyle(
           fontSize: AppFontSize.s12,
-          fontWeight: FontWeight.w600,
           color: palette.textSecondary,
         ),
       ),
     );
   }
+}
 
-  Widget _buildDateCell(AppSurfacePalette palette) {
+/// 日期筛选区间单元。
+class const SearchFilterDateCell({
+  super.key,
+  required final TextEditingController yearEditingControllerStart,
+  required final TextEditingController yearEditingControllerEnd,
+  required final int startMonth,
+  required final int endMonth,
+  required final ValueChanged<int> onStartMonthSelected,
+  required final ValueChanged<int> onEndMonthSelected,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Padding(
       padding: PaddingH12V6,
       child: Row(
         spacing: 6,
         children: [
-          _buildRowLabel('日期', palette),
+          const SearchFilterRowLabel(label: '日期'),
 
           Expanded(
             child: Row(
               spacing: 6,
               children: [
                 Expanded(
-                  child: _buildCompactDatePill(
+                  child: SearchFilterCompactDatePill(
                     key: const ValueKey('monthStartSelect'),
-                    palette: palette,
                     yearController: yearEditingControllerStart,
                     month: startMonth,
-                    onMonthSelected: (month) => setState(() => startMonth = month),
+                    onMonthSelected: onStartMonthSelected,
                   ),
                 ),
 
@@ -280,12 +312,11 @@ class _SearchfilterState extends State<Searchfilter> {
                 ),
 
                 Expanded(
-                  child: _buildCompactDatePill(
+                  child: SearchFilterCompactDatePill(
                     key: const ValueKey('monthEndSelect'),
-                    palette: palette,
                     yearController: yearEditingControllerEnd,
                     month: endMonth,
-                    onMonthSelected: (month) => setState(() => endMonth = month),
+                    onMonthSelected: onEndMonthSelected,
                   ),
                 ),
               ],
@@ -295,16 +326,20 @@ class _SearchfilterState extends State<Searchfilter> {
       ),
     );
   }
+}
 
-  Widget _buildCompactDatePill({
-    required Key key,
-    required AppSurfacePalette palette,
-    required TextEditingController yearController,
-    required int month,
-    required ValueChanged<int> onMonthSelected,
-  }) {
+/// 紧凑年/月输入胶囊。
+class const SearchFilterCompactDatePill({
+  super.key,
+  required final TextEditingController yearController,
+  required final int month,
+  required final ValueChanged<int> onMonthSelected,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Container(
-      key: key,
       height: 36,
       padding: PaddingH6,
       decoration: BoxDecoration(
@@ -322,8 +357,7 @@ class _SearchfilterState extends State<Searchfilter> {
               textAlign: TextAlign.center,
               maxLines: 1,
               style: TextStyle(
-                fontSize: AppFontSize.s12,
-                fontWeight: FontWeight.w600,
+                fontSize: AppFontSize.s13,
                 color: palette.textPrimary,
                 fontFamilyFallback: convertSystemFontFamily(),
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -366,7 +400,7 @@ class _SearchfilterState extends State<Searchfilter> {
                   '${convertDigitNumString(m)} 月',
                   style: TextStyle(
                     fontSize: AppFontSize.s14,
-                    fontWeight: m == month ? FontWeight.w700 : FontWeight.w400,
+                    fontWeight: m == month ? FontWeight.bold : null,
                     color: m == month ? palette.accent : palette.textPrimary,
                     fontFamilyFallback: convertSystemFontFamily(),
                   ),
@@ -382,7 +416,6 @@ class _SearchfilterState extends State<Searchfilter> {
                     convertDigitNumString(month),
                     style: TextStyle(
                       fontSize: AppFontSize.s12,
-                      fontWeight: FontWeight.w600,
                       color: palette.accent,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -390,7 +423,7 @@ class _SearchfilterState extends State<Searchfilter> {
 
                   Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    size: 16,
+                    size: 18,
                     color: palette.accent,
                   ),
                 ],
@@ -401,22 +434,31 @@ class _SearchfilterState extends State<Searchfilter> {
       ),
     );
   }
+}
 
-  Widget _buildRankCell(AppSurfacePalette palette) {
+/// 排名筛选区间单元。
+class const SearchFilterRankCell({
+  super.key,
+  required final TextEditingController rankEditingControllerStart,
+  required final TextEditingController rankEditingControllerEnd,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Padding(
       padding: PaddingH12V6,
       child: Row(
         spacing: 6,
         children: [
-          _buildRowLabel('排名', palette),
+          const SearchFilterRowLabel(label: '排名'),
 
           Expanded(
             child: Row(
               spacing: 6,
               children: [
                 Expanded(
-                  child: _buildCompactNumberBox(
-                    palette: palette,
+                  child: SearchFilterCompactNumberBox(
                     controller: rankEditingControllerStart,
                     hintText: '起始',
                   ),
@@ -428,8 +470,7 @@ class _SearchfilterState extends State<Searchfilter> {
                 ),
 
                 Expanded(
-                  child: _buildCompactNumberBox(
-                    palette: palette,
+                  child: SearchFilterCompactNumberBox(
                     controller: rankEditingControllerEnd,
                     hintText: '不限',
                   ),
@@ -441,12 +482,18 @@ class _SearchfilterState extends State<Searchfilter> {
       ),
     );
   }
+}
 
-  Widget _buildCompactNumberBox({
-    required AppSurfacePalette palette,
-    required TextEditingController controller,
-    required String hintText,
-  }) {
+/// 紧凑数字输入框。
+class const SearchFilterCompactNumberBox({
+  super.key,
+  required final TextEditingController controller,
+  required final String hintText,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Container(
       height: 36,
       alignment: Alignment.center,
@@ -464,7 +511,6 @@ class _SearchfilterState extends State<Searchfilter> {
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         style: TextStyle(
           fontSize: AppFontSize.s12,
-          fontWeight: FontWeight.w600,
           color: palette.textPrimary,
           fontFamilyFallback: convertSystemFontFamily(),
           fontFeatures: const [FontFeature.tabularFigures()],
@@ -483,8 +529,17 @@ class _SearchfilterState extends State<Searchfilter> {
       ),
     );
   }
+}
 
-  Widget _buildRatingCell(AppSurfacePalette palette) {
+/// 评分区间滑块单元。
+class const SearchFilterRatingCell({
+  super.key,
+  required final RangeValues ratingRange,
+  required final ValueChanged<RangeValues> onChanged,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
     final String readout =
       '${(ratingRange.start * 10).toStringAsFixed(1)}~${(ratingRange.end * 10).toStringAsFixed(1)}';
 
@@ -493,7 +548,7 @@ class _SearchfilterState extends State<Searchfilter> {
       child: Row(
         spacing: 6,
         children: [
-          _buildRowLabel('评分', palette),
+          const SearchFilterRowLabel(label: '评分'),
 
           Expanded(
             child: SliderTheme(
@@ -514,11 +569,7 @@ class _SearchfilterState extends State<Searchfilter> {
               child: RangeSlider(
                 values: ratingRange,
                 divisions: 20,
-                onChanged: (rankValues) {
-                  setState(() {
-                    ratingRange = rankValues;
-                  });
-                },
+                onChanged: onChanged,
               ),
             ),
           ),
@@ -533,7 +584,7 @@ class _SearchfilterState extends State<Searchfilter> {
               readout,
               style: TextStyle(
                 fontSize: AppFontSize.s12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.bold,
                 color: palette.machaFg,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
@@ -543,8 +594,20 @@ class _SearchfilterState extends State<Searchfilter> {
       ),
     );
   }
+}
 
-  Widget _buildTagCell(AppSurfacePalette palette) {
+/// 标签输入与已选标签芯片单元。
+class const SearchFilterTagCell({
+  super.key,
+  required final TextEditingController tagsEditingController,
+  required final List<String> tagsList,
+  required final VoidCallback onAddTag,
+  required final ValueChanged<int> onRemoveTagAt,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Padding(
       padding: PaddingH12V6,
       child: Column(
@@ -554,7 +617,7 @@ class _SearchfilterState extends State<Searchfilter> {
           Row(
             spacing: 6,
             children: [
-              _buildRowLabel('标签', palette),
+              const SearchFilterRowLabel(label: '标签'),
 
               Expanded(
                 child: Container(
@@ -574,7 +637,7 @@ class _SearchfilterState extends State<Searchfilter> {
                           child: TextField(
                             controller: tagsEditingController,
                             textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => _addTag(),
+                            onSubmitted: (_) => onAddTag(),
                             style: TextStyle(
                               fontSize: AppFontSize.s12,
                               color: palette.textPrimary,
@@ -584,7 +647,7 @@ class _SearchfilterState extends State<Searchfilter> {
                               isDense: true,
                               border: InputBorder.none,
                               contentPadding: PaddingV6,
-                              hintText: '添加标签（回车或点 +）',
+                              hintText: '添加标签',
                               hintStyle: TextStyle(
                                 fontSize: AppFontSize.s12,
                                 color: palette.textTertiary,
@@ -600,13 +663,13 @@ class _SearchfilterState extends State<Searchfilter> {
                         borderRadius: BorderRadius.circular(6),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(6),
-                          onTap: _addTag,
+                          onTap: onAddTag,
                           child: SizedBox(
                             width: 24,
                             height: 24,
                             child: Icon(
                               Icons.add_rounded,
-                              size: 16,
+                              size: 18,
                               color: palette.accent,
                             ),
                           ),
@@ -623,49 +686,49 @@ class _SearchfilterState extends State<Searchfilter> {
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
             alignment: Alignment.topLeft,
-            child: tagsList.isEmpty
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: const EdgeInsets.only(left: 42, top: 6),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: List.generate(tagsList.length, (index) {
-                      final String tag = tagsList[index];
-                      return Material(
-                        color: palette.accentSoft,
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () => setState(() => tagsList.removeAt(index)),
-                          child: Padding(
-                            padding: PaddingH12V6,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                ScalableText(
-                                  '#$tag',
-                                  style: TextStyle(
-                                    fontSize: AppFontSize.s12,
-                                    fontWeight: FontWeight.w600,
-                                    color: palette.accent,
-                                  ),
-                                ),
-
-                                Icon(
-                                  Icons.close_rounded,
-                                  size: 16,
+            child:
+              tagsList.isEmpty ?
+              const SizedBox.shrink() :
+              Padding(
+                padding: const EdgeInsets.only(left: 42, top: 6),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: List.generate(tagsList.length, (index) {
+                    final String tag = tagsList[index];
+                    return Material(
+                      color: palette.accentSoft,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => onRemoveTagAt(index),
+                        child: Padding(
+                          padding: PaddingH12V6,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              ScalableText(
+                                '#$tag',
+                                style: TextStyle(
+                                  fontSize: AppFontSize.s12,
                                   color: palette.accent,
                                 ),
-                              ],
-                            ),
+                              ),
+
+                              Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: palette.accent,
+                              ),
+                            ],
                           ),
                         ),
-                      );
-                    }),
-                  ),
+                      ),
+                    );
+                  }),
                 ),
+              ),
           ),
         ],
       ),

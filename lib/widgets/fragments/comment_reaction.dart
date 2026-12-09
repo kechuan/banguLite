@@ -7,6 +7,7 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
@@ -101,164 +102,152 @@ class _CommentReactionState extends State<CommentReaction> {
       return const SizedBox.shrink();
     }
 
-    final reactionBoxDecoration = BoxDecoration(
-      border: Border.all(
-        color: Colors.transparent,
+    final palette = AppSurfacePalette.of(context);
+    final Color activeTone = palette.resolveReadableTone(widget.themeColor);
 
-      ),
-      borderRadius: BorderRadius.circular(20),
-      color: widget.themeColor?.withValues(alpha: 0.15) ?? Colors.grey.withValues(alpha: 0.15),
-    );
+    const double chipWidth = 66;
+    const double chipHeight = 30;
+    const double separatorWidth = 6;
 
-    // 可用宽度上限，留出 item 左右 padding
-    final double maxWidth = 
-      MediaQuery.sizeOf(context).width - 32;
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        final double maxWidth =
+          constraints.hasBoundedWidth && constraints.maxWidth.isFinite ?
+          constraints.maxWidth :
+          (MediaQuery.sizeOf(context).width - 48).clamp(chipWidth, 720);
 
-    const double chipWidth = 65;
-    const double separatorWidth = 6; //separatorBuilder 的 PaddingH6
+        final double contentWidth =
+          reactionStickerGroupCount * chipWidth +
+          ((reactionStickerGroupCount - 1).clamp(0, 999)) * separatorWidth;
 
-    // 内容实际需要的宽度
-    final double contentWidth = 
-      reactionStickerGroupCount * chipWidth + (reactionStickerGroupCount - 1) * separatorWidth;
+        return SizedBox(
+          height: chipHeight,
+          width: contentWidth.clamp(0, maxWidth),
+          child: AnimatedList.separated(
+            key: widget.animatedReactionsListKey,
+            scrollDirection: Axis.horizontal,
+            physics: const ClampingScrollPhysics(),
+            initialItemCount: localCommentReactions.length,
+            separatorBuilder: (_, _, _) => const SizedBox(width: separatorWidth),
+            removedSeparatorBuilder: (_, _, _) => const SizedBox.shrink(),
+            itemBuilder: (_, index, animation) {
+              if (localCommentReactions.isEmpty && widget.reactDataLikeNotifier.value == -1) {
+                return const SizedBox.shrink();
+              }
+              if (index >= localCommentReactions.length) {
+                return const SizedBox.shrink();
+              }
 
-    return SizedBox(
-      height: chipWidth / 2,
-      width: contentWidth.clamp(0, maxWidth), // ← 给定有界宽度
-      child: AnimatedList.separated(
-        key: widget.animatedReactionsListKey,
+              final int dataLikeIndex = localCommentReactions.keys.elementAt(index);
+              final int stickerIndex = convertStickerDatalike(dataLikeIndex);
+              final bool isReactedByMe =
+                selectedRecordDataLike == dataLikeIndex ||
+                widget.reactDataLikeNotifier.value == dataLikeIndex;
 
-        //shrinkWrap: true,
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        initialItemCount: localCommentReactions.length,
-        separatorBuilder: (_, index_, animation) => const Padding(padding: PaddingH6),
-        removedSeparatorBuilder: (_, index, animation) => const SizedBox.shrink(),
-        itemBuilder: (_, index, animation) {
-
-          //AnimatedList 策略
-          if (localCommentReactions.isEmpty && widget.reactDataLikeNotifier.value == -1) return const SizedBox.shrink();
-          //个人的改变最多会+1 绝对不会再多
-          if (index >= localCommentReactions.length) return const SizedBox.shrink();
-
-          int dataLikeIndex = localCommentReactions.keys.elementAt(index);
-          int stickerIndex = convertStickerDatalike(dataLikeIndex);
-
-          return SlideTransition(
-            position: animation.drive(Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero)),
-            child: FadeTransition(
-              opacity: animation,
-              child: Container(
-
-                decoration: reactionBoxDecoration,
-                width: chipWidth,
-                child: TextButton(
-                  style: const ButtonStyle(
-                    padding: WidgetStatePropertyAll(EdgeInsets.zero),
-                  ),
-                  onPressed: () {
-                    debugPrint("dataLikeIndex:$dataLikeIndex, stickerIndex:$stickerIndex");
-
-                    if (!isAllowReact) return;
-
-                    invokeRequestSnackBar({String? message, bool? requestStatus}) => showRequestSnackBar(
-                      message: message,
-                      requestStatus: requestStatus,
-                      backgroundColor: getCurrentThemeColor(context)
-                    );
-
-                    invokeToaster({String? message}) => fadeToaster(color: getCurrentThemeColor(context), context: context, message: message ?? "贴条失败");
-
-                    debugPrint("""
-                      [postCommentType]:${widget.postCommentType}
-                      [widget.reactDataLikeNotifier.value]:${widget.reactDataLikeNotifier.value}
-                      [dataLikeIndex]:$dataLikeIndex
-                      [commentID]:${widget.commentID}
-                      """
-                    );
-
-                    //invokeRequestSnackBar(message: "UI贴条成功",requestStatus: true);
-
-                    invokeRequestSnackBar();
-
-                    accountModel.toggleCommentLike(
-                      widget.commentID,
-                      dataLikeIndex,
-                      widget.postCommentType,
-                      actionType: widget.reactDataLikeNotifier.value == dataLikeIndex ? UserContentActionType.delete : UserContentActionType.post,
-                      fallbackAction: (message) {
-
-                        if (currentRoute is ModalBottomSheetRoute) {
-                          invokeToaster(message: message);
-                        }
-
-                        else {
-                          invokeRequestSnackBar(message: message, requestStatus: false);
-                        }  
-
-                      }
-                    ).then((result) {
-                        if (result) {
-
-                          if (widget.reactDataLikeNotifier.value == dataLikeIndex) {
-                            widget.reactDataLikeNotifier.value = unExistID;
-                          }
-
-                          else {
-                            widget.reactDataLikeNotifier.value = dataLikeIndex;
-                          }
-
-                          if (currentRoute is ModalBottomSheetRoute) {
-                            invokeToaster(message: "贴条成功");
-                          }
-
-                          else {
-                            invokeRequestSnackBar(message: "贴条成功", requestStatus: true);
-                          }
-
-                        }
-
-                      });
-
-                    debugPrint("postCommentType:${widget.postCommentType}, id: ${widget.commentID}");
-
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      Image.asset(
-                        convertBangumiStickerPath(stickerIndex),
-                        scale: 1,
+              return SlideTransition(
+                position: animation.drive(Tween<Offset>(begin: const Offset(-1, 0), end: Offset.zero)),
+                child: FadeTransition(
+                  opacity: animation,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: isReactedByMe ? palette.accentSoft : palette.postInset,
+                      border: Border.all(
+                        color: isReactedByMe ? activeTone.withValues(alpha: 0.65) : palette.border,
                       ),
+                    ),
+                    width: chipWidth,
+                    child: TextButton(
+                      style: const ButtonStyle(
+                        padding: WidgetStatePropertyAll(EdgeInsets.zero),
+                        shape: WidgetStatePropertyAll(StadiumBorder()),
+                      ),
+                      onPressed: () {
+                        debugPrint("dataLikeIndex:$dataLikeIndex, stickerIndex:$stickerIndex");
 
-                      Tooltip(
-                        triggerMode: TooltipTriggerMode.tap,
-                        message: 
-                        "${localCommentReactions[dataLikeIndex]?.take(6).join("、")}等"
-                        "${(localCommentReactions[dataLikeIndex]?.length ?? 0)}人",
-                        textStyle: TextStyle(
-                          color: judgeDarknessMode(context) ? Colors.black : Colors.white
-                        ),
+                        if (!isAllowReact) return;
 
-                        child: ScalableText(
-                          "${localCommentReactions[dataLikeIndex]?.length ?? 0}",
-                          style: TextStyle(
-                            fontSize: AppFontSize.s14,
+                        invokeRequestSnackBar({String? message, bool? requestStatus}) => showRequestSnackBar(
+                          message: message,
+                          requestStatus: requestStatus,
+                          backgroundColor: getCurrentThemeColor(context),
+                        );
+
+                        invokeToaster({String? message}) => fadeToaster(
+                          color: getCurrentThemeColor(context),
+                          context: context,
+                          message: message ?? "贴条失败",
+                        );
+
+                        invokeRequestSnackBar();
+
+                        accountModel.toggleCommentLike(
+                          widget.commentID,
+                          dataLikeIndex,
+                          widget.postCommentType,
+                          actionType:
+                            widget.reactDataLikeNotifier.value == dataLikeIndex ?
+                            UserContentActionType.delete :
+                            UserContentActionType.post,
+                          fallbackAction: (message) {
+                            if (currentRoute is ModalBottomSheetRoute) {
+                              invokeToaster(message: message);
+                            } else {
+                              invokeRequestSnackBar(message: message, requestStatus: false);
+                            }
+                          },
+                        ).then((result) {
+                          if (result) {
+                            if (widget.reactDataLikeNotifier.value == dataLikeIndex) {
+                              widget.reactDataLikeNotifier.value = unExistID;
+                            } else {
+                              widget.reactDataLikeNotifier.value = dataLikeIndex;
+                            }
+
+                            if (currentRoute is ModalBottomSheetRoute) {
+                              invokeToaster(message: "贴条成功");
+                            } else {
+                              invokeRequestSnackBar(message: "贴条成功", requestStatus: true);
+                            }
+                          }
+                        });
+                      },
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 6,
+                        children: [
+                          Image.asset(
+                            convertBangumiStickerPath(stickerIndex),
+                            scale: 1,
                           ),
-                        )
+
+                          Tooltip(
+                            triggerMode: TooltipTriggerMode.tap,
+                            message:
+                              "${localCommentReactions[dataLikeIndex]?.take(6).join("、")}等"
+                              "${(localCommentReactions[dataLikeIndex]?.length ?? 0)}人",
+                            textStyle: TextStyle(
+                              color: judgeDarknessMode(context) ? Colors.black : Colors.white,
+                            ),
+                            child: ScalableText(
+                              "${localCommentReactions[dataLikeIndex]?.length ?? 0}",
+                              style: TextStyle(
+                                fontSize: AppFontSize.s12,
+                                
+                                color: isReactedByMe ? activeTone : palette.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-
-                    ],
-                  )
+                    ),
+                  ),
                 ),
-
-              ),
-            ),
-
-          );
-
-        },
-
-      ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 

@@ -171,6 +171,13 @@ void main() {
     expect(find.text('每日放送'), findsOneWidget);
     expect(find.text('1200 votes'), findsWidgets);
 
+    // 验证 Bangumi 广场入口顺序：时间线排第一位，其次为小组、热点话题
+    final timelinePillRect = tester.getRect(find.text('时间线'));
+    final groupPillRect = tester.getRect(find.text('小组'));
+    final trendPillRect = tester.getRect(find.text('热点话题'));
+    expect(timelinePillRect.left, lessThan(groupPillRect.left));
+    expect(groupPillRect.left, lessThan(trendPillRect.left));
+
     // Expand weekday selector (located inside 每日放送 header)
     final weekdayBtn = find.byIcon(Icons.keyboard_arrow_down_rounded).first;
     await tester.tap(weekdayBtn);

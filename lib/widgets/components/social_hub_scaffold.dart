@@ -24,8 +24,8 @@ const double kSocialHubAppBarHeight = 54;
 /// 广场界面通用圆角规范。
 const double kSocialHubRadiusSm = 6;
 const double kSocialHubRadiusMd = 12;
-const double kSocialHubRadiusLg = 16;
-const double kSocialHubRadiusPill = 999;
+const double kSocialHubRadiusLg = 18;
+const double kSocialHubRadiusPill = 18;
 
 /// 热帖回复数高亮阈值。
 const int kSocialHubHotReplyThreshold = 20;
@@ -246,7 +246,7 @@ class const SocialHubTitleCluster({
           alignment: Alignment.center,
           child: Icon(
             activeHub.iconData,
-            size: compact ? 16 : 18,
+            size: 18,
             color: tone.fg,
           ),
         ),
@@ -258,7 +258,6 @@ class const SocialHubTitleCluster({
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: compact ? AppFontSize.s16 : AppFontSize.s18,
-              fontWeight: FontWeight.w700,
               color: palette.textPrimary,
             ),
           ),
@@ -318,7 +317,7 @@ class const SocialHubModeSwitcher({
                       children: [
                         Icon(
                           hub.iconData,
-                          size: 16,
+                          size: 18,
                           color: active ? hubTone.fg : palette.textSecondary,
                         ),
 
@@ -327,7 +326,7 @@ class const SocialHubModeSwitcher({
                             hub.typeName,
                             style: TextStyle(
                               fontSize: AppFontSize.s14,
-                              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                              fontWeight: active ? FontWeight.bold : null,
                               color: active ? hubTone.fg : palette.textSecondary,
                             ),
                           ),
@@ -380,7 +379,7 @@ class const SocialHubCircleButton({
                 height: size,
                 child: Icon(
                   icon,
-                  size: compact ? 16 : 18,
+                  size: 18,
                   color: iconColor ?? palette.textSecondary,
                 ),
               ),
@@ -432,7 +431,6 @@ class const SocialHubTypeBadge({
           labelOverride ?? tone.label,
           style: TextStyle(
             fontSize: AppFontSize.s12,
-            fontWeight: FontWeight.w600,
             color: tone.fg,
             height: 1.2,
           ),
@@ -476,7 +474,7 @@ class const SocialHubReplyPill({
               '$replies',
               style: TextStyle(
                 fontSize: AppFontSize.s12,
-                fontWeight: isHot ? FontWeight.w700 : FontWeight.w600,
+                fontWeight: isHot ? FontWeight.bold : null,
                 color: fg,
                 height: 1.15,
               ),
@@ -517,7 +515,7 @@ class const SocialHubRankBadge({
         '$rank',
         style: TextStyle(
           fontSize: AppFontSize.s12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.bold,
           color: tone.fg,
           height: 1.1,
         ),
@@ -535,19 +533,23 @@ class const SocialHubPrimaryButton({
   final bool expand = false,
   final bool compact = false,
   final double? radius,
+  final bool muted = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final double resolvedRadius = radius ?? (expand ? kSocialHubRadiusMd : kSocialHubRadiusPill);
+    final Color bgColor = muted ? palette.subtle : palette.accent;
+    final Color fgColor = muted ? palette.textTertiary : palette.onAccent;
 
     final Widget button = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(resolvedRadius),
-        boxShadow: palette.buttonShadow,
+        border: muted ? Border.all(color: palette.border) : null,
+        boxShadow: muted ? null : palette.buttonShadow,
       ),
       child: Material(
-        color: palette.accent,
+        color: bgColor,
         borderRadius: BorderRadius.circular(resolvedRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -561,14 +563,13 @@ class const SocialHubPrimaryButton({
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 6,
                 children: [
-                  Icon(icon, size: 16, color: palette.onAccent),
+                  Icon(icon, size: 18, color: fgColor),
 
                   ScalableText(
                     label,
                     style: TextStyle(
                       fontSize: AppFontSize.s14,
-                      fontWeight: FontWeight.w600,
-                      color: palette.onAccent,
+                      color: fgColor,
                     ),
                   ),
                 ],

@@ -99,17 +99,21 @@ void appRouteMethodListener(BuildContext context, String link, {dynamic data}) {
       if (context.mounted) {
 
         debugPrint("topic link: $routeLink");
+        final int parsedSourceID = int.tryParse(appRouteUri.queryParameters['sourceID'] ?? '') ?? 0;
 
         Navigator.pushNamed(
           context, 
           Routes.subjectTopic,
           arguments: {
-            //单链接触发 固定为 0(生效范围: URL链接跳转/ 历史模式进入)
-            "topicModel":TopicModel(subjectID: 0),
-            "topicInfo":TopicInfo(id: resID, contentTitle: appRouteUri.queryParameters['topicTitle'] ?? "topicID: $resID"),
+            // 优先沿用链接参数传入的 sourceID，缺失时退回 0（纯外部 URL 链接 / 历史模式）
+            "topicModel": TopicModel(subjectID: parsedSourceID),
+            "topicInfo": TopicInfo(
+              id: resID,
+              contentTitle: appRouteUri.queryParameters['topicTitle'] ?? "topicID: $resID",
+            )..sourceID = parsedSourceID > 0 ? parsedSourceID : null,
             "sourceTitle": appRouteUri.queryParameters['sourceTitle'],
             "referPostContentID": postReferID,
-            "themeColor":getCurrentThemeColor(context),
+            "themeColor": getCurrentThemeColor(context),
           }
         );
 
@@ -153,15 +157,18 @@ void appRouteMethodListener(BuildContext context, String link, {dynamic data}) {
       routeLink.startsWith(BangumiWebUrls.relativeBlog(resID))
     ) {
       if (context.mounted) {
+        final int parsedSourceID = int.tryParse(appRouteUri.queryParameters['sourceID'] ?? '') ?? 0;
+
         Navigator.pushNamed(
           context,
           Routes.blog,
           arguments: {
-            "reviewModel":ReviewModel(subjectID: 0),
-            "reviewInfo": ReviewInfo(id: resID),
+            "reviewModel": ReviewModel(subjectID: parsedSourceID),
+            "reviewInfo": ReviewInfo(id: resID)
+              ..sourceID = parsedSourceID > 0 ? parsedSourceID : null,
             'sourceTitle': appRouteUri.queryParameters['sourceTitle'],
             "referPostContentID": postReferID,
-            "themeColor":getCurrentThemeColor(context),
+            "themeColor": getCurrentThemeColor(context),
           }
         );
       }

@@ -55,7 +55,6 @@ enum StorageSize(
   megabytes("MB"),
   gigabytes("GB");
 
-
 }
 
 enum ViewType{

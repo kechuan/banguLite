@@ -73,19 +73,27 @@ class _BangumiCommentActionButtonState extends State<BangumiCommentActionButton>
     final ModalRoute<dynamic>? currentRoute = ModalRoute.of(context);
 
     return SizedBox(
-      height: 30,
-      width: 30,
+      height: 36,
+      width: 36,
       child: CompositedTransformTarget(
         link: stickerLayerLink,
-        child: PopupMenuButton<CommentActionType>(
-          constraints: const BoxConstraints(
-            maxHeight: 3.25 * kToolbarHeight
-          ),
-          iconSize: 20,
-          style: const ButtonStyle(
-            alignment: Alignment.center,
-
-          ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: PopupMenuButton<CommentActionType>(
+            padding: EdgeInsets.zero,
+            borderRadius: BorderRadius.circular(18),
+            constraints: const BoxConstraints(
+              maxHeight: 3.25 * kToolbarHeight,
+            ),
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(
+                Icons.more_vert_rounded,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           onOpened: () {
             debugPrint("contentID: ${widget.contentID}, reply:${widget.commentData.commentID}, action:${widget.postCommentType}");
 
@@ -140,6 +148,7 @@ class _BangumiCommentActionButtonState extends State<BangumiCommentActionButton>
                     text: extractBBCodeSelectableContent(widget.commentData.comment ?? "")
                   )
                 );
+                invokeToaster(message: "已复制评论");
 
               }
 
@@ -311,7 +320,7 @@ class _BangumiCommentActionButtonState extends State<BangumiCommentActionButton>
                 }
 
                 return PopupMenuItem(
-                  height: 50,
+                  height: 48,
                   enabled: isActionAvaliable,
                   value: CommentActionType.values[index],
                   child: Builder(
@@ -340,6 +349,7 @@ class _BangumiCommentActionButtonState extends State<BangumiCommentActionButton>
               }
             );
           }
+        ),
         ),
       ),
     );

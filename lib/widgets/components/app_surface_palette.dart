@@ -59,6 +59,11 @@ class const AppSurfacePalette({
   required final List<BoxShadow> sectionShadow,
   required final List<BoxShadow> dockShadow,
 }) {
+  /// 比 canvas 更轻柔的内嵌表面色（用于帖子条目、楼中楼容器、用户弹窗统计条与动态列表）。
+  Color get postInset => Color.lerp(surface, canvas, isDark ? 0.55 : 0.45)!;
+
+  /// 统一解析用于昵称、@ID、签名、楼层号和时间戳的可读主题色。
+  Color resolveReadableTone(Color? overrideTone) => overrideTone ?? accent;
 
   factory AppSurfacePalette.of(BuildContext context, {bool listen = true}) {
     // Theme.of(context) 已订阅 MainApp 顶层 Selector 对 (主题色, 深浅色, 纯黑模式) 的变更，

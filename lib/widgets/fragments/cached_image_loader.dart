@@ -38,13 +38,18 @@ class const CachedImageLoader({
               ),
               imageUrl: BangumiHostConfig.rewriteResourceUrl(imageUrl!),
               imageBuilder: (_, imageProvider) {
+                final BoxShape shape = borderDecoration?.shape ?? BoxShape.rectangle;
                 return DecoratedBox(
                   decoration: BoxDecoration(
+                    shape: shape,
                     image: DecorationImage(
                       image: imageProvider,
-                      fit: BoxFit.cover,
+                      fit: boxFit ?? BoxFit.cover,
                     ),
-                    borderRadius: borderDecoration?.borderRadius ?? BorderRadius.circular(24)
+                    borderRadius:
+                      shape == BoxShape.circle ?
+                      null :
+                      (borderDecoration?.borderRadius ?? BorderRadius.circular(24)),
                   ),
                 );
               },

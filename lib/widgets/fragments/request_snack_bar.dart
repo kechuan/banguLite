@@ -220,7 +220,7 @@ class _ExpandableSnackBarContentState extends State<ExpandableSnackBarContent> {
                         style: TextStyle(
                           color: foregroundColor.withValues(alpha: 0.85),
                           fontSize: AppFontSize.s12,
-                          fontWeight: FontWeight.w600,
+                          
                         ),
                       ),
 

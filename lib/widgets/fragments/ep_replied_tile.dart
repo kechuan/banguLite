@@ -1,16 +1,141 @@
 import 'dart:math';
 
+import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
-import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
+import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/dialogs/comment_replied_sheet.dart';
+import 'package:bangu_lite/widgets/fragments/ep_comment_tile.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
+
+/// 单条楼中楼预览行（顶部对齐作者与微标签，支持可选引用胶囊与 BBCode 正文）。
+class const SubReplyPreviewRow({
+  super.key,
+  required final EpCommentDetails repliedComment,
+  required final int contentID,
+  required final EpCommentDetails parentCommentData,
+  required final int replyIndex,
+  final PostCommentType? postCommentType,
+  final Color? themeColor,
+  final Color? readableThemeColor,
+  final int? floorHostUserID,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
+    final bool isOpReply =
+      floorHostUserID != null &&
+      repliedComment.userInformation?.userID == floorHostUserID;
+    final bool isHidden = repliedComment.state?.isContentNerf() == true;
+
+    final String quoteContent =
+      quoteBBcodeContentRegexp
+        .firstMatch(repliedComment.comment ?? '')
+        ?.group(1)
+        ?.replaceAll(bbcodeRegexp, '')
+        .trim() ??
+      '';
+
+    final String mainContent =
+      repliedComment.comment
+        ?.split(quoteBBcodeRegexp)
+        .last
+        .replaceAll(bbcodeRegexp, '')
+        .trim() ??
+      '';
+
+    return ShowCommentTap(
+      contentID: contentID,
+      postCommentType: postCommentType,
+      epCommentData: parentCommentData,
+      onClickCommentIndex: replyIndex,
+      themeColor: themeColor,
+      readableThemeColor: readableThemeColor,
+      floorHostUserID: floorHostUserID,
+      child: Padding(
+        padding: PaddingV6,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 4,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ScalableText(
+                  repliedComment.userInformation?.nickName ??
+                    repliedComment.userInformation?.userName ??
+                    '',
+                  style: TextStyle(
+                    fontSize: AppFontSize.s14,
+                    color: isOpReply ? readableTone : palette.textPrimary,
+                  ),
+                ),
+
+                if (isOpReply)
+                  CommentAuthorRoleBadge(
+                    authorType: BangumiCommentAuthorType.author,
+                    accentOverride: readableThemeColor,
+                  ),
+              ],
+            ),
+
+            if (isHidden)
+              ScalableText(
+                '发言已隐藏',
+                style: TextStyle(
+                  fontSize: AppFontSize.s13,
+                  color: palette.textTertiary,
+                ),
+              )
+            else ...[
+              if (quoteContent.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: palette.subtle,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: ScalableText(
+                    quoteContent.length > 48 ?
+                      '${quoteContent.substring(0, 48)}…' :
+                      quoteContent,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: AppFontSize.s13,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+                ),
+
+              AdapterBBCodeText(
+                data: convertBangumiCommentSticker(mainContent),
+                stylesheet: appDefaultBBStyleSheet(
+                  context,
+                  richless: true,
+                  fontSize: AppFontSize.s14,
+                  textColor: palette.textPrimary,
+                ),
+                maxLine: 3,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class const EpRepliedTile({
   super.key,
@@ -20,176 +145,75 @@ class const EpRepliedTile({
   final Color? themeColor,
   final Color? readableThemeColor,
   final Function(String?)? onUpdateComment,
-
   final int? floorHostUserID,
+  final EdgeInsetsGeometry? outerPadding,
 }) extends StatelessWidget {
-
   @override
   Widget build(BuildContext context) {
-
-    if ( 
-    epCommentData.repliedComment == null ||
-      epCommentData.repliedComment!.isEmpty
-    ) {
+    final List<EpCommentDetails>? replies = epCommentData.repliedComment;
+    if (replies == null || replies.isEmpty) {
       return const SizedBox.shrink();
     }
 
+    final palette = AppSurfacePalette.of(context);
+    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
+    final int visibleCount = min(3, replies.length);
+
     return Padding(
-      padding: const EdgeInsets.all(12).subtract(const EdgeInsets.only(top: 12)),
+      padding: outerPadding ?? const EdgeInsets.fromLTRB(18, 0, 18, 12),
       child: Container(
+        width: double.infinity,
+        padding: PaddingH12V6,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
-          //color: judgeDarknessMode(context) ? const Color.fromARGB(255, 118, 121, 119).withValues(alpha: 0.4) : readableThemeColor?.withValues(alpha: 0.2),
-          color: readableThemeColor?.withValues(alpha: 0.2),
+          color: palette.postInset,
+          border: Border.all(color: palette.border.withValues(alpha: 0.75)),
         ),
-        child: Padding(
-          padding: Padding12,
-          child: Center(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (int index = 0; index < visibleCount; index++) ...[
+              SubReplyPreviewRow(
+                repliedComment: replies[index],
+                contentID: contentID,
+                parentCommentData: epCommentData,
+                replyIndex: index + 1,
+                postCommentType: postCommentType,
+                themeColor: themeColor,
+                readableThemeColor: readableThemeColor,
+                floorHostUserID: floorHostUserID,
+              ),
 
-                ListView.separated(
-                  //孩子们 我忘记listview在安卓端会展示默认的padding了
-                  padding: EdgeInsets.zero,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: min(3, epCommentData.repliedComment!.length),
-                  itemBuilder: (_, index) {
-                    final repliedComment = epCommentData.repliedComment![index];
+              if (index < visibleCount - 1)
+                const SocialHubDivider(),
+            ],
 
-                    debugPrint('[epCommentData.state] ${repliedComment.state}: ${repliedComment.epCommentIndex}');
-
-                    final quoteContent = quoteBBcodeContentRegexp
-                      .firstMatch(repliedComment.comment ?? "")
-                      ?.group(1) ?? ""
-                    ;
-
-                    final mainContent = repliedComment.comment
-                      ?.split(quoteBBcodeRegexp)
-                      .last
-                      .replaceAll(bbcodeRegexp, '')
-                      //正则会匹配到\n符号 额外剔除它
-                      //.trimLeft()
-                      .trim()
-                      ?? ""
-                    ;
-
-                    return Padding(
-                      padding: Padding6,
-                      child: ShowCommentTap(
-                        contentID: contentID,
-                        postCommentType: postCommentType,
-                        epCommentData: epCommentData,
-                        onClickCommentIndex: (index + 1),
-                        themeColor: themeColor,
-                        readableThemeColor: readableThemeColor,
-                        floorHostUserID: floorHostUserID,
-
-                        child: Row(
-                          spacing: 12,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-
-                            ScalableText(
-                              "${repliedComment.userInformation?.nickName}:",
-                              style: TextStyle(fontWeight: FontWeight.w600, fontSize: AppFontSize.s14)
-                            ),
-
-                            epCommentData.repliedComment![index].state?.isContentNerf() == true ?
-                            ScalableText("发言已隐藏", style: TextStyle(fontWeight: FontWeight.bold, fontSize: AppFontSize.s14)) :
-                            Expanded(
-                              // 使用 RichText 合并文本
-                              child: RichText(  
-                                text: TextSpan(
-                                  style: TextStyle(
-                                    fontFamilyFallback: convertSystemFontFamily(),
-                                    fontSize: AppFontSize.s14,
-                                  ),
-
-                                  children: [
-
-                                    if (quoteContent.isNotEmpty) ...[
-                                      WidgetSpan(
-                                        alignment: PlaceholderAlignment.bottom,
-                                        child: Padding(
-                                          padding: PaddingV6,
-                                          child: DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              borderRadius: BorderRadius.circular(6),
-                                              //color: judgeDarknessMode(context) ? getCurrentThemeColor(context).withValues(alpha: 0.4) : Colors.blueGrey.withValues(alpha: 0.4),
-                                              color: readableThemeColor?.withValues(alpha: 0.3),
-                                            ),
-                                            child: Padding(
-                                              padding: Padding6,
-                                              child: ScalableText(
-                                                quoteContent.length > 40 ? 
-                                                "${quoteContent.substring(0, 40).replaceAll(bbcodeRegexp, '')}..." : 
-                                                quoteContent.replaceAll(bbcodeRegexp, ''),
-                                                maxLines: 1,
-                                                style: TextStyle(
-                                                  //color: judgeDarknessMode(context) ? getCurrentThemeColor(context) : Colors.blueGrey,
-                                                  fontSize: AppFontSize.s13
-                                                ),
-                                              ),
-                                            )
-                                          ),
-                                        )
-                                      ),
-
-                                      /// 往上面的text内容增加\n没有用 必须在这里加才生效 因为上面已经规定了maxLine为1了
-                                      const TextSpan(text: "\n"),
-
-                                    ],
-
-                                    WidgetSpan(
-                                      child: AdapterBBCodeText(
-                                        data: convertBangumiCommentSticker(mainContent),
-                                        stylesheet: appDefaultBBStyleSheet(context, richless: true, fontSize: AppFontSize.s14),
-                                        maxLine: 3,
-                                      )
-                                    )
-
-                                  ],
-                                ),
-                                maxLines: 4,  // 引用1行 + 内容3行
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-
-                          ],
-                        ),
-                      ),
-                    );
-
-                  },
-                  separatorBuilder: (_, index) => const Divider(height: 0.5),
-                ),
-
-                if(epCommentData.repliedComment!.length > 3) 
-                ShowCommentTap(
+            if (replies.length > 3) ...[
+              const SocialHubDivider(),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 2),
+                child: ShowCommentTap(
                   contentID: contentID,
                   themeColor: themeColor,
                   readableThemeColor: readableThemeColor,
                   postCommentType: postCommentType,
                   epCommentData: epCommentData,
-                  //authorType:authorType,
                   floorHostUserID: floorHostUserID,
                   child: ScalableText(
-                    "> 点击查看 ${epCommentData.repliedComment!.length} 条评论",
-                    style: TextStyle(color: judgeDarknessMode(context) ? const Color.fromARGB(225, 212, 232, 215) : Colors.blueAccent, fontSize: AppFontSize.s14),
-                  )
+                    '查看全部 ${replies.length} 条楼中楼回复 ›',
+                    style: TextStyle(
+                      color: readableTone,
+                      fontSize: AppFontSize.s13,
+                    ),
+                  ),
                 ),
-
-              ],
-            ),
-          ),
+              ),
+            ],
+          ],
         ),
       ),
     );
-
   }
-
 }
 
 class const ShowCommentTap({
@@ -203,9 +227,10 @@ class const ShowCommentTap({
   final Color? readableThemeColor,
   final int? floorHostUserID,
 }) extends StatelessWidget {
-
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return InkResponse(
       hoverColor: Colors.transparent,
       highlightColor: Colors.transparent,
@@ -213,11 +238,16 @@ class const ShowCommentTap({
       onTap: () {
         showModalBottomSheet(
           isScrollControlled: true,
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width, maxHeight: MediaQuery.sizeOf(context).height * 3 / 4),
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width,
+            maxHeight: MediaQuery.sizeOf(context).height * 3 / 4,
+          ),
           context: context,
-          backgroundColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.8),
+          backgroundColor: palette.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+          ),
           builder: (_) {
-
             return EpRepliedCommentBottomSheet(
               contentID: contentID,
               currentLevelComment: epCommentData,
@@ -226,8 +256,7 @@ class const ShowCommentTap({
               postCommentType: postCommentType,
               readableThemeColor: readableThemeColor,
             );
-
-          }
+          },
         );
       },
       child: child,

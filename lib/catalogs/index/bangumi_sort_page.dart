@@ -22,14 +22,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
-class BangumiSortPage extends StatefulWidget {
-  const BangumiSortPage({super.key});
-
+class const BangumiSortPage({super.key}) extends StatefulWidget {
   @override
-  State<BangumiSortPage> createState() => _BangumiSortPageState();
+  State<BangumiSortPage> createState() => BangumiSortPageState();
 }
 
-class _BangumiSortPageState extends State<BangumiSortPage>
+class BangumiSortPageState extends State<BangumiSortPage>
   with AutomaticKeepAliveClientMixin {
   final GlobalKey<SliverAnimatedListState> messageListStreamKey =
     GlobalKey<SliverAnimatedListState>();
@@ -50,12 +48,6 @@ class _BangumiSortPageState extends State<BangumiSortPage>
   final List<BangumiDetails> messageList = [];
   final Map<String, dynamic> currentSearchConfig = {};
 
-  static const _sortOptions = [
-    (type: SortType.rank, label: '排名', icon: Icons.leaderboard_outlined),
-    (type: SortType.heat, label: '收藏', icon: Icons.favorite_outline),
-    (type: SortType.score, label: '分数', icon: Icons.numbers),
-  ];
-
   @override
   void dispose() {
     sortScrollController.dispose();
@@ -68,7 +60,7 @@ class _BangumiSortPageState extends State<BangumiSortPage>
     super.dispose();
   }
 
-  List<String> _buildActiveSummaryPills() {
+  List<String> collectActiveSummaryPills() {
     if (currentSearchConfig.isEmpty) return const [];
     final List<String> pills = [];
 
@@ -141,7 +133,6 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                   controller: sortScrollController,
                   physics: physic,
                   slivers: [
-                    // 吸顶毛玻璃控制栏
                     SliverPinnedHeader(
                       child: PinnedFrostedHeader(
                         padding: EdgeInsets.symmetric(
@@ -152,7 +143,13 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _buildControlRow(palette),
+                            SortControlRow(
+                              browserSortTypeNotifier: browserSortTypeNotifier,
+                              filterShowNotifier: filterShowNotifier,
+                              viewTypeNotifier: viewTypeNotifier,
+                              sortScrollController: sortScrollController,
+                              onSelectSortType: selectSortType,
+                            ),
 
                             ValueListenableBuilder<bool>(
                               valueListenable: filterShowNotifier,
@@ -161,7 +158,7 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                                   valueListenable: loadCountNotifier,
                                   builder: (_, _, _) {
                                     if (isFilterOpen) return const SizedBox.shrink();
-                                    final summaryPills = _buildActiveSummaryPills();
+                                    final summaryPills = collectActiveSummaryPills();
                                     if (summaryPills.isEmpty) {
                                       return const SizedBox.shrink();
                                     }
@@ -177,7 +174,7 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                                               padding: PaddingH12V6,
                                               decoration: BoxDecoration(
                                                 color: palette.subtle,
-                                                borderRadius: BorderRadius.circular(999),
+                                                borderRadius: BorderRadius.circular(18),
                                               ),
                                               child: ScalableText(
                                                 label,
@@ -200,7 +197,6 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                       ),
                     ),
 
-                    // 紧凑单容器 Searchfilter（折叠时保持已输入状态）
                     SliverToBoxAdapter(
                       child: ValueListenableBuilder<bool>(
                         valueListenable: filterShowNotifier,
@@ -231,7 +227,6 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                       ),
                     ),
 
-                    // 初始空态 / 结果列表与网格
                     ValueListenableBuilder<ViewType>(
                       valueListenable: viewTypeNotifier,
                       builder: (_, viewType, _) {
@@ -250,7 +245,9 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                                       0,
                                     ),
                                     sliver: SliverToBoxAdapter(
-                                      child: _buildEmptyGuideCard(palette),
+                                      child: SortEmptyGuideCard(
+                                        filterShowNotifier: filterShowNotifier,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -299,18 +296,18 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                                             padding: const EdgeInsets.only(bottom: 12),
                                             child: DecoratedBox(
                                               decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(16),
+                                                borderRadius: BorderRadius.circular(18),
                                                 boxShadow: palette.cardShadow,
                                               ),
                                               child: TransitionContainer(
                                                 shape: RoundedRectangleBorder(
-                                                  borderRadius: BorderRadius.circular(16),
+                                                  borderRadius: BorderRadius.circular(18),
                                                 ),
                                                 builder: (_, openAction) {
                                                   return Material(
                                                     color: palette.cardSurface,
                                                     shape: RoundedRectangleBorder(
-                                                      borderRadius: BorderRadius.circular(16),
+                                                      borderRadius: BorderRadius.circular(18),
                                                       side: BorderSide(color: palette.border),
                                                     ),
                                                     clipBehavior: Clip.antiAlias,
@@ -355,11 +352,10 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                                       initialItemCount: messageList.length,
                                       gridDelegate:
                                         SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount: contentWidth >= 900
-                                            ? 4
-                                            : contentWidth >= 600
-                                              ? 3
-                                              : 2,
+                                          crossAxisCount:
+                                            contentWidth >= 900 ?
+                                            4 :
+                                            (contentWidth >= 600 ? 3 : 2),
                                           mainAxisSpacing: 12,
                                           crossAxisSpacing: 12,
                                           childAspectRatio: 0.62,
@@ -382,8 +378,7 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                                           onNotification: (_) => true,
                                           child: FadeTransition(
                                             opacity: animation,
-                                            child: _SortGridCard(
-                                              palette: palette,
+                                            child: SortGridCard(
                                               item: item,
                                               onTap: () {
                                                 if (item.name != null) {
@@ -408,7 +403,6 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                       },
                     ),
 
-                    // 加载更多底部波浪提示
                     SliverToBoxAdapter(
                       child: ValueListenableBuilder<int>(
                         valueListenable: loadCountNotifier,
@@ -452,7 +446,6 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                 ),
               ),
 
-              // 避让底部悬浮胶囊导航的「回顶部」按钮
               Positioned(
                 right: 12,
                 bottom: 18 + MediaQuery.paddingOf(context).bottom,
@@ -489,20 +482,20 @@ class _BangumiSortPageState extends State<BangumiSortPage>
                               customBorder: const CircleBorder(),
                               onTap: () {
                                 if (!sortScrollController.hasClients) return;
-                                messageList.length > 30
-                                  ? sortScrollController.jumpTo(0)
-                                  : sortScrollController.animateTo(
-                                      0,
-                                      duration: const Duration(milliseconds: 300),
-                                      curve: Curves.easeOutCubic,
-                                    );
+                                messageList.length > 30 ?
+                                  sortScrollController.jumpTo(0) :
+                                  sortScrollController.animateTo(
+                                    0,
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.easeOutCubic,
+                                  );
                               },
                               child: SizedBox(
                                 width: 42,
                                 height: 42,
                                 child: Icon(
                                   Icons.arrow_upward_rounded,
-                                  size: 20,
+                                  size: 18,
                                   color: palette.accent,
                                 ),
                               ),
@@ -521,311 +514,7 @@ class _BangumiSortPageState extends State<BangumiSortPage>
     );
   }
 
-  Widget _buildControlRow(AppSurfacePalette palette) {
-    return ValueListenableBuilder<SortType>(
-      valueListenable: browserSortTypeNotifier,
-      builder: (_, browserSortType, _) {
-        final currentOption = _sortOptions.firstWhere(
-          (option) => option.type == browserSortType,
-          orElse: () => _sortOptions.first,
-        );
-
-        return Row(
-          spacing: 6,
-          children: [
-            Expanded(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  Flexible(
-                    child: ScalableText(
-                      '筛选动画',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppFontSize.s16,
-                        fontWeight: FontWeight.w700,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-                  ),
-
-                  ValueListenableBuilder<bool>(
-                    valueListenable: filterShowNotifier,
-                    builder: (_, isExpanded, _) {
-                      return Material(
-                        color: palette.accentSoft,
-                        borderRadius: BorderRadius.circular(999),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(999),
-                          onTap: () {
-                            final bool next = !isExpanded;
-                            filterShowNotifier.value = next;
-                            if (next &&
-                                sortScrollController.hasClients &&
-                                sortScrollController.offset > 24) {
-                              sortScrollController.animateTo(
-                                0,
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
-                              );
-                            }
-                          },
-                          child: Padding(
-                            padding: PaddingH12V6,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                Icon(
-                                  Icons.filter_list_rounded,
-                                  size: 16,
-                                  color: palette.accent,
-                                ),
-
-                                ScalableText(
-                                  '筛选条件',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: AppFontSize.s12,
-                                    fontWeight: FontWeight.w600,
-                                    color: palette.accent,
-                                  ),
-                                ),
-
-                                AnimatedRotation(
-                                  turns: isExpanded ? 0.5 : 0.0,
-                                  duration: const Duration(milliseconds: 200),
-                                  child: Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    size: 16,
-                                    color: palette.accent,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-
-            // 右对齐排序下拉菜单 + 视图切换
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.end,
-              spacing: 6,
-              children: [
-                Semantics(
-                  button: true,
-                  label: '排序方式',
-                  child: PopupMenuButton<SortType>(
-                    tooltip: '',
-                    initialValue: browserSortType,
-                    position: PopupMenuPosition.under,
-                    color: palette.surface,
-                    surfaceTintColor: Colors.transparent,
-                    elevation: 6,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      side: BorderSide(color: palette.border),
-                    ),
-                    onSelected: _selectSortType,
-                    itemBuilder: (_) => _sortOptions.map((option) {
-                      final bool active = option.type == browserSortType;
-                      return PopupMenuItem<SortType>(
-                        value: option.type,
-                        height: 42,
-                        child: Row(
-                          spacing: 12,
-                          children: [
-                            Icon(
-                              option.icon,
-                              size: 18,
-                              color: active ? palette.accent : palette.textSecondary,
-                            ),
-
-                            Expanded(
-                              child: ScalableText(
-                                option.label,
-                                style: TextStyle(
-                                  fontSize: AppFontSize.s14,
-                                  fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                                  color: active ? palette.accent : palette.textPrimary,
-                                ),
-                              ),
-                            ),
-
-                            if (active)
-                              Icon(
-                                Icons.check_rounded,
-                                size: 16,
-                                color: palette.accent,
-                              ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                    child: Container(
-                      height: 34,
-                      padding: PaddingH12,
-                      decoration: BoxDecoration(
-                        color: palette.subtle,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 6,
-                        children: [
-                          Icon(
-                            currentOption.icon,
-                            size: 16,
-                            color: palette.accent,
-                          ),
-
-                          ScalableText(
-                            currentOption.label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: AppFontSize.s12,
-                              fontWeight: FontWeight.w600,
-                              color: palette.textPrimary,
-                            ),
-                          ),
-
-                          Icon(
-                            Icons.arrow_drop_down_rounded,
-                            size: 18,
-                            color: palette.textSecondary,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                ValueListenableBuilder<ViewType>(
-                  valueListenable: viewTypeNotifier,
-                  builder: (_, viewType, _) {
-                    return Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: palette.subtle,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 3,
-                        children: [
-                          _SortViewModeChip(
-                            icon: Icons.format_list_bulleted_rounded,
-                            tooltip: '列表视图',
-                            active: viewType == ViewType.listView,
-                            palette: palette,
-                            onTap: () => viewTypeNotifier.value = ViewType.listView,
-                          ),
-
-                          _SortViewModeChip(
-                            icon: Icons.grid_view_rounded,
-                            tooltip: '网格视图',
-                            active: viewType == ViewType.gridView,
-                            palette: palette,
-                            onTap: () => viewTypeNotifier.value = ViewType.gridView,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildEmptyGuideCard(AppSurfacePalette palette) {
-    return AppSurfaceCard(
-      padding: Padding24,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 12,
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: palette.accentSoft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.filter_list_rounded,
-              size: 24,
-              color: palette.accent,
-            ),
-          ),
-
-          Column(
-            spacing: 6,
-            children: [
-              ScalableText(
-                '透过筛选以获取番剧信息',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: AppFontSize.s16,
-                  fontWeight: FontWeight.w700,
-                  color: palette.textPrimary,
-                ),
-              ),
-
-              ScalableText(
-                '调整上方筛选条件并点击「开始筛选」，或使用右上角搜索直接查找条目',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: AppFontSize.s12,
-                  color: palette.textSecondary,
-                ),
-              ),
-            ],
-          ),
-
-          ValueListenableBuilder<bool>(
-            valueListenable: filterShowNotifier,
-            builder: (_, isExpanded, _) {
-              if (isExpanded) return const SizedBox.shrink();
-              return Material(
-                color: palette.accentSoft,
-                borderRadius: BorderRadius.circular(999),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(999),
-                  onTap: () => filterShowNotifier.value = true,
-                  child: Padding(
-                    padding: PaddingH16V6,
-                    child: ScalableText(
-                      '展开筛选条件',
-                      style: TextStyle(
-                        fontSize: AppFontSize.s12,
-                        fontWeight: FontWeight.w600,
-                        color: palette.accent,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _selectSortType(SortType targetType) {
+  void selectSortType(SortType targetType) {
     browserSortTypeNotifier.value = targetType;
     if (currentSearchConfig.isEmpty) return;
     loadNewData(currentSearchConfig);
@@ -946,23 +635,347 @@ class _BangumiSortPageState extends State<BangumiSortPage>
   bool get wantKeepAlive => true;
 }
 
-class _SortViewModeChip extends StatelessWidget {
-  const _SortViewModeChip({
-    required this.icon,
-    required this.tooltip,
-    required this.active,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final bool active;
-  final AppSurfacePalette palette;
-  final VoidCallback onTap;
+/// 筛选页顶部吸顶控制行：筛选条件展开胶囊 + 排序菜单 + 列表/网格切换。
+class const SortControlRow({
+  super.key,
+  required final ValueNotifier<SortType> browserSortTypeNotifier,
+  required final ValueNotifier<bool> filterShowNotifier,
+  required final ValueNotifier<ViewType> viewTypeNotifier,
+  required final ScrollController sortScrollController,
+  required final ValueChanged<SortType> onSelectSortType,
+}) extends StatelessWidget {
+  static const sortOptions = [
+    (type: SortType.rank, label: '排名', icon: Icons.leaderboard_outlined),
+    (type: SortType.heat, label: '收藏', icon: Icons.favorite_outline),
+    (type: SortType.score, label: '分数', icon: Icons.numbers),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
+    return ValueListenableBuilder<SortType>(
+      valueListenable: browserSortTypeNotifier,
+      builder: (_, browserSortType, _) {
+        final currentOption = sortOptions.firstWhere(
+          (option) => option.type == browserSortType,
+          orElse: () => sortOptions.first,
+        );
+
+        return SizedBox(
+          height: 42,
+          child: Row(
+            spacing: 6,
+            children: [
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    Flexible(
+                      child: ScalableText(
+                        '筛选动画',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s16,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                    ),
+
+                    ValueListenableBuilder<bool>(
+                      valueListenable: filterShowNotifier,
+                      builder: (_, isExpanded, _) {
+                        return Material(
+                          color: palette.accentSoft,
+                          borderRadius: BorderRadius.circular(18),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(18),
+                            onTap: () {
+                              final bool next = !isExpanded;
+                              filterShowNotifier.value = next;
+                              if (
+                                next &&
+                                sortScrollController.hasClients &&
+                                sortScrollController.offset > 24
+                              ) {
+                                sortScrollController.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              }
+                            },
+                            child: Padding(
+                              padding: PaddingH12V6,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 6,
+                                children: [
+                                  Icon(
+                                    Icons.filter_list_rounded,
+                                    size: 18,
+                                    color: palette.accent,
+                                  ),
+
+                                  ScalableText(
+                                    '筛选条件',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.s12,
+                                      color: palette.accent,
+                                    ),
+                                  ),
+
+                                  AnimatedRotation(
+                                    turns: isExpanded ? 0.5 : 0.0,
+                                    duration: const Duration(milliseconds: 200),
+                                    child: Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 18,
+                                      color: palette.accent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.end,
+                spacing: 6,
+                children: [
+                  Semantics(
+                    button: true,
+                    label: '排序方式',
+                    child: PopupMenuButton<SortType>(
+                      tooltip: '',
+                      initialValue: browserSortType,
+                      position: PopupMenuPosition.under,
+                      color: palette.surface,
+                      surfaceTintColor: Colors.transparent,
+                      elevation: 6,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: palette.border),
+                      ),
+                      onSelected: onSelectSortType,
+                      itemBuilder: (_) => sortOptions.map((option) {
+                        final bool active = option.type == browserSortType;
+                        return PopupMenuItem<SortType>(
+                          value: option.type,
+                          height: 42,
+                          child: Row(
+                            spacing: 12,
+                            children: [
+                              Icon(
+                                option.icon,
+                                size: 18,
+                                color: active ? palette.accent : palette.textSecondary,
+                              ),
+
+                              Expanded(
+                                child: ScalableText(
+                                  option.label,
+                                  style: TextStyle(
+                                    fontSize: AppFontSize.s14,
+                                    fontWeight: active ? FontWeight.bold : null,
+                                    color: active ? palette.accent : palette.textPrimary,
+                                  ),
+                                ),
+                              ),
+
+                              if (active)
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 18,
+                                  color: palette.accent,
+                                ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                      child: Container(
+                        height: 36,
+                        padding: PaddingH12,
+                        decoration: BoxDecoration(
+                          color: palette.subtle,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            Icon(
+                              currentOption.icon,
+                              size: 18,
+                              color: palette.accent,
+                            ),
+
+                            ScalableText(
+                              currentOption.label,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: AppFontSize.s12,
+                                color: palette.textPrimary,
+                              ),
+                            ),
+
+                            Icon(
+                              Icons.arrow_drop_down_rounded,
+                              size: 18,
+                              color: palette.textSecondary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  ValueListenableBuilder<ViewType>(
+                    valueListenable: viewTypeNotifier,
+                    builder: (_, viewType, _) {
+                      return Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: palette.subtle,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 3,
+                          children: [
+                            SortViewModeChip(
+                              icon: Icons.format_list_bulleted_rounded,
+                              tooltip: '列表视图',
+                              active: viewType == ViewType.listView,
+                              onTap: () => viewTypeNotifier.value = ViewType.listView,
+                            ),
+
+                            SortViewModeChip(
+                              icon: Icons.grid_view_rounded,
+                              tooltip: '网格视图',
+                              active: viewType == ViewType.gridView,
+                              onTap: () => viewTypeNotifier.value = ViewType.gridView,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 筛选页空态引导卡片。
+class const SortEmptyGuideCard({
+  super.key,
+  required final ValueNotifier<bool> filterShowNotifier,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
+    return AppSurfaceCard(
+      padding: Padding24,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 12,
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: palette.accentSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.filter_list_rounded,
+              size: 24,
+              color: palette.accent,
+            ),
+          ),
+
+          Column(
+            spacing: 6,
+            children: [
+              ScalableText(
+                '透过筛选以获取番剧信息',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppFontSize.s16,
+                  color: palette.textPrimary,
+                ),
+              ),
+
+              ScalableText(
+                '调整上方筛选条件并点击「开始筛选」，或使用右上角搜索直接查找条目',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: AppFontSize.s12,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
+          ),
+
+          ValueListenableBuilder<bool>(
+            valueListenable: filterShowNotifier,
+            builder: (_, isExpanded, _) {
+              if (isExpanded) return const SizedBox.shrink();
+              return Material(
+                color: palette.accentSoft,
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => filterShowNotifier.value = true,
+                  child: Padding(
+                    padding: PaddingH16V6,
+                    child: ScalableText(
+                      '展开筛选条件',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s12,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 筛选页视图切换微按钮（列表 / 网格）。
+class const SortViewModeChip({
+  super.key,
+  required final IconData icon,
+  required final String tooltip,
+  required final bool active,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Semantics(
       button: true,
       selected: active,
@@ -979,7 +992,7 @@ class _SortViewModeChip extends StatelessWidget {
           ),
           child: Icon(
             icon,
-            size: 16,
+            size: 18,
             color: active ? palette.accent : palette.textTertiary,
           ),
         ),
@@ -988,19 +1001,15 @@ class _SortViewModeChip extends StatelessWidget {
   }
 }
 
-class _SortGridCard extends StatelessWidget {
-  const _SortGridCard({
-    required this.palette,
-    required this.item,
-    required this.onTap,
-  });
-
-  final AppSurfacePalette palette;
-  final BangumiDetails item;
-  final VoidCallback onTap;
-
+/// 筛选结果网格卡片。
+class const SortGridCard({
+  super.key,
+  required final BangumiDetails item,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
     final double score = (item.ratingList['score'] as num?)?.toDouble() ?? 0.0;
     final int rank = (item.ratingList['rank'] as num?)?.toInt() ?? 0;
 
@@ -1040,8 +1049,7 @@ class _SortGridCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: AppFontSize.s12,
-                    fontWeight: FontWeight.w600,
+                    fontSize: AppFontSize.s13,
                     color: palette.textPrimary,
                   ),
                 ),
@@ -1074,7 +1082,7 @@ class _SortGridCard extends StatelessWidget {
                           convertDecimalDigitNumString(score),
                           style: TextStyle(
                             fontSize: AppFontSize.s12,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.bold,
                             color: palette.machaFg,
                             fontFamilyFallback: convertSystemFontFamily(),
                             fontFeatures: const [FontFeature.tabularFigures()],

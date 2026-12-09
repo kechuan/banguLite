@@ -321,7 +321,7 @@ return {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: AppFontSize.s14,
-                        fontWeight: FontWeight.w600,
+                        
                       ),
                     ),
                   ),

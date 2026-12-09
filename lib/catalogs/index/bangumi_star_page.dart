@@ -78,7 +78,6 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
           '番剧收藏',
           style: TextStyle(
             fontSize: AppFontSize.s16,
-            fontWeight: FontWeight.w700,
             color: palette.textPrimary,
           ),
         ),
@@ -128,7 +127,7 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
                                       valueList[index].label,
                                       style: TextStyle(
                                         fontSize: AppFontSize.s14,
-                                        fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+                                        fontWeight: active ? FontWeight.bold : null,
                                         color: active ? palette.accent : palette.textPrimary,
                                         fontFamilyFallback: convertSystemFontFamily(),
                                       ),
@@ -311,8 +310,7 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
                                         ScalableText(
                                           '暂无本地收藏番剧',
                                           style: TextStyle(
-                                            fontSize: AppFontSize.s14,
-                                            fontWeight: FontWeight.w700,
+                                            fontSize: AppFontSize.s15,
                                             color: palette.textPrimary,
                                           ),
                                         ),
@@ -454,7 +452,6 @@ Widget buildSectionHeader(BuildContext context, String text) {
             text,
             style: TextStyle(
               fontSize: AppFontSize.s16,
-              fontWeight: FontWeight.w700,
               color: palette.textPrimary,
             ),
           ),

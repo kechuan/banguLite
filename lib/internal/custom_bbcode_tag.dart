@@ -26,10 +26,29 @@ BBStylesheet appDefaultBBStyleSheet(
     double? fontSize,
     Color? textColor,
     FontWeight? fontWeight,
+    Color? linkColor,
+    bool underlineLinks = true,
   }
 ) {
+  final List<AbstractTag> baseTags = richless ? richlessEffectTag : allEffectTag;
+  final List<AbstractTag> resolvedTags =
+    (linkColor == null && underlineLinks) ?
+    baseTags :
+    [
+      for (final tag in baseTags)
+        if (tag is AdapterUrlTag)
+          AdapterUrlTag(
+            tagName: tag.tagName,
+            onTap: tag.onTap,
+            linkColor: linkColor,
+            underline: underlineLinks,
+          )
+        else
+          tag,
+    ];
+
   return BBStylesheet(
-    tags: richless ? richlessEffectTag : allEffectTag,
+    tags: resolvedTags,
     selectableText: selectableText,
     defaultText: TextStyle(
       overflow: TextOverflow.ellipsis,
@@ -250,32 +269,53 @@ class const AdapterQuoteDisplay({
 class AdapterUrlTag({
   final String? tagName,
   final Function(String)? onTap,
+  final Color? linkColor,
+  final bool underline = true,
 }) extends StyleTag {
-
-  final UrlTag urlTag = UrlTag(
-    onTap: onTap ?? (link) async {
-      await canLaunchUrlString(link).then(
-        (launchable) {
-          if (launchable) bus.emitAppRoute(link);
-        }
-      );
-    },
-  );
-
   this : super(tagName ?? "url");
 
-  @override
-  void onTagStart(FlutterRenderer renderer) => urlTag.onTagStart(renderer);
+  void handleUrlTap(String link) async {
+    if (onTap != null) {
+      onTap!(link);
+      return;
+    }
+
+    await canLaunchUrlString(link).then((launchable) {
+      if (launchable) bus.emitAppRoute(link);
+    });
+  }
 
   @override
-  void onTagEnd(FlutterRenderer renderer) => urlTag.onTagEnd(renderer);
+  void onTagStart(FlutterRenderer renderer) {
+    late String url;
+    if (renderer.currentTag?.attributes.isNotEmpty ?? false) {
+      url = renderer.currentTag!.attributes.keys.first;
+    } else if (renderer.currentTag?.children.isNotEmpty ?? false) {
+      url = renderer.currentTag!.children.first.textContent;
+    } else {
+      url = "URL is missing!";
+    }
+
+    renderer.pushTapAction(() => handleUrlTap(url));
+    super.onTagStart(renderer);
+  }
+
+  @override
+  void onTagEnd(FlutterRenderer renderer) {
+    renderer.popTapAction();
+    super.onTagEnd(renderer);
+  }
 
   @override
   TextStyle transformStyle(
-    TextStyle oldStyle, 
-    Map<String, String>? attributes
-  ) => urlTag.transformStyle(oldStyle, attributes);
-
+    TextStyle oldStyle,
+    Map<String, String>? attributes,
+  ) {
+    return oldStyle.copyWith(
+      color: linkColor ?? Colors.blue,
+      decoration: underline ? TextDecoration.underline : TextDecoration.none,
+    );
+  }
 }
 
 class CodeTag extends AdvancedTag{

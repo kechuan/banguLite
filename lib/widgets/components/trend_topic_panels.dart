@@ -72,7 +72,7 @@ class const TrendTopicHeaderLandscape({
               alignment: Alignment.center,
               child: Icon(
                 Icons.local_fire_department_rounded,
-                size: 16,
+                size: 18,
                 color: palette.rubyFg,
               ),
             ),
@@ -81,7 +81,6 @@ class const TrendTopicHeaderLandscape({
               '全站实时热议',
               style: TextStyle(
                 fontSize: AppFontSize.s16,
-                fontWeight: FontWeight.w700,
                 color: palette.textPrimary,
               ),
             ),
@@ -143,13 +142,12 @@ class const TrendTopicHeaderPortrait({
           mainAxisSize: MainAxisSize.min,
           spacing: 2,
           children: [
-            Icon(Icons.local_fire_department_rounded, size: 16, color: palette.rubyFg),
+            Icon(Icons.local_fire_department_rounded, size: 18, color: palette.rubyFg),
 
             ScalableText(
               '热议',
               style: TextStyle(
                 fontSize: AppFontSize.s12,
-                fontWeight: FontWeight.w600,
                 color: palette.rubyFg,
               ),
             ),
@@ -185,7 +183,7 @@ class const TrendSortPill({
               mode.label,
               style: TextStyle(
                 fontSize: compact ? AppFontSize.s12 : AppFontSize.s13,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                fontWeight: active ? FontWeight.bold : null,
                 color: active ? palette.rubyFg : palette.textSecondary,
               ),
             ),
@@ -237,7 +235,7 @@ class const TrendHotSubjectsPanel({
                     alignment: Alignment.center,
                     child: Icon(
                       Icons.live_tv_rounded,
-                      size: 14,
+                      size: 12,
                       color: palette.amberFg,
                     ),
                   ),
@@ -246,7 +244,6 @@ class const TrendHotSubjectsPanel({
                     '热议番剧聚合',
                     style: TextStyle(
                       fontSize: AppFontSize.s16,
-                      fontWeight: FontWeight.w700,
                       color: palette.textPrimary,
                     ),
                   ),
@@ -350,7 +347,6 @@ class const TrendHotSubjectRow({
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: AppFontSize.s13,
-                    fontWeight: FontWeight.w600,
                     color: palette.textPrimary,
                   ),
                 ),
@@ -368,7 +364,6 @@ class const TrendHotSubjectRow({
                     '${entry.topicCount} 帖',
                     style: TextStyle(
                       fontSize: AppFontSize.s12,
-                      fontWeight: FontWeight.w600,
                       color: palette.rubyFg,
                     ),
                   ),

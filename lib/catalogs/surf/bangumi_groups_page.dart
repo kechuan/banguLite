@@ -418,7 +418,6 @@ class const GroupsLandscape({
                         '选择小组',
                         style: TextStyle(
                           fontSize: AppFontSize.s16,
-                          fontWeight: FontWeight.w700,
                           color: palette.textPrimary,
                         ),
                       ),

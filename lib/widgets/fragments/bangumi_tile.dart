@@ -70,7 +70,6 @@ class BangumiListTile extends StatelessWidget {
                       bangumiDetails.name ?? "name",
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
 
                     DecoratedBox(

@@ -14,15 +14,7 @@ import 'package:provider/provider.dart';
 class BangumiCommentTile extends StatefulWidget {
   const BangumiCommentTile({
     super.key,
-    //required this.contentID,
-    //required this.commentData,
-    //this.themeColor,
   });
-
-  //final int contentID;
-
-  //final CommentDetails commentData;
-  //final Color? themeColor;
 
   @override
   State<BangumiCommentTile> createState() => _BangumiCommentTileState();

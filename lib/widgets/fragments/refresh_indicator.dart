@@ -167,7 +167,7 @@ class TextIndicatorState extends State<TextIndicator> {
         padding: PaddingH16V6,
         decoration: BoxDecoration(
           color: bgColor,
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: borderColor),
           boxShadow: palette.cardShadow,
         ),
@@ -181,7 +181,7 @@ class TextIndicatorState extends State<TextIndicator> {
               stateText,
               style: TextStyle(
                 fontSize: AppFontSize.s13,
-                fontWeight: FontWeight.w600,
+                
                 color: textColor,
               ),
             ),

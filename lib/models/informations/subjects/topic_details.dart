@@ -17,6 +17,9 @@ class TopicDetails extends ContentDetails{
   String? get topicTitle => contentTitle;
   set topicTitle(String? value) => contentTitle = value;
 
+  int? sourceID;
+  String? sourceTitle;
+
   List<EpCommentDetails>? get topicRepliedComment => contentRepliedComment;
   set topicRepliedComment(List<EpCommentDetails>? value) => contentRepliedComment = value;
 
@@ -33,7 +36,26 @@ TopicDetails loadTopicDetails(Map<String, dynamic> topicData) {
     detailID: topicData["id"],
   );
 
+  final Map<String, dynamic>? subjectMap =
+    topicData["subject"] is Map<String, dynamic> ?
+    topicData["subject"] as Map<String, dynamic> :
+    null;
+  final int? parsedSourceID =
+    topicData["parentID"] is int ?
+    topicData["parentID"] as int :
+    (subjectMap?["id"] is int ? subjectMap!["id"] as int : null);
+  final String? parsedSourceTitle =
+    (subjectMap?["nameCN"] is String && (subjectMap!["nameCN"] as String).trim().isNotEmpty) ?
+    (subjectMap["nameCN"] as String).trim() :
+    (
+      subjectMap?["name"] is String && (subjectMap!["name"] as String).trim().isNotEmpty ?
+      (subjectMap["name"] as String).trim() :
+      null
+    );
+
   currentTopic
+    ..sourceID = parsedSourceID
+    ..sourceTitle = parsedSourceTitle
     ..topicTitle = topicData["title"]
     ..firstPostID = replies.isEmpty ? null : replies.first["id"]
     ..content = replies.isEmpty ? "" : replies.first["content"] ?? ""

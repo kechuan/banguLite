@@ -229,7 +229,6 @@ class const TimelineTileLandscape({
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: AppFontSize.s12,
-                              fontWeight: FontWeight.w500,
                               color: palette.textSecondary,
                             ),
                           ),
@@ -325,7 +324,6 @@ class const TimelineTilePortrait({
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: AppFontSize.s12,
-                      fontWeight: FontWeight.w500,
                       color: palette.textSecondary,
                     ),
                   ),
@@ -344,7 +342,6 @@ class const TimelineTilePortrait({
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: AppFontSize.s12,
-                          fontWeight: FontWeight.w500,
                           color: palette.textSecondary,
                         ),
                       ),
@@ -407,7 +404,7 @@ class const TimelineTileTitle({
         context,
         fontSize: fontSize,
         textColor: palette.textPrimary,
-        fontWeight: FontWeight.w600,
+        //
       ),
       maxLine: 3,
     );
@@ -453,7 +450,7 @@ class const TimelineTileRatingRow({
             '${rate.toDouble().toStringAsFixed(1)} 分',
             style: TextStyle(
               fontSize: AppFontSize.s12,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.bold,
               color: palette.amberFg,
             ),
           ),
@@ -598,7 +595,6 @@ class const TimelineTileSourceRow({
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: AppFontSize.s12,
-                      fontWeight: FontWeight.w500,
                       color: palette.textSecondary,
                       height: 1.5,
                     ),

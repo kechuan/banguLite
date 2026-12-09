@@ -39,7 +39,7 @@ class const GroupBackHomeButton({
               height: size,
               child: Icon(
                 Icons.home_rounded,
-                size: compact ? 16 : 18,
+                size: 18,
                 color: palette.seaFg,
               ),
             ),
@@ -135,7 +135,6 @@ class const GroupAllTopicsBanner({super.key}) extends StatelessWidget {
                       '全部小组最新话题',
                       style: TextStyle(
                         fontSize: AppFontSize.s16,
-                        fontWeight: FontWeight.w700,
                         color: palette.textPrimary,
                       ),
                     ),
@@ -166,7 +165,6 @@ class const GroupAllTopicsBanner({super.key}) extends StatelessWidget {
             '未选定小组',
             style: TextStyle(
               fontSize: AppFontSize.s12,
-              fontWeight: FontWeight.w500,
               color: palette.textSecondary,
             ),
           ),
@@ -216,7 +214,6 @@ class const GroupSelectedBanner({
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: AppFontSize.s17,
-                              fontWeight: FontWeight.w700,
                               color: palette.textPrimary,
                             ),
                           ),
@@ -234,7 +231,7 @@ class const GroupSelectedBanner({
                         children: [
                           Icon(
                             Icons.people_outline_rounded,
-                            size: 14,
+                            size: 18,
                             color: palette.textSecondary,
                           ),
 
@@ -302,7 +299,7 @@ class const GroupFeedHeaderPortrait({
                     borderRadius: BorderRadius.circular(kSocialHubRadiusSm),
                   ),
                   alignment: Alignment.center,
-                  child: Icon(Icons.grid_view_rounded, size: 16, color: palette.seaFg),
+                  child: Icon(Icons.grid_view_rounded, size: 18, color: palette.seaFg),
                 )
               else if (hasAvatar)
                 GroupCircularAvatar(
@@ -320,8 +317,7 @@ class const GroupFeedHeaderPortrait({
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: AppFontSize.s14,
-                        fontWeight: FontWeight.w700,
+                        fontSize: AppFontSize.s15,
                         color: isAll ? palette.seaFg : palette.textPrimary,
                       ),
                     ),
@@ -373,7 +369,6 @@ class const GroupFeedHeaderPortrait({
                         isPickerExpanded ? '收起' : '切换',
                         style: TextStyle(
                           fontSize: AppFontSize.s12,
-                          fontWeight: FontWeight.w500,
                           color: palette.textSecondary,
                         ),
                       ),
@@ -382,7 +377,7 @@ class const GroupFeedHeaderPortrait({
                         isPickerExpanded ?
                         Icons.keyboard_arrow_up_rounded :
                         Icons.keyboard_arrow_down_rounded,
-                        size: 16,
+                        size: 18,
                         color: palette.textSecondary,
                       ),
                     ],

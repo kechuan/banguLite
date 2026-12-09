@@ -19,26 +19,24 @@ import 'package:provider/provider.dart';
 /// 主页通用顶栏：
 /// - 左侧：柔色 TV 徽标 + `BanguLite` 胶囊按钮（直接进入设置页）
 /// - 右侧：宽屏内联搜索胶囊 / 窄屏纯搜索图标 · 深浅色切换 · 头像（右上角未读小点 + 下拉菜单）
-class IndexAppBar extends StatefulWidget implements PreferredSizeWidget {
-  const IndexAppBar({super.key});
+class const IndexAppBar({super.key}) extends StatefulWidget implements PreferredSizeWidget {
+  @override
+  Size get preferredSize => const Size.fromHeight(54);
 
   @override
-  Size get preferredSize => const Size.fromHeight(56);
-
-  @override
-  State<IndexAppBar> createState() => _IndexAppBarState();
+  State<IndexAppBar> createState() => IndexAppBarState();
 }
 
-class _IndexAppBarState extends State<IndexAppBar> {
-  final TextEditingController _searchController = TextEditingController();
+class IndexAppBarState extends State<IndexAppBar> {
+  final TextEditingController searchController = TextEditingController();
 
   @override
   void dispose() {
-    _searchController.dispose();
+    searchController.dispose();
     super.dispose();
   }
 
-  void _openSearch([String initialQuery = '']) {
+  void openSearch([String initialQuery = '']) {
     FocusScope.of(context).unfocus();
     showSearch(
       context: context,
@@ -47,7 +45,7 @@ class _IndexAppBarState extends State<IndexAppBar> {
     );
   }
 
-  void _toggleThemeMode() {
+  void toggleThemeMode() {
     final indexModel = context.read<IndexModel>();
     if (indexModel.userConfig.themeMode == ThemeMode.dark || judgeDarknessMode(context)) {
       indexModel.updateThemeMode(ThemeMode.light);
@@ -56,12 +54,12 @@ class _IndexAppBarState extends State<IndexAppBar> {
     }
   }
 
-  void _openSettings() {
+  void openSettings() {
     context.read<IndexModel>().updateCachedSize();
     Navigator.pushNamed(context, Routes.settings);
   }
 
-  Future<void> _openLoginPage() async {
+  Future<void> openLoginPage() async {
     await Future.wait([
       precacheImage(const AssetImage('assets/icons/icon.png'), context),
       precacheImage(const AssetImage('assets/icons/bangumi_logo.png'), context),
@@ -90,12 +88,11 @@ class _IndexAppBarState extends State<IndexAppBar> {
         child: SafeArea(
           bottom: false,
           child: SizedBox(
-            height: 56,
+            height: 54,
             child: Padding(
               padding: width >= 600 ? PaddingH16 : PaddingH12,
               child: Row(
                 children: [
-                  // 左侧品牌 & 设置入口
                   Semantics(
                     button: true,
                     label: '设置',
@@ -114,7 +111,7 @@ class _IndexAppBarState extends State<IndexAppBar> {
                         child: InkWell(
                           hoverColor: palette.accentSoft.withValues(alpha: 0.55),
                           splashColor: palette.accentSoft,
-                          onTap: _openSettings,
+                          onTap: openSettings,
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
                             child: Row(
@@ -141,8 +138,7 @@ class _IndexAppBarState extends State<IndexAppBar> {
                                   child: ScalableText(
                                     'BanguLite',
                                     style: TextStyle(
-                                      fontSize: AppFontSize.s15,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: AppFontSize.s16,
                                       color: palette.textPrimary,
                                     ),
                                   ),
@@ -157,33 +153,33 @@ class _IndexAppBarState extends State<IndexAppBar> {
 
                   const Spacer(),
 
-                  // 右侧轻量化操作组：搜索 · 深浅色 · 头像菜单
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 6,
                     children: [
                       if (useInlineSearch)
-                        _buildInlineSearchPill(palette)
+                        IndexInlineSearchPill(
+                          searchController: searchController,
+                          onSubmitSearch: openSearch,
+                        )
                       else
-                        _IndexCircleIconButton(
+                        IndexCircleIconButton(
                           tooltip: '搜索条目',
                           icon: Icons.search_rounded,
-                          palette: palette,
-                          onTap: _openSearch,
+                          onTap: openSearch,
                         ),
 
-                      _IndexCircleIconButton(
+                      IndexCircleIconButton(
                         tooltip: palette.isDark ? '切换浅色模式' : '切换深色模式',
-                        icon: palette.isDark
-                          ? Icons.wb_sunny_outlined
-                          : Icons.dark_mode_outlined,
-                        palette: palette,
-                        onTap: _toggleThemeMode,
+                        icon:
+                          palette.isDark ?
+                          Icons.wb_sunny_outlined :
+                          Icons.dark_mode_outlined,
+                        onTap: toggleThemeMode,
                       ),
 
-                      _IndexAvatarMenuButton(
-                        palette: palette,
-                        onOpenLogin: _openLoginPage,
+                      IndexAvatarMenuButton(
+                        onOpenLogin: openLoginPage,
                       ),
                     ],
                   ),
@@ -195,15 +191,25 @@ class _IndexAppBarState extends State<IndexAppBar> {
       ),
     );
   }
+}
 
-  Widget _buildInlineSearchPill(AppSurfacePalette palette) {
+/// 宽屏顶栏内联搜索胶囊。
+class const IndexInlineSearchPill({
+  super.key,
+  required final TextEditingController searchController,
+  required final ValueChanged<String> onSubmitSearch,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Container(
       width: 240,
       height: 36,
       padding: const EdgeInsets.only(left: 12, right: 6),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: palette.border),
         boxShadow: palette.buttonShadow,
       ),
@@ -211,22 +217,22 @@ class _IndexAppBarState extends State<IndexAppBar> {
         spacing: 6,
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => _openSearch(_searchController.text.trim()),
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => onSubmitSearch(searchController.text.trim()),
             child: Icon(
               Icons.search_rounded,
-              size: 16,
+              size: 18,
               color: palette.textTertiary,
             ),
           ),
 
           Expanded(
             child: TextField(
-              controller: _searchController,
+              controller: searchController,
               textInputAction: TextInputAction.search,
-              onSubmitted: (value) => _openSearch(value.trim()),
+              onSubmitted: (value) => onSubmitSearch(value.trim()),
               style: TextStyle(
-                fontSize: AppFontSize.s12,
+                fontSize: AppFontSize.s13,
                 color: palette.textPrimary,
                 fontFamilyFallback: convertSystemFontFamily(),
               ),
@@ -234,9 +240,9 @@ class _IndexAppBarState extends State<IndexAppBar> {
                 isDense: true,
                 border: InputBorder.none,
                 contentPadding: PaddingV6,
-                hintText: '搜索番剧，回车或点 →',
+                hintText: '搜索番剧',
                 hintStyle: TextStyle(
-                  fontSize: AppFontSize.s12,
+                  fontSize: AppFontSize.s13,
                   color: palette.textTertiary,
                   fontFamilyFallback: convertSystemFontFamily(),
                 ),
@@ -245,7 +251,7 @@ class _IndexAppBarState extends State<IndexAppBar> {
           ),
 
           ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _searchController,
+            valueListenable: searchController,
             builder: (_, value, _) {
               if (value.text.isEmpty) {
                 return const SizedBox.shrink();
@@ -256,11 +262,11 @@ class _IndexAppBarState extends State<IndexAppBar> {
                 spacing: 6,
                 children: [
                   InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => _searchController.clear(),
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: searchController.clear,
                     child: Icon(
                       Icons.close_rounded,
-                      size: 16,
+                      size: 18,
                       color: palette.textTertiary,
                     ),
                   ),
@@ -270,13 +276,13 @@ class _IndexAppBarState extends State<IndexAppBar> {
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: () => _openSearch(value.text.trim()),
+                      onTap: () => onSubmitSearch(value.text.trim()),
                       child: const SizedBox(
                         width: 24,
                         height: 24,
                         child: Icon(
                           Icons.arrow_forward_rounded,
-                          size: 16,
+                          size: 18,
                           color: Colors.white,
                         ),
                       ),
@@ -292,21 +298,17 @@ class _IndexAppBarState extends State<IndexAppBar> {
   }
 }
 
-class _IndexCircleIconButton extends StatelessWidget {
-  const _IndexCircleIconButton({
-    required this.tooltip,
-    required this.icon,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final AppSurfacePalette palette;
-  final VoidCallback onTap;
-
+/// 主页顶栏圆形图标按钮（搜索 / 深浅色切换）。
+class const IndexCircleIconButton({
+  super.key,
+  required final String tooltip,
+  required final IconData icon,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Semantics(
       button: true,
       label: tooltip,
@@ -334,23 +336,21 @@ class _IndexCircleIconButton extends StatelessWidget {
   }
 }
 
-enum _AvatarMenuAction {
+enum IndexAvatarMenuAction {
   profile,
   notifications,
   logout,
 }
 
-class _IndexAvatarMenuButton extends StatelessWidget {
-  const _IndexAvatarMenuButton({
-    required this.palette,
-    required this.onOpenLogin,
-  });
-
-  final AppSurfacePalette palette;
-  final VoidCallback onOpenLogin;
-
+/// 主页顶栏头像入口（未登录直达授权页，已登录弹出个人动态/消息通知/登出菜单）。
+class const IndexAvatarMenuButton({
+  super.key,
+  required final VoidCallback onOpenLogin,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return Selector<AccountModel, (LoginStatus, int)>(
       selector: (_, model) => (model.accountLoginStatus, model.unreadNotifications),
       builder: (context, accountRecord, _) {
@@ -374,31 +374,33 @@ class _IndexAvatarMenuButton extends StatelessWidget {
                 boxShadow: palette.buttonShadow,
               ),
               alignment: Alignment.center,
-              child: isLoggedIn && avatarUrl != null && avatarUrl.isNotEmpty
-                ? ClipOval(
-                    child: SizedBox(
-                      width: 34,
-                      height: 34,
-                      child: CachedImageLoader(
-                        imageUrl: avatarUrl,
-                        borderDecoration: const BoxDecoration(shape: BoxShape.circle),
-                      ),
+              child:
+                (isLoggedIn && avatarUrl != null && avatarUrl.isNotEmpty) ?
+                ClipOval(
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: CachedImageLoader(
+                      imageUrl: avatarUrl,
+                      borderDecoration: const BoxDecoration(shape: BoxShape.circle),
                     ),
+                  ),
+                ) :
+                (
+                  isLoggedIn && nickname.isNotEmpty ?
+                  Text(
+                    nickname.characters.first.toUpperCase(),
+                    style: TextStyle(
+                      fontSize: AppFontSize.s15,
+                      color: palette.accent,
+                    ),
+                  ) :
+                  Icon(
+                    Icons.account_circle_outlined,
+                    size: 18,
+                    color: isLoggedIn ? palette.accent : palette.textSecondary,
                   )
-                : isLoggedIn && nickname.isNotEmpty
-                  ? Text(
-                      nickname.characters.first.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: AppFontSize.s14,
-                        fontWeight: FontWeight.w700,
-                        color: palette.accent,
-                      ),
-                    )
-                  : Icon(
-                      Icons.account_circle_outlined,
-                      size: 20,
-                      color: isLoggedIn ? palette.accent : palette.textSecondary,
-                    ),
+                ),
             ),
 
             if (isLoggedIn && unreadCount > 0)
@@ -406,8 +408,8 @@ class _IndexAvatarMenuButton extends StatelessWidget {
                 top: -1,
                 right: -1,
                 child: Container(
-                  width: 10,
-                  height: 10,
+                  width: 12,
+                  height: 12,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: palette.accent,
@@ -433,32 +435,32 @@ class _IndexAvatarMenuButton extends StatelessWidget {
         return Semantics(
           button: true,
           label: '账户菜单',
-          child: PopupMenuButton<_AvatarMenuAction>(
+          child: PopupMenuButton<IndexAvatarMenuAction>(
             tooltip: '',
             offset: const Offset(0, 42),
             color: palette.surface,
-            elevation: 8,
+            elevation: 6,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(18),
               side: BorderSide(color: palette.border),
             ),
             onSelected: (action) {
               switch (action) {
-                case _AvatarMenuAction.profile:
+                case IndexAvatarMenuAction.profile:
                   showUserInfomationDialog(
                     context,
                     AccountModel.loginedUserInformations.userInformation,
                   );
-                case _AvatarMenuAction.notifications:
+                case IndexAvatarMenuAction.notifications:
                   Navigator.pushNamed(context, Routes.notificationsPage);
-                case _AvatarMenuAction.logout:
+                case IndexAvatarMenuAction.logout:
                   context.read<AccountModel>().logout();
               }
             },
             itemBuilder: (_) => [
-              PopupMenuItem<_AvatarMenuAction>(
-                value: _AvatarMenuAction.profile,
+              PopupMenuItem<IndexAvatarMenuAction>(
+                value: IndexAvatarMenuAction.profile,
                 height: 42,
                 child: Row(
                   spacing: 12,
@@ -477,8 +479,8 @@ class _IndexAvatarMenuButton extends StatelessWidget {
                 ),
               ),
 
-              PopupMenuItem<_AvatarMenuAction>(
-                value: _AvatarMenuAction.notifications,
+              PopupMenuItem<IndexAvatarMenuAction>(
+                value: IndexAvatarMenuAction.notifications,
                 height: 42,
                 child: Row(
                   spacing: 12,
@@ -501,13 +503,13 @@ class _IndexAvatarMenuButton extends StatelessWidget {
                         padding: PaddingH6,
                         decoration: BoxDecoration(
                           color: palette.accent,
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(18),
                         ),
                         child: Text(
                           unreadCount > 99 ? '99+' : '$unreadCount',
                           style: TextStyle(
                             fontSize: AppFontSize.s12,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.bold,
                             color: Colors.white,
                             height: 1.2,
                           ),
@@ -519,8 +521,8 @@ class _IndexAvatarMenuButton extends StatelessWidget {
 
               PopupMenuDivider(height: 6, color: palette.border),
 
-              PopupMenuItem<_AvatarMenuAction>(
-                value: _AvatarMenuAction.logout,
+              PopupMenuItem<IndexAvatarMenuAction>(
+                value: IndexAvatarMenuAction.logout,
                 height: 42,
                 child: Row(
                   spacing: 12,
@@ -535,7 +537,6 @@ class _IndexAvatarMenuButton extends StatelessWidget {
                       '登出',
                       style: TextStyle(
                         fontSize: AppFontSize.s14,
-                        fontWeight: FontWeight.w600,
                         color: palette.danger,
                       ),
                     ),
@@ -552,17 +553,12 @@ class _IndexAvatarMenuButton extends StatelessWidget {
 }
 
 /// 底部悬浮磨砂胶囊导航栏，并自带底部柔渐变保护区。
-class IndexFloatingDock extends StatelessWidget {
-  const IndexFloatingDock({
-    super.key,
-    required this.selectedIndex,
-    required this.onDestinationSelected,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onDestinationSelected;
-
-  static const _destinations = [
+class const IndexFloatingDock({
+  super.key,
+  required final int selectedIndex,
+  required final ValueChanged<int> onDestinationSelected,
+}) extends StatelessWidget {
+  static const destinations = [
     (
       label: '番剧',
       icon: Icons.local_fire_department_outlined,
@@ -592,7 +588,6 @@ class IndexFloatingDock extends StatelessWidget {
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          // 柔光底部渐变，避免滚动卡片硬切在胶囊后方
           IgnorePointer(
             child: Container(
               height: 84 + bottomInset,
@@ -617,25 +612,25 @@ class IndexFloatingDock extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(18),
                   boxShadow: palette.dockShadow,
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(18),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                     child: Container(
                       padding: Padding6,
                       decoration: BoxDecoration(
                         color: palette.dockBg,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(18),
                         border: Border.all(color: palette.dockBorder),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         spacing: 6,
-                        children: List.generate(_destinations.length, (index) {
-                          final item = _destinations[index];
+                        children: List.generate(destinations.length, (index) {
+                          final item = destinations[index];
                           final bool active = index == selectedIndex;
 
                           return Semantics(
@@ -645,7 +640,7 @@ class IndexFloatingDock extends StatelessWidget {
                             child: Material(
                               color: Colors.transparent,
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(999),
+                                borderRadius: BorderRadius.circular(18),
                                 onTap: () {
                                   FocusScope.of(context).unfocus();
                                   onDestinationSelected(index);
@@ -656,33 +651,33 @@ class IndexFloatingDock extends StatelessWidget {
                                   padding: active ? PaddingH16V6 : PaddingH12V6,
                                   decoration: BoxDecoration(
                                     color: active ? palette.accentSoft : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: BorderRadius.circular(18),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Icon(
                                         active ? item.selectedIcon : item.icon,
-                                        size: 20,
+                                        size: 18,
                                         color: active ? palette.accent : palette.textSecondary,
                                       ),
 
                                       AnimatedSize(
                                         duration: const Duration(milliseconds: 220),
                                         curve: Curves.easeOutCubic,
-                                        child: active
-                                          ? Padding(
-                                              padding: const EdgeInsets.only(left: 6),
-                                              child: ScalableText(
-                                                item.label,
-                                                style: TextStyle(
-                                                  fontSize: AppFontSize.s14,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: palette.accent,
-                                                ),
+                                        child:
+                                          active ?
+                                          Padding(
+                                            padding: const EdgeInsets.only(left: 6),
+                                            child: ScalableText(
+                                              item.label,
+                                              style: TextStyle(
+                                                fontSize: AppFontSize.s14,
+                                                color: palette.accent,
                                               ),
-                                            )
-                                          : const SizedBox.shrink(),
+                                            ),
+                                          ) :
+                                          const SizedBox.shrink(),
                                       ),
                                     ],
                                   ),

@@ -39,7 +39,6 @@ class const TimelineFilterPanel({
                     '动态分类与筛选',
                     style: TextStyle(
                       fontSize: AppFontSize.s16,
-                      fontWeight: FontWeight.w700,
                       color: palette.textPrimary,
                     ),
                   ),
@@ -191,7 +190,7 @@ class const TimelineCategoryAccordionTile({
                       alignment: Alignment.center,
                       child: Icon(
                         icon,
-                        size: 16,
+                        size: 18,
                         color: isActive ? accentColor : palette.textSecondary,
                       ),
                     ),
@@ -205,7 +204,7 @@ class const TimelineCategoryAccordionTile({
                             type.typeName,
                             style: TextStyle(
                               fontSize: AppFontSize.s14,
-                              fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
+                              fontWeight: isActive ? FontWeight.bold : null,
                               color: isActive ? accentColor : palette.textPrimary,
                             ),
                           ),
@@ -338,7 +337,7 @@ class const TimelineSubScopeGrid<T>({
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: AppFontSize.s12,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                          fontWeight: selected ? FontWeight.bold : null,
                           color:
                             disabled ?
                             disabledTextColor :
@@ -482,7 +481,7 @@ class const TimelineFilterTabPill({
             label,
             style: TextStyle(
               fontSize: AppFontSize.s13,
-              fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+              fontWeight: active ? FontWeight.bold : null,
               color: active ? activeFg : palette.textSecondary,
             ),
           ),
@@ -532,7 +531,7 @@ class const TimelineFilterPopupPill<T>({
             itemLabelBuilder(item),
             style: TextStyle(
               fontSize: AppFontSize.s14,
-              fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
+              fontWeight: isCurrent ? FontWeight.bold : null,
               color:
                 disabled ?
                 disabledTextColor :
@@ -555,12 +554,12 @@ class const TimelineFilterPopupPill<T>({
               label,
               style: TextStyle(
                 fontSize: AppFontSize.s13,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                fontWeight: active ? FontWeight.bold : null,
                 color: fg,
               ),
             ),
 
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: fg),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: fg),
           ],
         ),
       ),

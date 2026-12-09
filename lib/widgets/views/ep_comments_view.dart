@@ -10,73 +10,62 @@ import 'package:bangu_lite/widgets/fragments/ep_replied_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class EpCommentView extends StatelessWidget {
-  const EpCommentView({
-    super.key, 
-  });
-
+class const EpCommentView({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-
-    //失算了 实际上预览到它的话 如果不用watch 在EP里跳转到空内容会显示一大堆 "无人评论"
     final epCommentData = context.read<EpCommentDetails>();
+    final config = context.read<EpCommentViewConfig>();
 
-    final int contentID = context.read<EpCommentViewConfig>().contentID;
-    final PostCommentType? postCommentType = context.read<EpCommentViewConfig>().postCommentType;
-    final Function(String?)? onUpdateComment = context.read<EpCommentViewConfig>().onUpdateComment;
-    final int? authorID = context.read<EpCommentViewConfig>().authorID;
-
-    ///[EP Page]不传入 themeColor 由上面的ThemeData自行传入来调色
-    final Color? themeColor = context.read<EpCommentViewConfig>().themeColor;
-
-    /// [BangumiCommentAuthorType] 楼顶端
     BangumiCommentAuthorType? authorType;
 
-    epCommentData.userInformation?.let(
-      (it) {
-        //自身 大于 楼主 大于 层主
-        if (it.userID == authorID) {
-          authorType = BangumiCommentAuthorType.author;
-        }
-
-        if (it.userID == AccountModel.loginedUserInformations.userInformation?.userID) {
-          authorType = BangumiCommentAuthorType.self;
-        }
+    epCommentData.userInformation?.let((it) {
+      // 自身 大于 楼主 大于 层主
+      if (it.userID == config.authorID) {
+        authorType = BangumiCommentAuthorType.author;
       }
-    );
+
+      if (it.userID == AccountModel.loginedUserInformations.userInformation?.userID) {
+        authorType = BangumiCommentAuthorType.self;
+      }
+    });
+
+    final Color? resolvedReadableTone =
+      config.themeColor == null ?
+      null :
+      convertFineTuneColor(
+        config.themeColor,
+        darkMode: judgeDarknessMode(context),
+        readableMode: true,
+      );
 
     return Column(
-      spacing: 6,
       children: [
         EpCommentTile(
-          contentID: contentID,
+          contentID: config.contentID,
           epCommentData: epCommentData,
-          postCommentType: postCommentType,
-          onUpdateComment: onUpdateComment,
+          postCommentType: config.postCommentType,
+          onUpdateComment: config.onUpdateComment,
           authorType: authorType,
-          ///那要如何区分Ep Page与其他Page呢? 那就多传一个 themeColor 进行判断 为null则由themeData进行染色
-          themeColor: themeColor,
-          readableThemeColor: convertFineTuneColor(themeColor, darkMode: judgeDarknessMode(context), readableMode: true)
+          themeColor: config.themeColor,
+          readableThemeColor: resolvedReadableTone,
         ),
+
         EpRepliedTile(
-          contentID: contentID,
+          contentID: config.contentID,
           epCommentData: epCommentData,
-          postCommentType: postCommentType,
-          onUpdateComment: onUpdateComment,
-          floorHostUserID: authorID,
-          themeColor: themeColor,
-          readableThemeColor: convertFineTuneColor(themeColor, darkMode: judgeDarknessMode(context), readableMode: true)
-        )
-      ]
-
+          postCommentType: config.postCommentType,
+          onUpdateComment: config.onUpdateComment,
+          floorHostUserID: config.authorID,
+          themeColor: config.themeColor,
+          readableThemeColor: resolvedReadableTone,
+        ),
+      ],
     );
-
   }
 }
 
 class EpCommentViewConfig({
   required final int contentID,
-
   final PostCommentType? postCommentType,
   final Function(String?)? onUpdateComment,
   final int? authorID,

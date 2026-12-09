@@ -13,36 +13,36 @@ class BuildTags extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Builder(
-      builder: (_){
-        if(tagsList.isNotEmpty){
+      builder: (_) {
+        if (tagsList.isNotEmpty) {
           return Wrap(
             spacing: 16,
             runSpacing: 16,
-            children: List.generate(tagsList.length, (index){
-                return DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(width: 0.5,color: const Color.fromARGB(255, 219, 190, 213))
+            children: List.generate(tagsList.length, (index) {
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(width: 1, color: const Color.fromARGB(255, 219, 190, 213))
+                ),
+                child: TextButton(
+                  child: ScalableText(
+                    "${tagsList.keys.elementAt(index)} ${tagsList.values.elementAt(index)}",
+                    style: TextStyle(color: Theme.of(context).scaffoldBackgroundColor),
                   ),
-                  child: TextButton(
-                    child: ScalableText(
-                      "${tagsList.keys.elementAt(index)} ${tagsList.values.elementAt(index)}",
-                      style: TextStyle(color: Theme.of(context).scaffoldBackgroundColor),
-                    ),
-                    onPressed: () {
-                      showSearch(
-                        context: context,
-                        delegate: CustomSearchDelegate(),
-                        query: tagsList.keys.elementAt(index)
-                      );
-                    },
-                    
-                  )
-                );
-              }),
+                  onPressed: () {
+                    showSearch(
+                      context: context,
+                      delegate: CustomSearchDelegate(),
+                      query: tagsList.keys.elementAt(index)
+                    );
+                  },
+
+                )
+              );
+            }),
           );
         }
-    
+
         return const ScalableText("暂无Tags信息");
       }
     );
