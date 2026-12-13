@@ -1111,19 +1111,22 @@ class const GeneralContentFilterOptionTile({
   }
 }
 
-/// 帖子详情页桌面宽屏布局（拉宽窗口时左侧主阅读流保持与右侧栏及窗口边距并随窗口自适应变宽）。
-class const GeneralContentLandscape({
+/// 帖子详情与独立时间线吐槽共用的响应式双栏/单栏骨架。
+class const GeneralContentTwoColumnLayout({
   super.key,
+  required final bool isLandscape,
   required final Widget mainScrollView,
-  required final UserInformation? authorUser,
-  required final int repliedCount,
-  required final ValueNotifier<BangumiCommentRelatedType> commentFilterTypeNotifier,
-  required final ValueChanged<BangumiCommentRelatedType> onFilterSelected,
-  required final VoidCallback onReplyTap,
-  final Color? readableThemeColor,
+  required final List<Widget> sidebarChildren,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    if (!isLandscape) {
+      return Padding(
+        padding: PaddingH12,
+        child: mainScrollView,
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Row(
@@ -1138,26 +1141,47 @@ class const GeneralContentLandscape({
               padding: const EdgeInsets.only(top: 18, bottom: 24),
               child: Column(
                 spacing: 12,
-                children: [
-                  GeneralContentAuthorInformationCard(
-                    authorUser: authorUser,
-                    readableThemeColor: readableThemeColor,
-                  ),
-
-                  GeneralContentFilterPanel(
-                    repliedCount: repliedCount,
-                    commentFilterTypeNotifier: commentFilterTypeNotifier,
-                    onFilterSelected: onFilterSelected,
-                    onReplyTap: onReplyTap,
-                    authorDisplayName: authorUser?.getName(),
-                    readableThemeColor: readableThemeColor,
-                  ),
-                ],
+                children: sidebarChildren,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 帖子详情页桌面宽屏布局（拉宽窗口时左侧主阅读流保持与右侧栏及窗口边距并随窗口自适应变宽）。
+class const GeneralContentLandscape({
+  super.key,
+  required final Widget mainScrollView,
+  required final UserInformation? authorUser,
+  required final int repliedCount,
+  required final ValueNotifier<BangumiCommentRelatedType> commentFilterTypeNotifier,
+  required final ValueChanged<BangumiCommentRelatedType> onFilterSelected,
+  required final VoidCallback onReplyTap,
+  final Color? readableThemeColor,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return GeneralContentTwoColumnLayout(
+      isLandscape: true,
+      mainScrollView: mainScrollView,
+      sidebarChildren: [
+        GeneralContentAuthorInformationCard(
+          authorUser: authorUser,
+          readableThemeColor: readableThemeColor,
+        ),
+
+        GeneralContentFilterPanel(
+          repliedCount: repliedCount,
+          commentFilterTypeNotifier: commentFilterTypeNotifier,
+          onFilterSelected: onFilterSelected,
+          onReplyTap: onReplyTap,
+          authorDisplayName: authorUser?.getName(),
+          readableThemeColor: readableThemeColor,
+        ),
+      ],
     );
   }
 }

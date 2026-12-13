@@ -9,6 +9,15 @@ import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
+/// 热点话题聚合条目只读模型（按出现帖数与总回复数排序）。
+class const AggregatedSubject({
+  required final int subjectID,
+  required final String title,
+  required final int topicCount,
+  required final int totalReplies,
+  final SubjectType? subjectType,
+});
+
 class TimelineFlowModel extends ChangeNotifier {
   TimelineFlowModel();
 
@@ -261,6 +270,7 @@ class TimelineFlowModel extends ChangeNotifier {
         ),
       );
 
+      notifyListeners();
       return true;
     }
 
@@ -286,6 +296,59 @@ class TimelineFlowModel extends ChangeNotifier {
       );
       return false;
     }
+  }
+
+  int _cachedHotSubjectsCount = -1;
+  int _cachedHotSubjectsMinCount = -1;
+  List<AggregatedSubject> _cachedHotSubjects = const [];
+
+  /// 按当前热点列表缓存聚合条目（仅统计达到阈值帖数的条目），避免 build 阶段重复扫描排序。
+  List<AggregatedSubject> getAggregatedHotSubjects({int minTopicCount = 2}) {
+    if (
+      _cachedHotSubjectsCount == trendTimelinesData.length &&
+      _cachedHotSubjectsMinCount == minTopicCount
+    ) {
+      return _cachedHotSubjects;
+    }
+
+    final Map<int, ({String title, SubjectType? subjectType, int topicCount, int totalReplies})> counts = {};
+
+    for (final item in trendTimelinesData) {
+      if (item.bangumiSurfTimelineType != BangumiSurfTimelineType.subject) continue;
+      final dynamic rawID = item.sourceID;
+      final int? subjectID = rawID is int ? rawID : int.tryParse(rawID?.toString() ?? '');
+      final String title = item.sourceTitle?.trim() ?? '';
+      if (subjectID == null || title.isEmpty) continue;
+
+      final existing = counts[subjectID];
+      counts[subjectID] = (
+        title: existing?.title ?? title,
+        subjectType: existing?.subjectType ?? trendSubjectTypes[subjectID],
+        topicCount: (existing?.topicCount ?? 0) + 1,
+        totalReplies: (existing?.totalReplies ?? 0) + (item.replies ?? 0),
+      );
+    }
+
+    final result = [
+      for (final entry in counts.entries)
+        if (entry.value.topicCount >= minTopicCount)
+          AggregatedSubject(
+            subjectID: entry.key,
+            title: entry.value.title,
+            subjectType: entry.value.subjectType,
+            topicCount: entry.value.topicCount,
+            totalReplies: entry.value.totalReplies,
+          ),
+    ]..sort((a, b) {
+      final int byCount = b.topicCount.compareTo(a.topicCount);
+      if (byCount != 0) return byCount;
+      return b.totalReplies.compareTo(a.totalReplies);
+    });
+
+    _cachedHotSubjectsCount = trendTimelinesData.length;
+    _cachedHotSubjectsMinCount = minTopicCount;
+    _cachedHotSubjects = result;
+    return result;
   }
 
   void cacheGroupInfosFromTopicList(List<dynamic> rawTopicList) {

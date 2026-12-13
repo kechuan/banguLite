@@ -36,11 +36,7 @@ class const BangumiTimelineTile({super.key}) extends StatelessWidget {
     final void Function(SurfTimelineDetails details)? onSourceTap = uiConfig?.onSourceTap;
 
     final palette = AppSurfacePalette.of(context);
-    final Color insetTileColor = Color.lerp(
-      palette.surface,
-      palette.canvas,
-      palette.isDark ? 0.55 : 0.45,
-    )!;
+    final Color insetTileColor = palette.postInset;
 
     final Widget content = LayoutBuilder(
       builder: (context, constraints) {
@@ -165,91 +161,78 @@ class const TimelineTileLandscape({
     final String displayTime = isRecordMode ? '' : covertDisplayRecordTime(details.updatedAt);
     final bool hasSourceMeta = !hideSource && shouldShowTimelineSourceRow(details);
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          if (rank != null)
-            Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: PaddingV6,
-                child: SocialHubRankBadge(rank: rank!),
-              ),
-            ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      spacing: 12,
+      children: [
+        if (rank != null)
+          SocialHubRankBadge(rank: rank!),
 
-          Align(
-            alignment: Alignment.topCenter,
-            child: TimelineTileAvatar(details: details, size: 36),
+        TimelineTileAvatar(details: details, size: 36),
+
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: [
+              TimelineTileTitle(details: details, fontSize: AppFontSize.s15),
+
+              if (hasTimelineRating(details))
+                TimelineTileRatingRow(details: details),
+
+              if (hasTimelineQuote(details))
+                TimelineTileQuoteBox(details: details, compact: false),
+
+              if (hasSourceMeta)
+                TimelineTileSourceRow(details: details, onSourceTap: onSourceTap),
+            ],
           ),
+        ),
 
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 6,
-              children: [
-                TimelineTileTitle(details: details, fontSize: AppFontSize.s15),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 6,
+            children: [
+              if (details.replies != null)
+                SocialHubReplyPill(replies: details.replies!),
 
-                if (hasTimelineRating(details))
-                  TimelineTileRatingRow(details: details),
-
-                if (hasTimelineQuote(details))
-                  TimelineTileQuoteBox(details: details, compact: false),
-
-                if (hasSourceMeta)
-                  TimelineTileSourceRow(details: details, onSourceTap: onSourceTap),
-              ],
-            ),
-          ),
-
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 220),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              spacing: 6,
-              children: [
-                if (details.replies != null)
-                  SocialHubReplyPill(replies: details.replies!)
-                else
-                  const SizedBox.shrink(),
-
-                if (authorName.isNotEmpty || displayTime.isNotEmpty)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 6,
-                    children: [
-                      if (authorName.isNotEmpty)
-                        Flexible(
-                          child: ScalableText(
-                            authorName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: AppFontSize.s12,
-                              color: palette.textSecondary,
-                            ),
-                          ),
-                        ),
-
-                      if (displayTime.isNotEmpty)
-                        ScalableText(
-                          displayTime,
+              if (authorName.isNotEmpty || displayTime.isNotEmpty)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    if (authorName.isNotEmpty)
+                      Flexible(
+                        child: ScalableText(
+                          authorName,
                           maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppFontSize.s12,
-                            color: palette.textTertiary,
+                            color: palette.textSecondary,
                           ),
                         ),
-                    ],
-                  ),
-              ],
-            ),
+                      ),
+
+                    if (displayTime.isNotEmpty)
+                      ScalableText(
+                        displayTime,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: palette.textTertiary,
+                        ),
+                      ),
+                  ],
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -475,38 +458,28 @@ class const TimelineTileQuoteBox({
 
     return Container(
       width: double.infinity,
-      padding: PaddingH12V6,
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: BorderRadius.circular(kSocialHubRadiusSm),
         border: Border.all(color: palette.border.withValues(alpha: 0.55)),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            Container(
-              width: 3,
-              decoration: BoxDecoration(
-                color: barColor,
-                borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
-              ),
+      clipBehavior: Clip.antiAlias,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(left: BorderSide(color: barColor, width: 3)),
+        ),
+        child: Padding(
+          padding: PaddingH12V6,
+          child: AdapterBBCodeText(
+            data: details.commentDetails?.comment ?? '',
+            stylesheet: appDefaultBBStyleSheet(
+              context,
+              richless: true,
+              fontSize: compact ? AppFontSize.s12 : AppFontSize.s13,
+              textColor: palette.textSecondary,
             ),
-
-            Expanded(
-              child: AdapterBBCodeText(
-                data: details.commentDetails?.comment ?? '',
-                stylesheet: appDefaultBBStyleSheet(
-                  context,
-                  richless: true,
-                  fontSize: compact ? AppFontSize.s12 : AppFontSize.s13,
-                  textColor: palette.textSecondary,
-                ),
-                maxLine: 3,
-              ),
-            ),
-          ],
+            maxLine: 3,
+          ),
         ),
       ),
     );

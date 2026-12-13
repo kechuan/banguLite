@@ -1,18 +1,12 @@
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
-import 'package:bangu_lite/internal/lifecycle.dart';
 import 'package:bangu_lite/internal/request_client.dart';
-import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
-import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
-import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
-import 'package:bangu_lite/widgets/fragments/bangumi_timeline_tile.dart';
-import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
+import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
-import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -28,100 +22,62 @@ class const BangumiTimelineContentView({
   State<BangumiTimelineContentView> createState() => BangumiTimelineContentViewState();
 }
 
-class BangumiTimelineContentViewState extends LifecycleRouteState<BangumiTimelineContentView>
-    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+class BangumiTimelineContentViewState extends State<BangumiTimelineContentView>
+    with AutomaticKeepAliveClientMixin {
   final ScrollController scrollController = ScrollController();
-
-  final ValueNotifier<int> refreshNotifier = ValueNotifier(0);
 
   @override
   bool get wantKeepAlive => true;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.currentTimelineSurfType == BangumiSurfTimelineType.group) {
+      widget.groupTypeNotifier.addListener(handleSubFilterChanged);
+    } else if (widget.currentTimelineSurfType == BangumiSurfTimelineType.timeline) {
+      widget.timelineSortTypeNotifier.addListener(handleSubFilterChanged);
+    }
+  }
+
+  void handleSubFilterChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      widget.timelineViewEasyRefreshController.callRefresh();
+    });
+  }
+
+  @override
   void dispose() {
+    if (widget.currentTimelineSurfType == BangumiSurfTimelineType.group) {
+      widget.groupTypeNotifier.removeListener(handleSubFilterChanged);
+    } else if (widget.currentTimelineSurfType == BangumiSurfTimelineType.timeline) {
+      widget.timelineSortTypeNotifier.removeListener(handleSubFilterChanged);
+    }
     scrollController.dispose();
-    refreshNotifier.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final timelineFlowModel = context.read<TimelineFlowModel>();
-    final palette = AppSurfacePalette.of(context);
+    final timelineFlowModel = context.watch<TimelineFlowModel>();
+    final currentTimelineTypeDetails = interceptSelectedSurfTimelineType(
+      timelineFlowModel.timelinesData,
+      bangumiSurfTimelineType: widget.currentTimelineSurfType,
+    ).toList()
+      ..sort(
+        (prev, next) => next.updatedAt?.compareTo(prev.updatedAt ?? 0) ?? 0,
+      );
 
-    return EasyRefresh(
-      controller: widget.timelineViewEasyRefreshController,
+    return SocialHubFeedList(
+      refreshController: widget.timelineViewEasyRefreshController,
+      scrollController: scrollController,
       triggerAxis: Axis.vertical,
-      header: const TextHeader(),
-      footer: const TextFooter(reverse: true),
-      refreshOnStart: interceptSelectedSurfTimelineType(
-        timelineFlowModel.timelinesData,
-        bangumiSurfTimelineType: widget.currentTimelineSurfType,
-      ).isEmpty,
-      callRefreshOverOffset: 15,
+      refreshOnStart: currentTimelineTypeDetails.isEmpty,
+      items: currentTimelineTypeDetails,
+      emptySubtitle: '下拉刷新或切换其他分类查看动态',
       onRefresh: () => loadTimelineContent(context),
-      onLoad: () => loadTimelineContent(context, isAppend: true),
-      child: ValueListenableBuilder<int>(
-        valueListenable: refreshNotifier,
-        builder: (_, _, _) {
-          final currentTimelineTypeDetails = interceptSelectedSurfTimelineType(
-            timelineFlowModel.timelinesData,
-            bangumiSurfTimelineType: widget.currentTimelineSurfType,
-          ).toList()
-            ..sort(
-              (prev, next) => next.updatedAt?.compareTo(prev.updatedAt ?? 0) ?? 0,
-            );
-
-          if (currentTimelineTypeDetails.isEmpty) {
-            return ListView(
-              controller: scrollController,
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                Padding(
-                  padding: PaddingV24,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 6,
-                      children: [
-                        ScalableText(
-                          '¯\\_(ツ)_/¯',
-                          style: TextStyle(
-                            fontSize: AppFontSize.s16,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-
-                        ScalableText(
-                          '下拉刷新或切换其他分类查看动态',
-                          style: TextStyle(
-                            fontSize: AppFontSize.s12,
-                            color: palette.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
-
-          return ListView.separated(
-            controller: scrollController,
-            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 12),
-            itemCount: currentTimelineTypeDetails.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
-            itemBuilder: (_, index) {
-              return Provider<SurfTimelineDetails>.value(
-                value: currentTimelineTypeDetails[index],
-                child: const BangumiTimelineTile(),
-              );
-            },
-          );
-        },
-      ),
+      onLoadMore: () => loadTimelineContent(context, isAppend: true),
     );
   }
 
@@ -140,9 +96,17 @@ class BangumiTimelineContentViewState extends LifecycleRouteState<BangumiTimelin
       message: message ?? '没有更多内容了',
     );
 
-    if (accountModel.isLogined() == false) {
-      if (widget.currentTimelineSurfType == BangumiSurfTimelineType.group &&
-          widget.groupTypeNotifier.value != BangumiSurfGroupType.all) {
+    if (!accountModel.isLogined()) {
+      final bool requiresLogin =
+        (
+          widget.currentTimelineSurfType == BangumiSurfTimelineType.group &&
+          widget.groupTypeNotifier.value != BangumiSurfGroupType.all
+        ) ||
+        (
+          widget.currentTimelineSurfType == BangumiSurfTimelineType.timeline &&
+          widget.timelineSortTypeNotifier.value != BangumiTimelineSortType.all
+        );
+      if (requiresLogin) {
         invokeToaster(message: '登录以获取更多内容');
         return;
       }
@@ -231,21 +195,7 @@ class BangumiTimelineContentViewState extends LifecycleRouteState<BangumiTimelin
     ).then((result) {
       if (!mounted) return;
       if (result) {
-        if (scrollController.hasClients) {
-          final double recordOffset = scrollController.offset;
-          if (recordOffset != 0) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (!scrollController.hasClients) return;
-              scrollController.animateTo(
-                recordOffset + 3 * kToolbarHeight,
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.ease,
-              );
-            });
-          }
-        }
-
-        refreshNotifier.value += 1;
+        nudgeScrollAfterAppend(scrollController);
       }
     });
   }

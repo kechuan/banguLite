@@ -62,8 +62,6 @@ class const TimelineFilterPanel({
                     type: BangumiSurfTimelineType.all,
                     icon: Icons.grid_view_rounded,
                     subtitle: '聚合全站最新动态与话题',
-                    softColor: palette.machaSoft,
-                    accentColor: palette.machaFg,
                     isActive: selectedIndex == BangumiSurfTimelineType.all.index,
                     onTap: () => onSelectCategory(BangumiSurfTimelineType.all.index),
                   ),
@@ -72,8 +70,6 @@ class const TimelineFilterPanel({
                     type: BangumiSurfTimelineType.subject,
                     icon: Icons.live_tv_rounded,
                     subtitle: '番剧与作品讨论帖',
-                    softColor: palette.amberSoft,
-                    accentColor: palette.amberFg,
                     isActive: selectedIndex == BangumiSurfTimelineType.subject.index,
                     onTap: () => onSelectCategory(BangumiSurfTimelineType.subject.index),
                   ),
@@ -82,17 +78,18 @@ class const TimelineFilterPanel({
                     valueListenable: groupTypeNotifier,
                     builder: (_, currentGroupType, _) {
                       final bool active = selectedIndex == BangumiSurfTimelineType.group.index;
+                      final groupColors = resolveTimelineTypeColor(
+                        BangumiSurfTimelineType.group,
+                        palette,
+                      );
                       return TimelineCategoryExpandableTile(
                         type: BangumiSurfTimelineType.group,
                         icon: BangumiSocialHubType.group.iconData,
                         subtitle: active ? '当前范围：${currentGroupType.typeName}' : '小组话题流',
-                        softColor: palette.seaSoft,
-                        accentColor: palette.seaFg,
                         isActive: active,
-                        hasSubOptions: true,
                         onTap: () => onSelectCategory(BangumiSurfTimelineType.group.index),
                         expandedChild: TimelineSubFilterGrid<BangumiSurfGroupType>(
-                          accentColor: palette.seaFg,
+                          accentColor: groupColors.foregroundColor,
                           options: BangumiSurfGroupType.values,
                           selectedOption: isLoggedIn ? currentGroupType : BangumiSurfGroupType.all,
                           labelBuilder: (item) => item.typeName,
@@ -107,17 +104,18 @@ class const TimelineFilterPanel({
                     valueListenable: timelineSortTypeNotifier,
                     builder: (_, currentSortType, _) {
                       final bool active = selectedIndex == BangumiSurfTimelineType.timeline.index;
+                      final timelineColors = resolveTimelineTypeColor(
+                        BangumiSurfTimelineType.timeline,
+                        palette,
+                      );
                       return TimelineCategoryExpandableTile(
                         type: BangumiSurfTimelineType.timeline,
                         icon: BangumiSocialHubType.timeline.iconData,
                         subtitle: active ? '当前范围：${currentSortType.typeName}' : '班友动态与吐槽',
-                        softColor: palette.machaSoft,
-                        accentColor: palette.machaFg,
                         isActive: active,
-                        hasSubOptions: true,
                         onTap: () => onSelectCategory(BangumiSurfTimelineType.timeline.index),
                         expandedChild: TimelineSubFilterGrid<BangumiTimelineSortType>(
-                          accentColor: palette.machaFg,
+                          accentColor: timelineColors.foregroundColor,
                           options: BangumiTimelineSortType.values,
                           selectedOption: isLoggedIn ? currentSortType : BangumiTimelineSortType.all,
                           labelBuilder: (item) => item.typeName,
@@ -142,17 +140,18 @@ class const TimelineCategoryExpandableTile({
   required final BangumiSurfTimelineType type,
   required final IconData icon,
   required final String subtitle,
-  required final Color softColor,
-  required final Color accentColor,
   required final bool isActive,
   required final VoidCallback onTap,
-  final bool hasSubOptions = false,
   final Widget? expandedChild,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final bool showExpanded = isActive && hasSubOptions && expandedChild != null;
+    final typeColors = resolveTimelineTypeColor(type, palette);
+    final Color softColor = typeColors.backgroundColor;
+    final Color accentColor = typeColors.foregroundColor;
+    final bool hasSubOptions = expandedChild != null;
+    final bool showExpanded = isActive && hasSubOptions;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 260),
@@ -287,9 +286,7 @@ class const TimelineSubFilterGrid<T>({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color disabledTextColor = palette.textTertiary.withValues(
-      alpha: palette.isDark ? 0.42 : 0.52,
-    );
+    final Color disabledTextColor = palette.textDisabled;
 
     return LayoutBuilder(
       builder: (_, constraints) {
@@ -507,9 +504,7 @@ class const TimelineFilterPopupPill<T>({
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final Color foregroundColor = active ? activeForegroundColor : palette.textSecondary;
-    final Color disabledTextColor = palette.textTertiary.withValues(
-      alpha: palette.isDark ? 0.42 : 0.52,
-    );
+    final Color disabledTextColor = palette.textDisabled;
 
     return PopupMenuButton<T>(
       tooltip: label,

@@ -1,9 +1,6 @@
-import 'dart:math';
-
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/request_client.dart';
-import 'package:bangu_lite/internal/utils/callback.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/subjects/group_details.dart';
@@ -81,22 +78,29 @@ class GroupsSelectViewState extends State<GroupsSelectView> {
         final List<GroupInfo> groups = groupsModel.groupsData[activeMode] ?? const [];
 
         return EasyRefresh(
+          scrollController: listController,
           footer: const TextFooter(),
           onLoad: () => loadGroupsContent(context, activeTabIndex, isAppend: true),
           triggerAxis: Axis.vertical,
           child:
             groups.isEmpty ?
-            Center(
-              child: Padding(
-                padding: PaddingV24,
-                child: ScalableText(
-                  '¯\\_(ツ)_/¯',
-                  style: TextStyle(
-                    fontSize: AppFontSize.s14,
-                    color: palette.textTertiary,
+            ListView(
+              controller: listController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                Center(
+                  child: Padding(
+                    padding: PaddingV24,
+                    child: ScalableText(
+                      '¯\\_(ツ)_/¯',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s14,
+                        color: palette.textTertiary,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ) :
             (
               widget.isSidebarLayout ?
@@ -136,52 +140,51 @@ class GroupsSelectViewState extends State<GroupsSelectView> {
     );
   }
 
-  void loadGroupsContent(
+  Future<void> loadGroupsContent(
     BuildContext context,
     int index, {
-    bool? isAppend,
-  }) {
-    void invokeToaster({String? message}) => fadeToaster(
-      color: getCurrentThemeColor(context),
-      context: context,
-      message: message ?? '没有更多内容了',
-    );
+    bool isAppend = false,
+  }) async {
+    final Color themeColor = getCurrentThemeColor(context);
+
+    void invokeToaster(String message) {
+      if (!mounted) return;
+      fadeToaster(
+        color: themeColor,
+        context: context,
+        message: message,
+      );
+    }
 
     final groupsModel = context.read<GroupsModel>();
     final accountModel = context.read<AccountModel>();
     final BangumiSurfGroupType mode = groupTabs[index];
-    final List<GroupInfo> selectedGroupData = groupsModel.groupsData[mode] ?? [];
+    final int previousLength = groupsModel.groupsData[mode]?.length ?? 0;
 
-    if (accountModel.isLogined() == false && mode != BangumiSurfGroupType.all) {
-      invokeToaster(message: '登录以获取更多内容');
+    if (!accountModel.isLogined() && mode != BangumiSurfGroupType.all) {
+      invokeToaster('登录以获取更多内容');
       return;
     }
 
-    groupsModel.loadGroups(
+    final bool result = await groupsModel.loadGroups(
       mode: mode,
-      offset: isAppend == true ? selectedGroupData.length : 0,
+      offset: isAppend ? previousLength : 0,
       accessQuery:
         accountModel.isLogined() ?
         BangumiQuerys.bearerTokenAccessQuery(AccountModel.loginedUserInformations.accessToken) :
         null,
-      fallbackAction: (message) {
-        invokeToaster(message: message);
-      },
-    ).then((result) {
-      if (!mounted) return;
-      final List<GroupInfo> newSelectedGroupData = groupsModel.groupsData[mode] ?? [];
-      final int receiveLength = max(0, newSelectedGroupData.length);
+      fallbackAction: invokeToaster,
+    );
 
-      animatedListAppendContentCallback(
-        result,
-        isAppend == true ? selectedGroupData.length : 0,
-        receiveLength,
-        fallbackAction: invokeToaster,
-        animatedListController: listController,
-      );
+    if (!mounted || !isAppend) return;
 
-      groupsModel.notifyGroupDataChanged();
-    });
+    final int updatedLength = groupsModel.groupsData[mode]?.length ?? 0;
+    if (!result || updatedLength <= previousLength) {
+      invokeToaster('没有更多内容了');
+      return;
+    }
+
+    nudgeScrollAfterAppend(listController);
   }
 }
 
@@ -196,9 +199,7 @@ class const GroupsSelectTabBar({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color disabledTextColor = palette.textTertiary.withValues(
-      alpha: palette.isDark ? 0.42 : 0.52,
-    );
+    final Color disabledTextColor = palette.textDisabled;
 
     return Container(
       padding: const EdgeInsets.all(3),

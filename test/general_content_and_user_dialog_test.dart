@@ -612,7 +612,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.byType(TimelineChatLandscape), findsOneWidget);
+    expect(find.byType(GeneralContentTwoColumnLayout), findsOneWidget);
     expect(find.text('时间线 #12345'), findsOneWidget);
     expect(find.text('回复本条吐槽'), findsOneWidget);
     expect(find.text('该时间线吐槽暂无回复...'), findsOneWidget);
@@ -620,7 +620,8 @@ void main() {
     tester.view.physicalSize = const Size(360, 844);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.byType(GeneralContentPortrait), findsOneWidget);
+    expect(find.byType(GeneralContentTwoColumnLayout), findsOneWidget);
+    expect(find.byType(TimelineChatActionPanel), findsNothing);
     expect(find.byIcon(Icons.link_rounded), findsOneWidget);
   });
 }

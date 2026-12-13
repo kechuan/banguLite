@@ -1,10 +1,15 @@
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
+import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
+import 'package:bangu_lite/widgets/fragments/bangumi_timeline_tile.dart';
+import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
+import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 /// 广场页面切换宽屏双栏与窄屏单栏的响应式断点。
 const double kSocialHubWideBreakpoint = 840;
@@ -24,8 +29,23 @@ const double kSocialHubAppBarHeight = 54;
 /// 广场界面通用圆角规范。
 const double kSocialHubRadiusSm = 6;
 const double kSocialHubRadiusMd = 12;
-const double kSocialHubRadiusLg = 18;
 const double kSocialHubRadiusPill = 18;
+
+/// 列表追加分页数据后轻推滚动位置，提示用户下方已有新内容。
+void nudgeScrollAfterAppend(ScrollController scrollController) {
+  if (!scrollController.hasClients) return;
+  final double recordOffset = scrollController.offset;
+  if (recordOffset == 0) return;
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!scrollController.hasClients) return;
+    scrollController.animateTo(
+      recordOffset + 3 * kToolbarHeight,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.ease,
+    );
+  });
+}
 
 /// 热帖回复数高亮阈值。
 const int kSocialHubHotReplyThreshold = 20;
@@ -146,36 +166,38 @@ class const SocialHubAppBarLandscape({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-
-    return Stack(
-      alignment: Alignment.center,
+    return Row(
+      spacing: 12,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            SocialHubAppBarTitle(
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SocialHubAppBarTitle(
               activeHub: activeHub,
               title: title,
               compact: false,
             ),
-
-            if (onRefresh != null)
-              SocialHubCircleButton(
-                tooltip: '刷新内容',
-                icon: Icons.refresh_rounded,
-                palette: palette,
-                onTap: onRefresh!,
-              )
-            else
-              const SizedBox.shrink(),
-          ],
+          ),
         ),
 
         SocialHubModeSwitcher(
           activeHub: activeHub,
           compact: false,
           onSwitchHub: onSwitchHub,
+        ),
+
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerRight,
+            child:
+              onRefresh != null ?
+              SocialHubCircleButton(
+                tooltip: '刷新内容',
+                icon: Icons.refresh_rounded,
+                onTap: onRefresh!,
+              ) :
+              const SizedBox.shrink(),
+          ),
         ),
       ],
     );
@@ -230,7 +252,6 @@ class const SocialHubAppBarTitle({
         SocialHubCircleButton(
           tooltip: '返回',
           icon: Icons.arrow_back_rounded,
-          palette: palette,
           compact: compact,
           iconColor: palette.textPrimary,
           onTap: () => Navigator.of(context).maybePop(),
@@ -348,13 +369,13 @@ class const SocialHubCircleButton({
   super.key,
   required final String tooltip,
   required final IconData icon,
-  required final AppSurfacePalette palette,
   required final VoidCallback onTap,
   final bool compact = false,
   final Color? iconColor,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
     final double size = compact ? 30 : 36;
 
     return Semantics(
@@ -420,20 +441,17 @@ class const SocialHubTypeBadge({
     final typeBadge = resolveTimelineTypeColor(timelineType, palette);
 
     return Container(
-      padding: PaddingH6,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: typeBadge.backgroundColor,
         borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: ScalableText(
-          labelOverride ?? typeBadge.label,
-          style: TextStyle(
-            fontSize: AppFontSize.s12,
-            color: typeBadge.foregroundColor,
-            height: 1.2,
-          ),
+      child: ScalableText(
+        labelOverride ?? typeBadge.label,
+        style: TextStyle(
+          fontSize: AppFontSize.s12,
+          color: typeBadge.foregroundColor,
+          height: 1.2,
         ),
       ),
     );
@@ -453,34 +471,31 @@ class const SocialHubReplyPill({
     final Color foregroundColor = isHot ? palette.rubyFg : palette.textSecondary;
 
     return Container(
-      padding: compact ? PaddingH6 : PaddingH12,
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12, vertical: 3),
       decoration: BoxDecoration(
         color: isHot ? palette.rubySoft : palette.subtle,
         borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(
-              Icons.chat_bubble_rounded,
-              size: 12,
-              color: foregroundColor,
-            ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          Icon(
+            Icons.chat_bubble_rounded,
+            size: 12,
+            color: foregroundColor,
+          ),
 
-            ScalableText(
-              '$replies',
-              style: TextStyle(
-                fontSize: AppFontSize.s12,
-                fontWeight: isHot ? FontWeight.bold : null,
-                color: foregroundColor,
-                height: 1.15,
-              ),
+          ScalableText(
+            '$replies',
+            style: TextStyle(
+              fontSize: AppFontSize.s12,
+              fontWeight: isHot ? FontWeight.bold : null,
+              color: foregroundColor,
+              height: 1.15,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -581,5 +596,174 @@ class const SocialHubPrimaryButton({
     );
 
     return expand ? SizedBox(width: double.infinity, child: button) : button;
+  }
+}
+
+/// 广场页面统一响应式主体骨架（替代时间线 / 小组 / 热点三页重复的横竖屏壳）。
+class const SocialHubBodyLayout({
+  super.key,
+  required final double viewportWidth,
+  required final Widget feed,
+  required final Widget sidebar,
+  final Widget? landscapeHeader,
+  final Widget? portraitHeader,
+  final bool sidebarOnLeft = false,
+  final double sidebarWidth = kSocialHubSidebarWidth,
+  final bool stretchCrossAxis = false,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final bool isWide = viewportWidth >= kSocialHubWideBreakpoint;
+
+    if (!isWide) {
+      return Padding(
+        padding: Padding12,
+        child: AppSurfaceCard(
+          padding: Padding12,
+          elevated: true,
+          child: Column(
+            spacing: 12,
+            children: [
+              if (portraitHeader != null) ...[
+                portraitHeader!,
+                const SocialHubDivider(),
+              ],
+              Expanded(child: feed),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final double hPad = indexHorizontalPadding(viewportWidth);
+    final Widget mainCard = Expanded(
+      child: AppSurfaceCard(
+        padding: Padding16,
+        elevated: true,
+        child:
+          landscapeHeader != null ?
+          Column(
+            spacing: 12,
+            children: [
+              landscapeHeader!,
+              const SocialHubDivider(),
+              Expanded(child: feed),
+            ],
+          ) :
+          feed,
+      ),
+    );
+
+    final Widget sideBox = SizedBox(
+      width: sidebarWidth,
+      child: sidebar,
+    );
+
+    return Padding(
+      padding: EdgeInsetsDirectional.symmetric(horizontal: hPad) + PaddingV16,
+      child: Row(
+        crossAxisAlignment:
+          stretchCrossAxis ?
+          CrossAxisAlignment.stretch :
+          CrossAxisAlignment.start,
+        spacing: 24,
+        children:
+          sidebarOnLeft ?
+          [sideBox, mainCard] :
+          [mainCard, sideBox],
+      ),
+    );
+  }
+}
+
+/// 广场统一帖子流容器（统一 EasyRefresh、AlwaysScrollableScrollPhysics 与空态样式）。
+class const SocialHubFeedList({
+  super.key,
+  required final EasyRefreshController refreshController,
+  required final ScrollController scrollController,
+  required final List<SurfTimelineDetails> items,
+  required final Future<void> Function() onRefresh,
+  required final Future<void> Function() onLoadMore,
+  final BangumiTimelineTileUIConfig? Function(int index, SurfTimelineDetails item)? tileConfigBuilder,
+  final bool refreshOnStart = false,
+  final bool isRefreshing = false,
+  final String? emptySubtitle,
+  final Axis? triggerAxis,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
+    return EasyRefresh(
+      controller: refreshController,
+      scrollController: scrollController,
+      triggerAxis: triggerAxis,
+      header: const TextHeader(),
+      footer: const TextFooter(),
+      callRefreshOverOffset: 15,
+      callLoadOverOffset: 15,
+      refreshOnStart: refreshOnStart,
+      onRefresh: onRefresh,
+      onLoad: onLoadMore,
+      child: ListView.separated(
+        controller: scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 12),
+        itemCount: items.isEmpty ? 1 : items.length,
+        separatorBuilder: (_, _) => const SizedBox(height: 6),
+        itemBuilder: (_, index) {
+          if (items.isEmpty) {
+            if (isRefreshing) {
+              return const SizedBox(height: 120);
+            }
+
+            return Padding(
+              padding: PaddingV24,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    ScalableText(
+                      '¯\\_(ツ)_/¯',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s16,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                    if (emptySubtitle != null)
+                      ScalableText(
+                        emptySubtitle!,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: palette.textTertiary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final SurfTimelineDetails item = items[index];
+          final BangumiTimelineTileUIConfig? tileConfig = tileConfigBuilder?.call(index, item);
+
+          if (tileConfig == null) {
+            return Provider<SurfTimelineDetails>.value(
+              value: item,
+              child: const BangumiTimelineTile(),
+            );
+          }
+
+          return MultiProvider(
+            providers: [
+              Provider<SurfTimelineDetails>.value(value: item),
+              Provider<BangumiTimelineTileUIConfig>.value(value: tileConfig),
+            ],
+            child: const BangumiTimelineTile(),
+          );
+        },
+      ),
+    );
   }
 }

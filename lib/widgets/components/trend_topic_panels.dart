@@ -3,46 +3,18 @@ import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
+export 'package:bangu_lite/models/providers/timeline_flow_model.dart' show AggregatedSubject;
+
 enum TrendSortMode(final String label) {
   hot('默认热度'),
   replies('按回复数'),
   recent('最新发布');
-}
-
-class AggregatedSubject({
-  required final int subjectID,
-  required final String title,
-  final SubjectType? subjectType,
-}) {
-  int topicCount = 0;
-  int totalReplies = 0;
-}
-
-/// 热点话题主栏顶部的标题与排序切换条（自动区分桌面/移动端样式）。
-class const TrendTopicHeaderBar({
-  super.key,
-  required final TrendSortMode sortMode,
-  required final ValueChanged<TrendSortMode> onSelectSortMode,
-  required final bool compact,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return
-      compact ?
-      TrendTopicHeaderPortrait(
-        sortMode: sortMode,
-        onSelectSortMode: onSelectSortMode,
-      ) :
-      TrendTopicHeaderLandscape(
-        sortMode: sortMode,
-        onSelectSortMode: onSelectSortMode,
-      );
-  }
 }
 
 class const TrendTopicHeaderLandscape({
@@ -176,16 +148,13 @@ class const TrendSortPill({
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: compact ? PaddingH6 : PaddingH12V6,
-          child: Padding(
-            padding: compact ? PaddingV6 : EdgeInsets.zero,
-            child: ScalableText(
-              mode.label,
-              style: TextStyle(
-                fontSize: compact ? AppFontSize.s12 : AppFontSize.s13,
-                fontWeight: active ? FontWeight.bold : null,
-                color: active ? palette.rubyFg : palette.textSecondary,
-              ),
+          padding: compact ? Padding6 : PaddingH12V6,
+          child: ScalableText(
+            mode.label,
+            style: TextStyle(
+              fontSize: compact ? AppFontSize.s12 : AppFontSize.s13,
+              fontWeight: active ? FontWeight.bold : null,
+              color: active ? palette.rubyFg : palette.textSecondary,
             ),
           ),
         ),
@@ -353,19 +322,16 @@ class const TrendHotSubjectRow({
               ),
 
               Container(
-                padding: PaddingH6,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: palette.rubySoft,
                   borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: ScalableText(
-                    '${entry.topicCount} 帖',
-                    style: TextStyle(
-                      fontSize: AppFontSize.s12,
-                      color: palette.rubyFg,
-                    ),
+                child: ScalableText(
+                  '${entry.topicCount} 帖',
+                  style: TextStyle(
+                    fontSize: AppFontSize.s12,
+                    color: palette.rubyFg,
                   ),
                 ),
               ),

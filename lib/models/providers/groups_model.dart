@@ -16,16 +16,14 @@ import 'package:dio/dio.dart';
 
 class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
 
-  //仅占位
   GroupsModel({
     super.subjectID = 'groups',
-    this.selectedGroupInfo
-  }){
-
-    if (selectedGroupInfo?.groupName == null) {
+    this.selectedGroupInfo,
+    bool autoLoadGroups = false,
+  }) {
+    if (autoLoadGroups) {
       loadGroups();
     }
-
   }
 
   GroupInfo? selectedGroupInfo;
@@ -154,6 +152,15 @@ class GroupsModel extends BaseModel<String?, GroupTopicInfo, GroupTopicDetails>{
     if (current.groupTitle == null || current.groupTitle!.trim().isEmpty) {
       current.groupTitle = matched.groupTitle;
     }
+  }
+
+  void selectGroup(GroupInfo? group) {
+    final bool isGroupChanged = selectedGroupInfo?.groupName != group?.groupName;
+    if (isGroupChanged) {
+      contentListData.clear();
+    }
+    selectedGroupInfo = group;
+    notifyListeners();
   }
 
   /// 外部(列表追加动画完成后)需要让依赖 groupsData/contentListData 的组件刷新时调用

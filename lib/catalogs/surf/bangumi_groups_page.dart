@@ -3,6 +3,7 @@ import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/request_client.dart';
+import 'package:bangu_lite/internal/services/comment_composer_action.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 @FFAutoImport()
@@ -17,7 +18,6 @@ import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/group_feed_header.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_timeline_tile.dart';
-import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/views/groups_select_view.dart';
@@ -38,7 +38,6 @@ class const BangumiGroupsPage({
 class BangumiGroupsPageState extends State<BangumiGroupsPage> {
   final ScrollController topicScrollController = ScrollController();
   final EasyRefreshController refreshController = EasyRefreshController();
-  final ValueNotifier<int> allTopicsRefreshNotifier = ValueNotifier(0);
 
   bool isMobilePickerExpanded = false;
   bool isRefreshingTopics = false;
@@ -48,7 +47,6 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
   void dispose() {
     topicScrollController.dispose();
     refreshController.dispose();
-    allTopicsRefreshNotifier.dispose();
     super.dispose();
   }
 
@@ -78,14 +76,13 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
     final groupsModel = context.read<GroupsModel>();
     final bool wasSelected = groupsModel.selectedGroupInfo != null;
 
-    groupsModel.selectedGroupInfo = null;
-    if (wasSelected) {
-      isRefreshingTopics = true;
-    }
-    groupsModel.notifyGroupDataChanged();
+    groupsModel.selectGroup(null);
 
-    if (isMobilePickerExpanded) {
-      setState(() => isMobilePickerExpanded = false);
+    if (wasSelected || isMobilePickerExpanded) {
+      setState(() {
+        if (wasSelected) isRefreshingTopics = true;
+        isMobilePickerExpanded = false;
+      });
     }
 
     if (wasSelected) {
@@ -95,18 +92,15 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
 
   void selectGroup(BuildContext context, GroupInfo group) {
     final groupsModel = context.read<GroupsModel>();
-    final String? previousGroupName = groupsModel.selectedGroupInfo?.groupName;
-    final bool isSwitchingGroup = previousGroupName != group.groupName;
+    final bool isSwitchingGroup = groupsModel.selectedGroupInfo?.groupName != group.groupName;
 
-    if (isSwitchingGroup) {
-      groupsModel.contentListData.clear();
-      isRefreshingTopics = true;
-    }
-    groupsModel.selectedGroupInfo = group;
-    groupsModel.notifyGroupDataChanged();
+    groupsModel.selectGroup(group);
 
-    if (isMobilePickerExpanded) {
-      setState(() => isMobilePickerExpanded = false);
+    if (isSwitchingGroup || isMobilePickerExpanded) {
+      setState(() {
+        if (isSwitchingGroup) isRefreshingTopics = true;
+        isMobilePickerExpanded = false;
+      });
     }
 
     triggerTopicsRefresh(context);
@@ -164,8 +158,6 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
   }
 
   void handleComposeGroupTopic(BuildContext context) {
-    final indexModel = context.read<IndexModel>();
-    final accountModel = context.read<AccountModel>();
     final groupsModel = context.read<GroupsModel>();
     final GroupInfo? selectedGroup = groupsModel.selectedGroupInfo;
 
@@ -178,67 +170,34 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
       return;
     }
 
-    if (!accountModel.isLogined()) {
-      fadeToaster(
-        color: getCurrentThemeColor(context),
-        context: context,
-        message: '请先登录以发布内容',
-      );
-      return;
-    }
-
-    void invokeRequestSnackBar({String? message, bool? requestStatus}) => showRequestSnackBar(
-      message: message,
-      requestStatus: requestStatus,
-      backgroundColor: getCurrentThemeColor(context),
-    );
-
-    Future<int> invokeSendComment((String, String) message) => accountModel.postContent(
-      subjectID: selectedGroup.groupName,
-      title: message.$1,
-      content: message.$2,
-      postContentType: PostCommentType.postGroupTopic,
-      actionType: UserContentActionType.post,
-      fallbackAction: (errorMessage) => invokeRequestSnackBar(
-        message: errorMessage,
-        requestStatus: false,
-      ),
-    );
-
-    void onPostContent(int resultID, (String, String) message) => Navigator.pushNamed(
+    openCommentComposerAction(
       context,
-      Routes.groupTopic,
-      arguments: {
-        'groupsModel': groupsModel,
-        'groupTopicInfo': GroupTopicInfo()
-          ..createdTime = DateTime.now().millisecondsSinceEpoch
-          ..contentTitle = message.$1
-          ..topicID = resultID
-          ..userInformation = AccountModel.loginedUserInformations.userInformation
-          ..groupInfo = selectedGroup,
-        'themeColor': getCurrentThemeColor(context),
+      contentID: selectedGroup.groupName,
+      draftKey: selectedGroup.groupID,
+      titleText: '在 ${selectedGroup.groupTitle} 发布帖子',
+      postCommentType: PostCommentType.postGroupTopic,
+      showLoadingSnackBar: true,
+      showSuccessSnackBar: false,
+      notLoggedInMessage: '请先登录以发布内容',
+      onSendMessage: (result) {
+        if (!mounted || result.$1 == null || result.$2 is! (String, String)) return;
+        final (String title, _) = result.$2 as (String, String);
+        Navigator.pushNamed(
+          context,
+          Routes.groupTopic,
+          arguments: {
+            'groupsModel': groupsModel,
+            'groupTopicInfo': GroupTopicInfo()
+              ..createdTime = DateTime.now().millisecondsSinceEpoch
+              ..contentTitle = title
+              ..topicID = result.$1!
+              ..userInformation = AccountModel.loginedUserInformations.userInformation
+              ..groupInfo = selectedGroup,
+            'themeColor': getCurrentThemeColor(context),
+          },
+        );
       },
     );
-
-    Navigator.pushNamed(
-      context,
-      Routes.sendComment,
-      arguments: {
-        'contentID': selectedGroup.groupName,
-        'postCommentType': PostCommentType.postGroupTopic,
-        'title': '在 ${selectedGroup.groupTitle} 发布帖子',
-        'preservationContent': indexModel.draftContent[selectedGroup.groupID],
-      },
-    ).then((content) async {
-      if (content is (String, String)) {
-        invokeRequestSnackBar();
-        final int result = await invokeSendComment(content);
-        debugPrint('[PostContent] sendMessageResult:$result SendContent: $content');
-        if (mounted && result != 0) {
-          onPostContent(result, content);
-        }
-      }
-    });
   }
 
   Future<void> loadUIGroupTopics(
@@ -251,8 +210,7 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
     final int requestToken = ++activeTopicRequestToken;
 
     if (isRefresh && !isRefreshingTopics) {
-      isRefreshingTopics = true;
-      allTopicsRefreshNotifier.value += 1;
+      setState(() => isRefreshingTopics = true);
     }
 
     final Iterable<dynamic> currentItems =
@@ -286,7 +244,9 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
 
     if (!context.mounted || requestToken != activeTopicRequestToken) return;
 
-    isRefreshingTopics = false;
+    if (isRefreshingTopics) {
+      setState(() => isRefreshingTopics = false);
+    }
 
     if (!result && !isRefresh) {
       fadeToaster(
@@ -295,16 +255,12 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
         message: '没有更多内容了',
       );
     }
-
-    allTopicsRefreshNotifier.value += 1;
-    groupsModel.notifyGroupDataChanged();
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final double viewportWidth = MediaQuery.sizeOf(context).width;
-    final bool isWide = viewportWidth >= kSocialHubWideBreakpoint;
 
     return ChangeNotifierProvider(
       key: ValueKey(widget.selectedGroupInfo?.groupName),
@@ -313,15 +269,11 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
           context,
           widget.selectedGroupInfo,
         );
-        final model = GroupsModel(
+        return GroupsModel(
           subjectID: 'groupsTopic',
           selectedGroupInfo: initialGroup,
+          autoLoadGroups: true,
         );
-        // GroupsModel 构造仅在未选定小组时自动拉取目录；选定小组进入时补拉一次以填充侧边栏并补全头像/成员数
-        if (initialGroup?.groupName != null) {
-          model.loadGroups();
-        }
-        return model;
       },
       child: Builder(
         builder: (context) {
@@ -334,41 +286,79 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
               title: 'Bangumi 小组',
               onRefresh: () => triggerTopicsRefresh(context),
             ),
-            body: Consumer<GroupsModel>(
-              builder: (context, groupsModel, _) {
+            body: Consumer2<GroupsModel, TimelineFlowModel>(
+              builder: (context, groupsModel, timelineFlowModel, _) {
                 final GroupInfo? selectedGroup = groupsModel.selectedGroupInfo;
-                final Widget feedView = GroupTopicsFeedView(
-                  selectedGroup: selectedGroup,
+                final List<SurfTimelineDetails> topicItems = (
+                  selectedGroup == null ?
+                  interceptSelectedSurfTimelineType(
+                    timelineFlowModel.timelinesData,
+                    bangumiSurfTimelineType: BangumiSurfTimelineType.group,
+                  ) :
+                  loadSurfTimelineDetails(
+                    groupsModel.contentListData,
+                    bangumiSurfTimelineType: BangumiSurfTimelineType.group,
+                  )
+                ).toList();
+
+                final Widget feedView = SocialHubFeedList(
                   refreshController: refreshController,
                   scrollController: topicScrollController,
-                  refreshNotifier: allTopicsRefreshNotifier,
+                  refreshOnStart: true,
                   isRefreshing: isRefreshingTopics,
+                  items: topicItems,
                   onRefresh: () => loadUIGroupTopics(context, isRefresh: true),
                   onLoadMore: () => loadUIGroupTopics(context),
-                  onSourceTap: (details) => selectGroupFromSource(context, details),
+                  tileConfigBuilder: (_, _) => BangumiTimelineTileUIConfig(
+                    hideSource: selectedGroup != null,
+                    onSourceTap: (details) => selectGroupFromSource(context, details),
+                  ),
                 );
 
-                return
-                  isWide ?
-                  GroupsLandscape(
-                    viewportWidth: viewportWidth,
+                return SocialHubBodyLayout(
+                  viewportWidth: viewportWidth,
+                  sidebarOnLeft: true,
+                  sidebarWidth: kSocialHubGroupsSidebarWidth,
+                  stretchCrossAxis: true,
+                  feed: feedView,
+                  landscapeHeader: GroupFeedHeaderLandscape(
                     selectedGroup: selectedGroup,
                     isLoggedIn: isLoggedIn,
-                    feedView: feedView,
-                    onSelectGroup: (group) => selectGroup(context, group),
-                    onBackHome: () => selectAllGroups(context),
                     onCompose: () => handleComposeGroupTopic(context),
-                  ) :
-                  GroupsPortrait(
+                  ),
+                  portraitHeader: Column(
+                    spacing: 12,
+                    children: [
+                      GroupFeedHeaderPortrait(
+                        selectedGroup: selectedGroup,
+                        isLoggedIn: isLoggedIn,
+                        isPickerExpanded: isMobilePickerExpanded,
+                        onBackHome: () => selectAllGroups(context),
+                        onCompose: () => handleComposeGroupTopic(context),
+                        onTogglePicker: () => toggleMobilePicker(context),
+                      ),
+
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        alignment: Alignment.topCenter,
+                        child:
+                          isMobilePickerExpanded ?
+                          GroupsSelectView(
+                            selectedGroupName: selectedGroup?.groupName,
+                            isSidebarLayout: false,
+                            onGroupSelected: (group) => selectGroup(context, group),
+                          ) :
+                          const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                  sidebar: GroupsDirectorySidebar(
                     selectedGroup: selectedGroup,
-                    isLoggedIn: isLoggedIn,
-                    isPickerExpanded: isMobilePickerExpanded,
-                    feedView: feedView,
                     onSelectGroup: (group) => selectGroup(context, group),
                     onBackHome: () => selectAllGroups(context),
-                    onCompose: () => handleComposeGroupTopic(context),
-                    onTogglePicker: () => toggleMobilePicker(context),
-                  );
+                  ),
+                );
               },
             ),
           );
@@ -378,234 +368,49 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
   }
 }
 
-/// 小组页宽屏双栏布局：左侧常驻「选择小组」目录 + 右侧统一外层容器包裹头部与话题流。
-class const GroupsLandscape({
+/// 小组页宽屏左侧常驻「选择小组」目录面板。
+class const GroupsDirectorySidebar({
   super.key,
-  required final double viewportWidth,
   required final GroupInfo? selectedGroup,
-  required final bool isLoggedIn,
-  required final Widget feedView,
   required final ValueChanged<GroupInfo> onSelectGroup,
   required final VoidCallback onBackHome,
-  required final VoidCallback onCompose,
 }) extends StatelessWidget {
-
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final double hPad = indexHorizontalPadding(viewportWidth);
 
-    return Padding(
-      padding: EdgeInsetsDirectional.symmetric(horizontal: hPad) + PaddingV16,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 24,
+    return AppSurfaceCard(
+      padding: Padding16,
+      elevated: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
         children: [
-          SizedBox(
-            width: kSocialHubGroupsSidebarWidth,
-            child: AppSurfaceCard(
-              padding: Padding16,
-              elevated: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    spacing: 6,
-                    children: [
-                      ScalableText(
-                        '选择小组',
-                        style: TextStyle(
-                          fontSize: AppFontSize.s16,
-                          color: palette.textPrimary,
-                        ),
-                      ),
-
-                      if (selectedGroup != null)
-                        GroupBackHomeButton(onTap: onBackHome),
-                    ],
-                  ),
-
-                  Expanded(
-                    child: GroupsSelectView(
-                      selectedGroupName: selectedGroup?.groupName,
-                      isSidebarLayout: true,
-                      onGroupSelected: onSelectGroup,
-                    ),
-                  ),
-                ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 6,
+            children: [
+              ScalableText(
+                '选择小组',
+                style: TextStyle(
+                  fontSize: AppFontSize.s16,
+                  color: palette.textPrimary,
+                ),
               ),
-            ),
+
+              if (selectedGroup != null)
+                GroupBackHomeButton(onTap: onBackHome),
+            ],
           ),
 
           Expanded(
-            child: AppSurfaceCard(
-              padding: Padding16,
-              elevated: true,
-              child: Column(
-                spacing: 12,
-                children: [
-                  GroupFeedHeaderLandscape(
-                    selectedGroup: selectedGroup,
-                    isLoggedIn: isLoggedIn,
-                    onCompose: onCompose,
-                  ),
-
-                  const SocialHubDivider(),
-
-                  Expanded(child: feedView),
-                ],
-              ),
+            child: GroupsSelectView(
+              selectedGroupName: selectedGroup?.groupName,
+              isSidebarLayout: true,
+              onGroupSelected: onSelectGroup,
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 小组页窄屏单栏布局：统一外层容器包裹可展开小组切换面板 + 淡分割线 + 内嵌话题流。
-class const GroupsPortrait({
-  super.key,
-  required final GroupInfo? selectedGroup,
-  required final bool isLoggedIn,
-  required final bool isPickerExpanded,
-  required final Widget feedView,
-  required final ValueChanged<GroupInfo> onSelectGroup,
-  required final VoidCallback onBackHome,
-  required final VoidCallback onCompose,
-  required final VoidCallback onTogglePicker,
-}) extends StatelessWidget {
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: Padding12,
-      child: AppSurfaceCard(
-        padding: Padding12,
-        elevated: true,
-        child: Column(
-          spacing: 12,
-          children: [
-            GroupFeedHeaderPortrait(
-              selectedGroup: selectedGroup,
-              isLoggedIn: isLoggedIn,
-              isPickerExpanded: isPickerExpanded,
-              onBackHome: onBackHome,
-              onCompose: onCompose,
-              onTogglePicker: onTogglePicker,
-            ),
-
-            AnimatedSize(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child:
-                isPickerExpanded ?
-                GroupsSelectView(
-                  selectedGroupName: selectedGroup?.groupName,
-                  isSidebarLayout: false,
-                  onGroupSelected: onSelectGroup,
-                ) :
-                const SizedBox.shrink(),
-            ),
-
-            const SocialHubDivider(),
-
-            Expanded(child: feedView),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 小组话题列表视图（承载 EasyRefresh 与连续 ScrollPosition，避免切组时打断刷新指示器动画）。
-class const GroupTopicsFeedView({
-  super.key,
-  required final GroupInfo? selectedGroup,
-  required final EasyRefreshController refreshController,
-  required final ScrollController scrollController,
-  required final ValueNotifier<int> refreshNotifier,
-  required final bool isRefreshing,
-  required final Future<void> Function() onRefresh,
-  required final Future<void> Function() onLoadMore,
-  required final ValueChanged<SurfTimelineDetails> onSourceTap,
-}) extends StatelessWidget {
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-    final timelineFlowModel = context.read<TimelineFlowModel>();
-    final groupsModel = context.read<GroupsModel>();
-
-    return EasyRefresh(
-      controller: refreshController,
-      scrollController: scrollController,
-      header: const TextHeader(),
-      footer: const TextFooter(),
-      callRefreshOverOffset: 15,
-      callLoadOverOffset: 15,
-      refreshOnStart: true,
-      onRefresh: onRefresh,
-      onLoad: onLoadMore,
-      child: ValueListenableBuilder<int>(
-        valueListenable: refreshNotifier,
-        builder: (_, _, _) {
-          final List<SurfTimelineDetails> topicItems = (
-            selectedGroup == null ?
-            interceptSelectedSurfTimelineType(
-              timelineFlowModel.timelinesData,
-              bangumiSurfTimelineType: BangumiSurfTimelineType.group,
-            ) :
-            loadSurfTimelineDetails(
-              groupsModel.contentListData,
-              bangumiSurfTimelineType: BangumiSurfTimelineType.group,
-            )
-          ).toList();
-
-          return ListView.separated(
-            controller: scrollController,
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 12),
-            itemCount: topicItems.isEmpty ? 1 : topicItems.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 6),
-            itemBuilder: (_, index) {
-              if (topicItems.isEmpty) {
-                if (isRefreshing) {
-                  return const SizedBox(height: 120);
-                }
-
-                return Padding(
-                  padding: PaddingV24,
-                  child: Center(
-                    child: ScalableText(
-                      '¯\\_(ツ)_/¯',
-                      style: TextStyle(
-                        fontSize: AppFontSize.s16,
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                  ),
-                );
-              }
-
-              return MultiProvider(
-                providers: [
-                  Provider<SurfTimelineDetails>.value(value: topicItems[index]),
-                  Provider<BangumiTimelineTileUIConfig>.value(
-                    value: BangumiTimelineTileUIConfig(
-                      hideSource: selectedGroup != null,
-                      onSourceTap: onSourceTap,
-                    ),
-                  ),
-                ],
-                child: const BangumiTimelineTile(),
-              );
-            },
-          );
-        },
       ),
     );
   }

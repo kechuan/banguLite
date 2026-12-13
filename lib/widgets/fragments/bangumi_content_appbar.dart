@@ -1,13 +1,11 @@
 import 'dart:math';
 
-import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
+import 'package:bangu_lite/internal/services/comment_composer_action.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
-import 'package:bangu_lite/models/providers/index_model.dart';
-import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/fragments/toggle_theme_mode_button.dart';
 import 'package:flutter/foundation.dart';
@@ -16,98 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-/// 统一的评论/发帖编辑页触发逻辑（供通用帖子页侧栏、顶栏及旧版 AppBar 共用）。
-Future<void> openCommentComposerAction(
-  BuildContext context, {
-  int? contentID,
-  String? titleText,
-  PostCommentType? postCommentType,
-  Function((int?, Object))? onSendMessage,
-}) async {
-  final indexModel = context.read<IndexModel>();
-  final accountModel = context.read<AccountModel>();
-
-  void invokeToaster({String? message}) => fadeToaster(
-    color: getCurrentThemeColor(context),
-    context: context,
-    message: message ?? '请求中',
-  );
-
-  if (postCommentType == PostCommentType.postBlog) {
-    invokeToaster(message: '暂不支持发送长评');
-    return;
-  }
-
-  void invokeRequestSnackBar({String? message, bool? requestStatus}) => showRequestSnackBar(
-    message: message,
-    requestStatus: requestStatus,
-    backgroundColor: getCurrentThemeColor(context),
-  );
-
-  Future<int> invokeSendComment(String message) => accountModel.toggleComment(
-    contentID: contentID,
-    commentContent: message,
-    postCommentType: postCommentType,
-    actionType: UserContentActionType.post,
-    fallbackAction: (errorMessage) => invokeRequestSnackBar(
-      message: errorMessage,
-      requestStatus: false,
-    ),
-  );
-
-  Future<int> invokePostContent((String, String) content) => accountModel.postContent(
-    subjectID: contentID,
-    title: content.$1,
-    content: content.$2,
-    postContentType: postCommentType,
-    actionType: UserContentActionType.post,
-    fallbackAction: (errorMessage) => invokeRequestSnackBar(
-      message: errorMessage,
-      requestStatus: false,
-    ),
-  );
-
-  if (accountModel.isLogined() == false) {
-    invokeToaster(message: '评论功能需要先经过登录');
-    return;
-  }
-
-  final dynamic content = await Navigator.of(context).pushNamed(
-    Routes.sendComment,
-    arguments: {
-      'contentID': contentID,
-      'postCommentType': postCommentType,
-      'title': titleText,
-      'preservationContent': indexModel.draftContent[contentID],
-    },
-  );
-
-  debugPrint('[PostContent] id:$contentID/$postCommentType');
-
-  if (content is String) {
-    final int result = await invokeSendComment(content);
-    debugPrint('[PostContent] sendMessageResult:$result SendContent: $content');
-    if (result != 0) {
-      invokeRequestSnackBar(message: '回帖成功', requestStatus: true);
-      onSendMessage?.call((result, content));
-    } else {
-      invokeToaster(message: '因错误未能发送 内容已保留至草稿纸');
-      indexModel.draftContent.addAll({contentID: ('', content)});
-    }
-  }
-
-  if (content is (String, String)) {
-    final int result = await invokePostContent(content);
-    debugPrint('[PostContent] sendMessageResult:$result SendContent: $content');
-    if (result != 0) {
-      invokeRequestSnackBar(message: '回帖成功', requestStatus: true);
-      onSendMessage?.call((result, content));
-    } else {
-      invokeToaster(message: '因错误而未能发送 内容已保留至草稿纸');
-      indexModel.draftContent.addAll({contentID: (content.$1, content.$2)});
-    }
-  }
-}
+export 'package:bangu_lite/internal/services/comment_composer_action.dart';
 
 class const BangumiContentAppbar({
   super.key,

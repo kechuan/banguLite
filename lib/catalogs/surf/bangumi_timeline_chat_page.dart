@@ -1,21 +1,18 @@
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/request_client.dart';
+import 'package:bangu_lite/internal/services/comment_composer_action.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
-import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
-import 'package:bangu_lite/widgets/fragments/animated/animated_transition.dart';
-import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
 import 'package:bangu_lite/widgets/fragments/ep_comment_tile.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
-import 'package:easy_refresh/easy_refresh.dart';
 import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -34,10 +31,48 @@ class const BangumiTimelineChatPage({
 }
 
 class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
-  Future? timelineChatFuture;
+  Future<List<EpCommentDetails>>? repliesFuture;
+  final List<EpCommentDetails> appendedReplies = [];
 
-  final GlobalKey<AnimatedListState> animatedListKey = GlobalKey();
-  final Map<int, String> userCommentMap = {};
+  @override
+  void initState() {
+    super.initState();
+    initRepliesFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant BangumiTimelineChatPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (
+      oldWidget.timelineID != widget.timelineID ||
+      oldWidget.initialChatFuture != widget.initialChatFuture
+    ) {
+      appendedReplies.clear();
+      initRepliesFuture();
+    }
+  }
+
+  void initRepliesFuture() {
+    if (widget.timelineID == 0) {
+      repliesFuture = null;
+      return;
+    }
+
+    final Future<dynamic> rawFuture =
+      widget.initialChatFuture ??
+      HttpApiClient.client.get(BangumiAPIUrls.timelineReply(widget.timelineID));
+
+    repliesFuture = rawFuture.then((response) {
+      final dynamic responseData = response?.data;
+      if (responseData is! List) return const <EpCommentDetails>[];
+
+      final List<EpCommentDetails> parsed = loadEpCommentDetails(responseData);
+      for (int i = 0; i < parsed.length; i++) {
+        parsed[i].epCommentIndex = '${i + 2}';
+      }
+      return parsed;
+    });
+  }
 
   EpCommentDetails resolveAuthorCommentDetails() {
     final CommentDetails currentCommentDetail;
@@ -67,10 +102,16 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
       titleText: '时间线 #${widget.timelineID}',
       postCommentType: PostCommentType.replyTimeline,
       onSendMessage: (message) {
+        if (!mounted || message.$2 is! String) return;
         setState(() {
-          userCommentMap.addAll({userCommentMap.length: message.$2 as String});
+          appendedReplies.add(
+            EpCommentDetails()
+              ..userInformation = AccountModel.loginedUserInformations.userInformation
+              ..commentID = message.$1
+              ..comment = message.$2 as String
+              ..commentTimeStamp = DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          );
         });
-        animatedListKey.currentState?.insertItem(0);
       },
     );
   }
@@ -79,7 +120,7 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
     if (content != null) return;
 
     final accountModel = context.read<AccountModel>();
-    void invokePopout() => Navigator.pop(context);
+    final Color themeColor = getCurrentThemeColor(context);
 
     accountModel.postContent(
       subjectID: widget.timelineID,
@@ -89,15 +130,14 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
         showRequestSnackBar(
           message: message,
           requestStatus: false,
-          backgroundColor: getCurrentThemeColor(context),
+          backgroundColor: themeColor,
         );
       },
     ).then((resultID) {
-      if (resultID != 0) {
-        debugPrint("timelineID: $resultID 删除成功");
-        widget.onDeleteAction?.call(resultID);
-        invokePopout();
-      }
+      if (!mounted || resultID == 0) return;
+      debugPrint('timelineID: $resultID 删除成功');
+      widget.onDeleteAction?.call(resultID);
+      Navigator.pop(context);
     });
   }
 
@@ -143,39 +183,32 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
       );
     }
 
-    timelineChatFuture ??=
-      widget.initialChatFuture ??
-      HttpApiClient.client.get(BangumiAPIUrls.timelineReply(widget.timelineID));
-
     final EpCommentDetails authorCommentDetails = resolveAuthorCommentDetails();
     final String webUrl = BangumiWebUrls.timelineReplies('user', widget.timelineID);
 
-    final Widget mainScrollView = EasyRefresh(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.only(
-          top: isLandscape ? 18 : 12,
-          bottom: MediaQuery.paddingOf(context).bottom + 24,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 12,
-          children: [
-            TimelineChatAuthorContentCard(
-              timelineID: widget.timelineID,
-              authorCommentData: authorCommentDetails,
-              isLandscape: isLandscape,
-              onUpdateComment: handleDeleteTimeline,
-            ),
+    final Widget mainScrollView = SingleChildScrollView(
+      padding: EdgeInsets.only(
+        top: isLandscape ? 18 : 12,
+        bottom: MediaQuery.paddingOf(context).bottom + 24,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          TimelineChatAuthorContentCard(
+            timelineID: widget.timelineID,
+            authorCommentData: authorCommentDetails,
+            isLandscape: isLandscape,
+            onUpdateComment: handleDeleteTimeline,
+          ),
 
-            TimelineChatRepliesCard(
-              timelineID: widget.timelineID,
-              timelineChatFuture: timelineChatFuture!,
-              animatedListKey: animatedListKey,
-              userCommentMap: userCommentMap,
-              isLandscape: isLandscape,
-            ),
-          ],
-        ),
+          TimelineChatRepliesCard(
+            timelineID: widget.timelineID,
+            repliesFuture: repliesFuture!,
+            appendedReplies: appendedReplies,
+            isLandscape: isLandscape,
+          ),
+        ],
       ),
     );
 
@@ -194,50 +227,16 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
           ),
 
           Expanded(
-            child:
-              isLandscape ?
-              TimelineChatLandscape(
-                mainScrollView: mainScrollView,
-                authorUser: authorCommentDetails.userInformation,
-                onReplyTap: handleOpenReplyComposer,
-              ) :
-              GeneralContentPortrait(mainScrollView: mainScrollView),
-          ),
-        ],
-      ),
-    );
-  }
-}
+            child: GeneralContentTwoColumnLayout(
+              isLandscape: isLandscape,
+              mainScrollView: mainScrollView,
+              sidebarChildren: [
+                GeneralContentAuthorInformationCard(
+                  authorUser: authorCommentDetails.userInformation,
+                ),
 
-/// 独立时间线吐槽桌面宽屏双栏布局：左侧主楼与回复流，右侧楼主卡片与快捷回复卡片。
-class const TimelineChatLandscape({
-  super.key,
-  required final Widget mainScrollView,
-  required final UserInformation? authorUser,
-  required final VoidCallback onReplyTap,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 18,
-        children: [
-          Expanded(child: mainScrollView),
-
-          SizedBox(
-            width: kGeneralContentSidebarWidth,
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(top: 18, bottom: 24),
-              child: Column(
-                spacing: 12,
-                children: [
-                  GeneralContentAuthorInformationCard(authorUser: authorUser),
-
-                  TimelineChatActionPanel(onReplyTap: onReplyTap),
-                ],
-              ),
+                TimelineChatActionPanel(onReplyTap: handleOpenReplyComposer),
+              ],
             ),
           ),
         ],
@@ -326,9 +325,8 @@ class const TimelineChatAuthorContentCard({
 class const TimelineChatRepliesCard({
   super.key,
   required final int timelineID,
-  required final Future timelineChatFuture,
-  required final GlobalKey<AnimatedListState> animatedListKey,
-  required final Map<int, String> userCommentMap,
+  required final Future<List<EpCommentDetails>> repliesFuture,
+  required final List<EpCommentDetails> appendedReplies,
   required final bool isLandscape,
 }) extends StatelessWidget {
   @override
@@ -339,14 +337,15 @@ class const TimelineChatRepliesCard({
       radius: isLandscape ? 18 : 12,
       padding: EdgeInsets.zero,
       elevated: true,
-      child: FutureBuilder(
-        future: timelineChatFuture,
+      child: FutureBuilder<List<EpCommentDetails>>(
+        future: repliesFuture,
         builder: (_, snapshot) {
           final bool isDone = snapshot.connectionState == ConnectionState.done;
-          final dynamic responseData = isDone && !snapshot.hasError ? snapshot.data?.data : null;
-          final List<EpCommentDetails> timelineChatData =
-            responseData is List ? loadEpCommentDetails(responseData) : const [];
-          final int totalCount = timelineChatData.length + userCommentMap.length;
+          final List<EpCommentDetails> serverReplies =
+            (isDone && !snapshot.hasError && snapshot.data != null) ?
+            snapshot.data! :
+            const [];
+          final int totalCount = serverReplies.length + appendedReplies.length;
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -398,7 +397,7 @@ class const TimelineChatRepliesCard({
                     ),
                   ),
                 )
-              else if (timelineChatData.isEmpty && userCommentMap.isEmpty)
+              else if (totalCount == 0)
                 Padding(
                   padding: Padding24,
                   child: Center(
@@ -412,39 +411,21 @@ class const TimelineChatRepliesCard({
                   ),
                 )
               else
-                AnimatedList.separated(
+                ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  key: animatedListKey,
-                  initialItemCount: totalCount,
-                  separatorBuilder: (_, _, _) => const SocialHubDivider(),
-                  removedSeparatorBuilder: (_, _, _) => const SocialHubDivider(),
-                  itemBuilder: (_, contentCommentIndex, animation) {
-                    if (contentCommentIndex >= timelineChatData.length) {
-                      final currentEpCommentDetails = EpCommentDetails()
-                        ..userInformation = AccountModel.loginedUserInformations.userInformation
-                        ..commentID = null
-                        ..comment = userCommentMap[contentCommentIndex - timelineChatData.length]
-                        ..epCommentIndex = '${contentCommentIndex + 2}'
-                        ..commentTimeStamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
-                      return fadeSizeTransition(
-                        animation: animation,
-                        child: EpCommentTile(
-                          postCommentType: PostCommentType.replyTimeline,
-                          contentID: timelineID,
-                          epCommentData: currentEpCommentDetails,
-                          contentPadding: isLandscape ? const EdgeInsets.all(18) : Padding12,
-                        ),
-                      );
-                    }
+                  itemCount: totalCount,
+                  separatorBuilder: (_, _) => const SocialHubDivider(),
+                  itemBuilder: (_, index) {
+                    final EpCommentDetails replyData =
+                      index < serverReplies.length ?
+                      serverReplies[index] :
+                      (appendedReplies[index - serverReplies.length]..epCommentIndex = '${index + 2}');
 
                     return EpCommentTile(
                       contentID: timelineID,
                       postCommentType: PostCommentType.replyTimeline,
-                      epCommentData:
-                        timelineChatData[contentCommentIndex]
-                          ..epCommentIndex = '${contentCommentIndex + 2}',
+                      epCommentData: replyData,
                       contentPadding: isLandscape ? const EdgeInsets.all(18) : Padding12,
                     );
                   },
