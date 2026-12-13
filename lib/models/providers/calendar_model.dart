@@ -9,15 +9,19 @@ import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+typedef SwitchCalendarLoader = Future<List<BangumiDetails>> Function(CancelToken cancelToken);
+
 /// 番剧放送日历与季度切换状态（从 [IndexModel] 拆分独立，避免切星期/刷新日历波及全局配置订阅者）。
 class CalendarModel extends ChangeNotifier {
   static const Duration defaultCalendarLoadTimeout = Duration(seconds: 5);
   static const Duration defaultConfiguredLoadTimeout = Duration(seconds: 20);
+  static const Duration defaultSeasonSwitchTimeout = Duration(seconds: 60);
 
   Duration? calendarLoadTimeout;
 
-  Duration resolveLoadTimeout() {
+  Duration resolveLoadTimeout({bool isSeasonSwitch = false}) {
     if (calendarLoadTimeout != null) return calendarLoadTimeout!;
+    if (isSeasonSwitch) return defaultSeasonSwitchTimeout;
 
     final bool hasConfiguredRoute =
       BangumiHostConfig.isUsingMirror ||
@@ -33,6 +37,12 @@ class CalendarModel extends ChangeNotifier {
   int selectedYear = DateTime.now().year;
   int selectedWeekDay = DateTime.now().weekday;
   SeasonType selectedSeason = getSeasonRange(DateTime.now().month, currentTime: true);
+
+  bool get isCurrentSeason {
+    final DateTime now = DateTime.now();
+    return selectedYear == now.year &&
+      selectedSeason.seasonText == getSeasonRange(now.month, currentTime: true).seasonText;
+  }
 
   Future<void>? loadingCalendarFuture;
   CancelToken? activeCancelToken;
@@ -56,7 +66,7 @@ class CalendarModel extends ChangeNotifier {
     return calendarBangumis['星期${weekday.dayText}'] ?? const [];
   }
 
-  Future<void> reloadCalendar({Future<List<BangumiDetails>> Function()? switchCalendar}) {
+  Future<void> reloadCalendar({SwitchCalendarLoader? switchCalendar}) {
     if (activeCancelToken != null && !activeCancelToken!.isCancelled) {
       activeCancelToken!.cancel('calendar reloaded');
     }
@@ -73,7 +83,7 @@ class CalendarModel extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> loadCalendar({Future<List<BangumiDetails>> Function()? switchCalendar}) {
+  Future<void> loadCalendar({SwitchCalendarLoader? switchCalendar}) {
     if (loadingCalendarFuture != null) return loadingCalendarFuture!;
 
     final requestFuture = requestCalendarData(switchCalendar: switchCalendar);
@@ -94,19 +104,21 @@ class CalendarModel extends ChangeNotifier {
     return false;
   }
 
-  Future<void> requestCalendarData({Future<List<BangumiDetails>> Function()? switchCalendar}) async {
+  Future<void> requestCalendarData({SwitchCalendarLoader? switchCalendar}) async {
     debugPrint("timestamp: ${DateTime.now()} calendar start");
 
     final int currentEpoch = ++requestEpoch;
     lastLoadTimedOut = false;
     final cancelToken = CancelToken();
     activeCancelToken = cancelToken;
-    final Duration effectiveTimeout = resolveLoadTimeout();
+    final Duration effectiveTimeout = resolveLoadTimeout(
+      isSeasonSwitch: switchCalendar != null,
+    );
     Response<dynamic>? response;
 
     try {
       if (switchCalendar != null) {
-        final detailsList = await switchCalendar().timeout(effectiveTimeout);
+        final detailsList = await switchCalendar(cancelToken).timeout(effectiveTimeout);
         if (currentEpoch != requestEpoch) return;
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
@@ -162,7 +174,9 @@ class CalendarModel extends ChangeNotifier {
 
         showResponseErrorSnackBar(
           source: 'CalendarModel',
-          requestUrl: switchCalendar == null ? BangumiAPIUrls.calendar : null,
+          requestUrl: switchCalendar == null ?
+            BangumiAPIUrls.calendar :
+            BangumiAPIUrls.bangumiSubjectSort,
           statusCode: response?.statusCode ?? dioError?.response?.statusCode,
           responseData: response?.data ?? dioError?.response?.data,
           error: e,

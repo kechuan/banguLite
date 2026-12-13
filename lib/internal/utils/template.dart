@@ -147,10 +147,31 @@ String formatRawResponseData(dynamic responseData, {int maxLength = 3000}) {
   return formatted;
 }
 
+/// 判断接口返回体是否为人机验证/防爬 HTML 页面（如 Anubis、Cloudflare Challenge）。
+bool isAntiBotChallengeHtml(dynamic responseData) {
+  if (responseData is! String) return false;
+
+  final String lower = responseData.trim().toLowerCase();
+  if (lower.isEmpty || !lower.contains('<') || !lower.contains('>')) {
+    return false;
+  }
+
+  return lower.contains("making sure you're not a bot") ||
+    lower.contains('making sure you&#39;re not a bot') ||
+    lower.contains('/.within.website/') ||
+    lower.contains('cf-challenge') ||
+    lower.contains('just a moment...') ||
+    lower.contains('attention required! | cloudflare');
+}
+
 /// 从异常响应数据中提炼单行摘要（HTML 剔除脚本与标签，JSON 优先取 message，否则展示错误本身）
 String summarizeUnexpectedResponse(dynamic responseData, {Object? error}) {
   if (responseData is Map && responseData['message'] != null) {
     return responseData['message'].toString().trim();
+  }
+
+  if (isAntiBotChallengeHtml(responseData)) {
+    return '站点 API 返回了人机验证页（非 JSON），该镜像站 API 子域可能开启了防爬验证，请切换其他可用镜像或使用官方源/代理';
   }
 
   if (responseData is String) {

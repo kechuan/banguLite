@@ -9,6 +9,7 @@ class const BangumiTabContentSelect({
   super.key,
   required final ValueNotifier<bool> isExpandedNotifier,
   final int initialIndex = 0,
+  final bool showCurrentWeekDates = true,
   final Function(int)? onTap,
 }) extends StatelessWidget {
   @override
@@ -42,7 +43,7 @@ class const BangumiTabContentSelect({
                       Duration(days: dayIdx - todayIndex),
                     );
                     final bool isSelected = dayIdx == initialIndex;
-                    final bool isToday = dayIdx == todayIndex;
+                    final bool isToday = showCurrentWeekDates && dayIdx == todayIndex;
 
                     return Expanded(
                       child: Material(
@@ -60,7 +61,7 @@ class const BangumiTabContentSelect({
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
-                              spacing: 3,
+                              spacing: showCurrentWeekDates ? 3 : 0,
                               children: [
                                 ScalableText(
                                   WeekDay.values[dayIdx].dayText,
@@ -72,28 +73,30 @@ class const BangumiTabContentSelect({
                                   ),
                                 ),
 
-                                Text(
-                                  '${date.month}/${date.day}',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.fade,
-                                  style: TextStyle(
-                                    fontSize: AppFontSize.s12,
-                                    fontWeight: isSelected ? FontWeight.bold : null,
-                                    fontFamilyFallback: convertSystemFontFamily(),
-                                    fontFeatures: const [FontFeature.tabularFigures()],
-                                    color: isSelected ? palette.accent : palette.textTertiary,
+                                if (showCurrentWeekDates) ...[
+                                  Text(
+                                    '${date.month}/${date.day}',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    overflow: TextOverflow.fade,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.s12,
+                                      fontWeight: isSelected ? FontWeight.bold : null,
+                                      fontFamilyFallback: convertSystemFontFamily(),
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                      color: isSelected ? palette.accent : palette.textTertiary,
+                                    ),
                                   ),
-                                ),
 
-                                Container(
-                                  width: 4,
-                                  height: 4,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: isToday ? palette.accent : Colors.transparent,
+                                  Container(
+                                    width: 4,
+                                    height: 4,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: isToday ? palette.accent : Colors.transparent,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ],
                             ),
                           ),

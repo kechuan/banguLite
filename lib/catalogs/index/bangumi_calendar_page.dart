@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/lifecycle.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/providers/calendar_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
@@ -143,11 +142,7 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
     return EasyRefresh.builder(
       header: const TextHeader(),
       onRefresh: () async {
-        if (
-          calendarModel.selectedYear == DateTime.now().year &&
-          calendarModel.selectedSeason.seasonText ==
-            getSeasonRange(DateTime.now().month, currentTime: true).seasonText
-        ) {
+        if (calendarModel.isCurrentSeason) {
           calendarLoadFuture = calendarModel.reloadCalendar();
           await calendarLoadFuture;
           checkNetworkSetupGuide(calendarModel);
@@ -236,14 +231,14 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
                       ),
 
                       // Row 3: 每日放送
-                      Selector<CalendarModel, int>(
-                        selector: (_, model) => model.selectedWeekDay,
+                      Selector<CalendarModel, (int, bool)>(
+                        selector: (_, model) => (model.selectedWeekDay, model.isCurrentSeason),
                         shouldRebuild: (previous, next) {
-                          debugPrint("receive rebuild day:$previous => $next");
+                          debugPrint("receive rebuild day:${previous.$1} => ${next.$1}");
                           return previous != next;
                         },
-                        builder: (_, weekday, _) {
-                          final selectedDay = calendarModel.selectedWeekDay;
+                        builder: (_, weekdayState, _) {
+                          final (selectedDay, isCurrentSeason) = weekdayState;
                           final weekdayBangumis = calendarModel.getWeekdayBangumis(selectedDay);
                           final DateTime now = DateTime.now();
                           final DateTime selectedDate = now.add(
@@ -281,7 +276,7 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
                                                 alignment: Alignment.centerLeft,
                                                 child: CalendarWeekdayExpandButton(
                                                   selectedDay: selectedDay,
-                                                  selectedDate: selectedDate,
+                                                  selectedDate: isCurrentSeason ? selectedDate : null,
                                                   isExpandedNotifier: weekdaySelectorExpandedNotifier,
                                                 ),
                                               ),
@@ -297,6 +292,7 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
                                       BangumiTabContentSelect(
                                         isExpandedNotifier: weekdaySelectorExpandedNotifier,
                                         initialIndex: selectedDay - 1,
+                                        showCurrentWeekDates: isCurrentSeason,
                                         onTap: (selectedIndex) {
                                           calendarModel.updateSelectedWeekDay(selectedIndex + 1);
                                         },

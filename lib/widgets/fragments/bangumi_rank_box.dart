@@ -94,24 +94,22 @@ class _BangumiRankBoxState extends State<BangumiRankBox> {
 
                       Builder(
                         builder: (_) {
-
                           final ratingList = widget.bangumiDetails.ratingList;
-
-                          //final countList = 
-                          //  ratingList["count"] is Map ? 
-                          //  ratingList["count"].values.toList() : 
-                          //  ratingList["count"].reversed.toList();
+                          final int totalVotes = (ratingList["total"] as num?)?.toInt() ?? 0;
+                          final Map? countMap = ratingList["count"] as Map?;
+                          final List<dynamic> countValues = countMap?.values.toList() ?? const [];
+                          final num score = (ratingList["score"] as num?) ?? 0;
+                          final String stdText =
+                            (totalVotes > 0 && countValues.isNotEmpty) ?
+                            convertRankBoxStandardDiffusion(totalVotes, countValues, score) :
+                            '0.000';
 
                           return Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              ScalableText("标准差 ${convertRankBoxStandardDiffusion(
-                                  ratingList["total"],
-                                  ratingList["count"].values.toList(),
-                                  ratingList["score"]
-                                )}",),
+                              ScalableText("标准差 $stdText"),
 
-                              ScalableText("${ratingList["total"]} vote(s)", style: const TextStyle(color: Colors.grey)),
+                              ScalableText("$totalVotes vote(s)", style: const TextStyle(color: Colors.grey)),
                             ],
                           );
                         }
@@ -130,22 +128,16 @@ class _BangumiRankBoxState extends State<BangumiRankBox> {
                   itemExtent: (widget.constraint.maxWidth / 10),
                   physics: const NeverScrollableScrollPhysics(), //禁止用户滑动进度条
                   itemBuilder: (_, index) {
-
-                    double currentRankRatio;
-
-                    if (widget.bangumiDetails.ratingList["total"] == 0) {
-                      currentRankRatio = 0;
-                    }
-
-                    else {
-                      currentRankRatio = widget.bangumiDetails.ratingList["count"]["${index + 1}"] / widget.bangumiDetails.ratingList["total"];
-
-                    }
+                    final num totalVotes = (widget.bangumiDetails.ratingList["total"] as num?) ?? 0;
+                    final Map? countMap = widget.bangumiDetails.ratingList["count"] as Map?;
+                    final num scoreVotes = (countMap?["${index + 1}"] as num?) ?? 0;
+                    final double currentRankRatio =
+                      totalVotes > 0 ? scoreVotes / totalVotes : 0;
 
                     return Tooltip(
                       verticalOffset: -24,
                       triggerMode: TooltipTriggerMode.tap,
-                      message: "${widget.bangumiDetails.ratingList["count"]["${index + 1}"]} vote(s), ${(currentRankRatio * 100).toStringAsFixed(2)}%",
+                      message: "$scoreVotes vote(s), ${(currentRankRatio * 100).toStringAsFixed(2)}%",
                       child: Padding(
                         padding: PaddingH6,
                         child: Stack(

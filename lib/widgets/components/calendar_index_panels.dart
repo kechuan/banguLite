@@ -402,12 +402,18 @@ class const CalendarHotBangumiSection({
 class const CalendarWeekdayExpandButton({
   super.key,
   required final int selectedDay,
-  required final DateTime selectedDate,
+  final DateTime? selectedDate,
   required final ValueNotifier<bool> isExpandedNotifier,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
+    final DateTime? date = selectedDate;
+    final String weekdayLabel = '星期${WeekDay.values[selectedDay - 1].dayText}';
+    final String displayLabel =
+      date != null ?
+      '$weekdayLabel · ${date.month}/${date.day}' :
+      weekdayLabel;
 
     return ValueListenableBuilder<bool>(
       valueListenable: isExpandedNotifier,
@@ -426,7 +432,7 @@ class const CalendarWeekdayExpandButton({
                 children: [
                   Flexible(
                     child: ScalableText(
-                      '星期${WeekDay.values[selectedDay - 1].dayText} · ${selectedDate.month}/${selectedDate.day}',
+                      displayLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

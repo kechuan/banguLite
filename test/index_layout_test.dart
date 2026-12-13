@@ -356,4 +356,50 @@ void main() {
     expect(submitted!.startYear, DateTime.now().year);
     expect(submitted!.airDateRange.first, startsWith('>=${DateTime.now().year}-'));
   });
+
+  testWidgets('BangumiCalendarPage hides current week dates when viewing a non-current season', (tester) async {
+    tester.view.physicalSize = const Size(1280, 820);
+    tester.view.devicePixelRatio = 1.0;
+
+    final indexModel = _TestIndexModel()..userConfig.isUpdateAlert = false;
+    final calendarModel = _populatedCalendarModel()
+      ..selectedWeekDay = 3;
+
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      wrapWithProviders(
+        indexModel: indexModel,
+        calendarModel: calendarModel,
+        child: const BangumiCalendarPage(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    final now = DateTime.now();
+    final wednesdayDate = now.add(Duration(days: 3 - now.weekday));
+    final expectedDateText = '${wednesdayDate.month}/${wednesdayDate.day}';
+
+    // 当前季度：胶囊展示「星期三 · M/D」，展开选择器展示本周日期
+    expect(find.text('星期三 · $expectedDateText'), findsOneWidget);
+    await tester.tap(find.text('星期三 · $expectedDateText'));
+    await tester.pumpAndSettle();
+    expect(find.text(expectedDateText), findsOneWidget);
+
+    // 切换到历史季度：胶囊仅展示「星期三」，展开选择器隐藏日期
+    calendarModel.updateSeason(now.year - 1, SeasonType.summer);
+    await tester.pumpAndSettle();
+
+    expect(find.text('星期三'), findsOneWidget);
+    expect(find.text('星期三 · $expectedDateText'), findsNothing);
+    expect(find.text(expectedDateText), findsNothing);
+    expect(find.text('三'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
 }

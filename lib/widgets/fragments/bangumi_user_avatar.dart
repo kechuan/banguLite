@@ -51,7 +51,7 @@ class const BangumiUserAvatar({
           fallbackLabel,
           style: TextStyle(
             fontSize: (resolvedSize * 0.40).clamp(12, 22),
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.bold,
             color: palette.accent,
           ),
         ),

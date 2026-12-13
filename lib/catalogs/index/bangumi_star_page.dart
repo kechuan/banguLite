@@ -183,16 +183,17 @@ class _BangumiStarPageState extends State<BangumiStarPage> {
                           child: SizedBox(
                             width: 36,
                             height: 36,
-                            child: reversedStatus
-                              ? Icon(Icons.sort_rounded, size: 18, color: palette.accent)
-                              : Transform.rotate(
-                                  angle: 180 * pi / 180,
-                                  child: Icon(
-                                    Icons.sort_rounded,
-                                    size: 18,
-                                    color: palette.textSecondary,
-                                  ),
+                            child:
+                              reversedStatus ?
+                              Icon(Icons.sort_rounded, size: 18, color: palette.accent) :
+                              Transform.rotate(
+                                angle: 180 * pi / 180,
+                                child: Icon(
+                                  Icons.sort_rounded,
+                                  size: 18,
+                                  color: palette.textSecondary,
                                 ),
+                              ),
                           ),
                         ),
                       ),
@@ -480,9 +481,10 @@ Widget buildSectionList(
       itemCount: itemCount,
       separatorBuilder: (_, _) => const SizedBox(height: 12),
       itemBuilder: (_, index) {
-        final StarBangumiDetails starBangumiDetail = isReversed == true
-          ? data[startIndex + (itemCount - 1) - index]
-          : data[startIndex + index];
+        final StarBangumiDetails starBangumiDetail =
+          isReversed == true ?
+          data[startIndex + (itemCount - 1) - index] :
+          data[startIndex + index];
 
         return DecoratedBox(
           decoration: BoxDecoration(
@@ -522,9 +524,10 @@ Widget buildSectionList(
                             return ScalableText(
                               resultText,
                               style: TextStyle(
-                                fontSize: resultText.length > 6
-                                  ? AppFontSize.s12
-                                  : AppFontSize.s14,
+                                fontSize:
+                                  resultText.length > 6 ?
+                                  AppFontSize.s12 :
+                                  AppFontSize.s14,
                                 color: palette.textSecondary,
                               ),
                               maxLines: 2,

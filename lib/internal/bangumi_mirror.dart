@@ -35,34 +35,9 @@ class const BangumiMirrorOption({
     );
   }
 
-  /// 内置预设（来自 bangumi.wiki，离线或首次打开时立即可用）
-  static const List<BangumiMirrorOption> defaultMirrors = [
-    BangumiMirrorOption(
-      name: 'bgm.lat',
-      baseDomain: 'bgm.lat',
-      mainHost: 'bgm.lat',
-      apiHost: 'api.bgm.lat',
-      nextHost: 'next.bgm.lat',
-      lainHost: 'lain.bgm.lat',
-      note: 'bangumi.wiki 维护的完整镜像，非官方域名。',
-      recommended: true,
-    ),
-    BangumiMirrorOption(
-      name: 'fxbgm.tv',
-      baseDomain: 'fxbgm.tv',
-      mainHost: 'fxbgm.tv',
-      apiHost: '',
-      nextHost: '',
-      lainHost: '',
-      note: '个人维护的 Bangumi 前端，不是完整镜像。',
-      recommended: false,
-      isApiComplete: false,
-    ),
-  ];
-
   static const String wikiMirrorsApiUrl = 'https://bangumi.wiki/api/v1/mirrors';
 
-  /// 清理用户输入的镜像域名，支持直接输入 bgm.lat / https://bgm.lat/ / api.bgm.lat
+  /// 清理用户输入的镜像域名，支持直接输入 example.org / https://example.org/ / api.example.org
   static String cleanMirrorDomain(String rawInput) {
     String result = rawInput.trim().toLowerCase();
 
@@ -87,12 +62,12 @@ class const BangumiMirrorOption({
     return result.trim();
   }
 
-  /// 从 bangumi.wiki API 解析镜像列表（保留非完整镜像并标记 isApiComplete）
+  /// 从 bangumi.wiki API 解析镜像列表（保留非完整镜像并标记 isApiComplete）；无效数据时返回空列表
   static List<BangumiMirrorOption> parseWikiMirrors(dynamic responseData) {
-    if (responseData is! Map) return List<BangumiMirrorOption>.from(defaultMirrors);
+    if (responseData is! Map) return const [];
 
     final rawMirrors = responseData['mirrors'];
-    if (rawMirrors is! List) return List<BangumiMirrorOption>.from(defaultMirrors);
+    if (rawMirrors is! List) return const [];
 
     final List<BangumiMirrorOption> resultList = [];
 
@@ -151,14 +126,10 @@ class const BangumiMirrorOption({
       );
     }
 
-    if (resultList.isEmpty || !resultList.any((item) => item.isApiComplete)) {
-      return List<BangumiMirrorOption>.from(defaultMirrors);
-    }
-
     return resultList;
   }
 
-  /// 拉取 bangumi.wiki 最新可用完整镜像列表，失败时回退到内置预设
+  /// 拉取 bangumi.wiki 最新可用镜像列表，失败时返回空列表（不再回退写死域名）
   static Future<List<BangumiMirrorOption>> fetchWikiMirrors() async {
     try {
       final response = await HttpApiClient.client
@@ -170,12 +141,12 @@ class const BangumiMirrorOption({
 
     on DioException catch (e) {
       debugPrint('[BangumiMirror] fetchWikiMirrors error: ${e.message}');
-      return List<BangumiMirrorOption>.from(defaultMirrors);
+      return const [];
     }
 
     catch (e) {
       debugPrint('[BangumiMirror] fetchWikiMirrors unexpected error: $e');
-      return List<BangumiMirrorOption>.from(defaultMirrors);
+      return const [];
     }
   }
 }
@@ -195,6 +166,9 @@ class BangumiHostConfig {
   static const String officialResourceUrl = 'https://lain.bgm.tv';
 
   static BangumiMirrorOption? activeMirror;
+
+  /// 记录已见过的镜像图床域名（含历史缓存过的 lain.bgm.lat），用于切换镜像/关闭镜像时回写图片域名
+  static final Set<String> knownMirrorLainHosts = {'lain.bgm.lat'};
 
   static bool get isUsingMirror => activeMirror != null;
 
@@ -223,24 +197,31 @@ class BangumiHostConfig {
     final mode = (mirrorMode ?? officialMode).trim();
     final cleanedCustom = BangumiMirrorOption.cleanMirrorDomain(customDomain ?? '');
 
+    for (final item in availableMirrors) {
+      if (item.lainHost.isNotEmpty) {
+        knownMirrorLainHosts.add(item.lainHost.toLowerCase());
+      }
+    }
+
     if (!enabled) {
       activeMirror = null;
     }
 
     else if (mode == customMode) {
-      activeMirror = cleanedCustom.isNotEmpty
-        ? BangumiMirrorOption.fromDomain(cleanedCustom)
-        : null;
+      activeMirror = cleanedCustom.isNotEmpty ?
+        BangumiMirrorOption.fromDomain(cleanedCustom) :
+        null;
     }
 
     else {
-      final targetMode = mode.isNotEmpty
-        ? mode
-        : BangumiMirrorOption.defaultMirrors.first.baseDomain;
+      final BangumiMirrorOption? firstComplete =
+        availableMirrors.where((item) => item.isApiComplete && item.recommended).firstOrNull ??
+        availableMirrors.where((item) => item.isApiComplete).firstOrNull;
+      final String targetMode = mode.isNotEmpty ? mode : (firstComplete?.baseDomain ?? '');
 
       BangumiMirrorOption? matched;
 
-      for (final item in [...availableMirrors, ...BangumiMirrorOption.defaultMirrors]) {
+      for (final item in availableMirrors) {
         if (!item.isApiComplete) continue;
 
         if (item.baseDomain == targetMode || item.name == targetMode) {
@@ -250,7 +231,13 @@ class BangumiHostConfig {
       }
 
       final fallbackDomain = BangumiMirrorOption.cleanMirrorDomain(targetMode);
-      activeMirror = matched ?? (fallbackDomain.isNotEmpty ? BangumiMirrorOption.fromDomain(fallbackDomain) : null);
+      activeMirror =
+        matched ??
+        (fallbackDomain.isNotEmpty ? BangumiMirrorOption.fromDomain(fallbackDomain) : null);
+    }
+
+    if (activeMirror != null && activeMirror!.lainHost.isNotEmpty) {
+      knownMirrorLainHosts.add(activeMirror!.lainHost.toLowerCase());
     }
 
     HttpApiClient.clientOption.baseUrl = BangumiAPIUrls.baseUrl;
@@ -270,9 +257,10 @@ class BangumiHostConfig {
 
   static bool isKnownResourceHost(String host) {
     final normalizedHost = host.toLowerCase();
-    if (normalizedHost == 'lain.bgm.tv' || normalizedHost == 'lain.bgm.lat') return true;
-    if (activeMirror != null && normalizedHost == activeMirror!.lainHost) return true;
-    return BangumiMirrorOption.defaultMirrors.any((mirror) => mirror.lainHost == normalizedHost);
+    if (normalizedHost == 'lain.bgm.tv' || knownMirrorLainHosts.contains(normalizedHost)) {
+      return true;
+    }
+    return activeMirror != null && normalizedHost == activeMirror!.lainHost.toLowerCase();
   }
 
   static String replaceResourceHost(String url, String targetBaseUrl) {

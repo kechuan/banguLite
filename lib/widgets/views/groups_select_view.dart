@@ -230,7 +230,7 @@ class const GroupsSelectTabBar({
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: AppFontSize.s12,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: active ? FontWeight.bold : null,
                 color:
                   disabled ?
                   disabledTextColor :
@@ -395,7 +395,7 @@ class const GroupSelectItemCard({
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: compact ? AppFontSize.s12 : AppFontSize.s14,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                        fontWeight: selected ? FontWeight.bold : null,
                         color: selected ? palette.seaFg : palette.textPrimary,
                       ),
                     ),

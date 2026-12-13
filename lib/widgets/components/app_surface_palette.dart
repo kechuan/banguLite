@@ -115,7 +115,7 @@ class const AppSurfacePalette({
       _paletteCache.clear();
     }
 
-    final palette = _buildPalette(
+    final palette = createPalette(
       seedColor: seedColor,
       isDark: isDark,
       pureDark: pureDark,
@@ -124,7 +124,7 @@ class const AppSurfacePalette({
     return palette;
   }
 
-  static AppSurfacePalette _buildPalette({
+  static AppSurfacePalette createPalette({
     required Color seedColor,
     required bool isDark,
     required bool pureDark,

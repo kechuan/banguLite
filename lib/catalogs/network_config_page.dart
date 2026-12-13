@@ -31,22 +31,22 @@ Map<String, String> buildConnectionTestUrlMap() => {
 };
 
 @FFRoute(name: 'networkConfig')
-class NetworkConfigPage extends StatefulWidget {
-  const NetworkConfigPage({super.key});
-
+class const NetworkConfigPage({
+  super.key,
+  final Future<List<BangumiMirrorOption>> Function()? fetchMirrors,
+}) extends StatefulWidget {
   @override
-  State<NetworkConfigPage> createState() => _NetworkConfigPageState();
+  State<NetworkConfigPage> createState() => NetworkConfigPageState();
 }
 
-class _NetworkConfigPageState extends State<NetworkConfigPage> {
+class NetworkConfigPageState extends State<NetworkConfigPage> {
 
   final httpProxyAddressEditingController = TextEditingController();
   final customMirrorEditingController = TextEditingController();
   late final indexModel = context.read<IndexModel>();
 
-  final ValueNotifier<List<BangumiMirrorOption>> wikiMirrorsNotifier = ValueNotifier(
-    List<BangumiMirrorOption>.from(BangumiMirrorOption.defaultMirrors),
-  );
+  final ValueNotifier<List<BangumiMirrorOption>> wikiMirrorsNotifier =
+    ValueNotifier<List<BangumiMirrorOption>>(const []);
 
   final ValueNotifier<bool> isLoadingMirrorsNotifier = ValueNotifier(false);
 
@@ -97,17 +97,30 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
 
     isLoadingMirrorsNotifier.value = true;
 
-    final fetchedMirrors = await BangumiMirrorOption.fetchWikiMirrors();
+    final fetchedMirrors =
+      await (widget.fetchMirrors ?? BangumiMirrorOption.fetchWikiMirrors)();
 
     if (!mounted) return;
 
     wikiMirrorsNotifier.value = fetchedMirrors;
     isLoadingMirrorsNotifier.value = false;
 
-    final isMirrorEnabled = indexModel.userConfig.isMirrorMode ?? false;
-    final savedMode = indexModel.userConfig.bangumiMirrorMode ?? '';
+    final bool isMirrorEnabled = indexModel.userConfig.isMirrorMode ?? false;
+    final String savedMode = (indexModel.userConfig.bangumiMirrorMode ?? '').trim();
 
-    if (isMirrorEnabled && savedMode.isNotEmpty && savedMode != BangumiHostConfig.customMode) {
+    if (!isMirrorEnabled) return;
+
+    if (savedMode.isEmpty) {
+      final BangumiMirrorOption? defaultChoice =
+        fetchedMirrors.where((item) => item.isApiComplete && item.recommended).firstOrNull ??
+        fetchedMirrors.where((item) => item.isApiComplete).firstOrNull;
+      if (defaultChoice != null) {
+        indexModel.updateBangumiMirror(
+          mirrorMode: defaultChoice.baseDomain,
+          availableMirrors: fetchedMirrors,
+        );
+      }
+    } else if (savedMode != BangumiHostConfig.customMode) {
       BangumiHostConfig.applyConfig(
         isMirrorMode: true,
         mirrorMode: savedMode,
@@ -171,7 +184,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
               children: [
                 ScalableText('只有官方域名才算安全: bangumi.tv、bgm.tv、chii.in。'),
 
-                ScalableText('其他域名，包括 bgm.lat, 登不登录取决于你是否信任这个站。'),
+                ScalableText('其他第三方镜像域名，登不登录取决于你是否信任这个站。'),
 
                 ScalableText('镜像站可以获得你在该站的全部信息，包括账号和密码。'),
               ],
@@ -397,13 +410,15 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                   final displayMirrors = List<BangumiMirrorOption>.from(wikiMirrors);
 
                                   final completeMirrors = displayMirrors.where((item) => item.isApiComplete);
-                                  final fallbackCompleteDomain = completeMirrors.isNotEmpty
-                                    ? completeMirrors.first.baseDomain
-                                    : BangumiMirrorOption.defaultMirrors.first.baseDomain;
+                                  final String fallbackCompleteDomain =
+                                    completeMirrors.isNotEmpty ?
+                                    completeMirrors.first.baseDomain :
+                                    '';
 
-                                  final selectedMirrorMode = currentMirrorMode.isNotEmpty
-                                    ? currentMirrorMode
-                                    : fallbackCompleteDomain;
+                                  final String selectedMirrorMode =
+                                    currentMirrorMode.isNotEmpty ?
+                                    currentMirrorMode :
+                                    fallbackCompleteDomain;
 
                                   final hasSavedInList = displayMirrors.any(
                                     (item) => item.baseDomain == selectedMirrorMode,
@@ -471,6 +486,31 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                               ],
                                             ),
                                           ),
+
+                                          if (displayMirrors.isEmpty)
+                                            ValueListenableBuilder<bool>(
+                                              valueListenable: isLoadingMirrorsNotifier,
+                                              builder: (_, isLoading, _) {
+                                                return Padding(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 12,
+                                                  ),
+                                                  child: Align(
+                                                    alignment: Alignment.centerLeft,
+                                                    child: ScalableText(
+                                                      isLoading ?
+                                                        '正在获取 bangumi.wiki 可用镜像列表...' :
+                                                        '暂未获取到可用镜像，可点击上方刷新或使用下方自定义镜像域名',
+                                                      style: TextStyle(
+                                                        color: subtitleHintColor,
+                                                        fontSize: AppFontSize.s12,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
 
                                           for (final mirror in displayMirrors)
                                             if (mirror.isApiComplete)
@@ -589,7 +629,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
                                                         decoration: const InputDecoration(
                                                           isDense: true,
                                                           contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                                          hintText: '输入镜像根域名，如 bgm.lat',
+                                                          hintText: '输入镜像根域名，如 agm.lat',
                                                           hintStyle: TextStyle(color: Colors.grey),
                                                           border: OutlineInputBorder(),
                                                         ),
@@ -625,7 +665,7 @@ class _NetworkConfigPageState extends State<NetworkConfigPage> {
 
                                                 Expanded(
                                                   child: ScalableText(
-                                                    '注意：发帖/回帖的 Turnstile 验证受官方域名绑定限制仍走官方 next.bgm.tv；镜像站登录若遇到人机验证，会自动弹出验证窗口供手动通过。',
+                                                    '注意：发帖/回帖的 Turnstile 验证受官方域名绑定限制仍走官方 next.bgm.tv；部分镜像站若对 API 子域开启人机验证（如 Anubis），可能导致接口返回网页而非 JSON，建议切换其他可用镜像或官方源。',
                                                     style: TextStyle(color: subtitleHintColor, fontSize: AppFontSize.s12),
                                                   ),
                                                 ),

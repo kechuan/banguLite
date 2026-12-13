@@ -600,7 +600,7 @@ void main() {
       expect(parsed[1].isApiComplete, isFalse);
       expect(parsed[1].apiHost, isEmpty);
 
-      expect(BangumiMirrorOption.parseWikiMirrors(null).first.baseDomain, 'bgm.lat');
+      expect(BangumiMirrorOption.parseWikiMirrors(null), isEmpty);
     });
 
     test('applyConfig dynamically switches BangumiAPIUrls, BangumiWebUrls, images and routes', () {
@@ -821,8 +821,29 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider<IndexModel>.value(
           value: indexModel,
-          child: const MaterialApp(
-            home: NetworkConfigPage(),
+          child: MaterialApp(
+            home: NetworkConfigPage(
+              fetchMirrors: () async => const [
+                BangumiMirrorOption(
+                  name: 'agm.lat 镜像',
+                  baseDomain: 'agm.lat',
+                  mainHost: 'agm.lat',
+                  apiHost: 'api.agm.lat',
+                  nextHost: 'next.agm.lat',
+                  lainHost: 'lain.agm.lat',
+                  recommended: true,
+                ),
+                BangumiMirrorOption(
+                  name: 'fxbgm.tv',
+                  baseDomain: 'fxbgm.tv',
+                  mainHost: 'fxbgm.tv',
+                  apiHost: '',
+                  nextHost: '',
+                  lainHost: '',
+                  isApiComplete: false,
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -860,14 +881,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(indexModel.userConfig.isMirrorMode, isTrue);
-      expect(indexModel.userConfig.bangumiMirrorMode, 'bgm.lat');
-      expect(BangumiAPIUrls.baseUrl, 'https://api.bgm.lat');
-      expect(find.text('https://api.bgm.lat'), findsOneWidget);
+      expect(indexModel.userConfig.bangumiMirrorMode, 'agm.lat');
+      expect(BangumiAPIUrls.baseUrl, 'https://api.agm.lat');
+      expect(find.text('https://api.agm.lat'), findsOneWidget);
 
       final customTextField = find.byWidgetPredicate(
         (widget) =>
           widget is TextField &&
-          widget.decoration?.hintText == '输入镜像根域名，如 bgm.lat',
+          widget.decoration?.hintText == '输入镜像根域名，如 agm.lat',
       );
 
       await tester.ensureVisible(customTextField);
@@ -903,8 +924,8 @@ void main() {
       expect(find.text('安全提醒'), findsOneWidget);
       final dialogTitleText = tester.widget<Text>(find.text('安全提醒'));
       expect(dialogTitleText.style?.fontWeight, FontWeight.bold);
-      expect(find.text('只有官方域名才算安全：bangumi.tv、bgm.tv、chii.in。'), findsOneWidget);
-      expect(find.text('其他域名，包括 bgm.lat，登不登录取决于你是否信任这个站。'), findsOneWidget);
+      expect(find.text('只有官方域名才算安全: bangumi.tv、bgm.tv、chii.in。'), findsOneWidget);
+      expect(find.text('其他第三方镜像域名，登不登录取决于你是否信任这个站。'), findsOneWidget);
       expect(find.text('镜像站可以获得你在该站的全部信息，包括账号和密码。'), findsOneWidget);
 
       await tester.tap(find.text('我知道了'));

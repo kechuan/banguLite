@@ -43,15 +43,16 @@ class const BuildEps({
       }
     }
     
-    return totalEps == 0 ? 
+    final String? alias = informationList["alias"]?.toString();
+
+    return totalEps == 0 ?
       const SizedBox.shrink() :
       EpSelect(
         totalEps: totalEps,
         airedEps: airedEps,
-        name: informationList["alias"].isEmpty ? subjectName : informationList["alias"],
+        name: (alias == null || alias.isEmpty) ? subjectName : alias,
         portialMode: portialMode,
-        bangumiThemeColor: bangumiModel.bangumiThemeColor
-        
+        bangumiThemeColor: bangumiModel.bangumiThemeColor,
       );
   }
 }

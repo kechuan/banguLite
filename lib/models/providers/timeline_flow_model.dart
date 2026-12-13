@@ -361,9 +361,10 @@ class TimelineFlowModel extends ChangeNotifier {
       if (groupName == null || groupName.isEmpty) continue;
 
       final dynamic rawIcon = rawGroup['icon'];
-      final String? avatarUrl = rawIcon is Map
-        ? (rawIcon['large'] ?? rawIcon['medium'] ?? rawIcon['small'])?.toString()
-        : null;
+      final String? avatarUrl =
+        rawIcon is Map ?
+        (rawIcon['large'] ?? rawIcon['medium'] ?? rawIcon['small'])?.toString() :
+        null;
 
       final dynamic rawId = rawGroup['id'];
       final int? groupId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');

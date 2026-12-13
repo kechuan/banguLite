@@ -64,6 +64,12 @@ class BangumiDetails
         for (final entry in countData.entries)
           if (entry.value is num) entry.key.toString(): (entry.value as num).toInt(),
       };
+
+      if (countMap.isEmpty) {
+        countMap.addAll({
+          for(int i in List.generate(10, (x) => x+1)) "$i": 0
+        });
+      }
     }
 
     else if (countData is List) {
@@ -154,60 +160,79 @@ Map<String, List<BangumiDetails>> loadCalendarData(Response bangumiCalendarRespo
 
 
 List<BangumiDetails> loadSearchData(Map<String, dynamic> bangumiData, {bool? animateFilter}) {
+  final List<BangumiDetails> searchResult = [];
+  final List<dynamic> bangumiList = (bangumiData["data"] as List<dynamic>?) ?? const [];
 
-  List<BangumiDetails> searchResult = [];
+  for (final dynamic item in bangumiList) {
+    if (item is! Map) continue;
+    final Map<dynamic, dynamic> currentBangumi = item;
 
-  List<dynamic> bangumiList = bangumiData["data"];
-
-  for (Map currentBangumi in bangumiList)
-  {
-
-    if (animateFilter == true) 
-    {
-      if (!animationFilter(currentBangumi)) 
-      {
+    if (animateFilter == true) {
+      if (!animationFilter(currentBangumi)) {
         continue;
       }
     }
 
-    BangumiDetails bangumiDetail = BangumiDetails();
+    final BangumiDetails bangumiDetail = BangumiDetails();
+    final String nameCn = currentBangumi["name_cn"]?.toString() ?? "";
+    final String rawName = currentBangumi["name"]?.toString() ?? "";
 
-    bangumiDetail.name = currentBangumi["name_cn"].isEmpty ? currentBangumi["name"] : currentBangumi["name_cn"];
-    bangumiDetail.id = currentBangumi["id"];
-    bangumiDetail.coverUrl = currentBangumi["image"];
+    bangumiDetail.name = convertAmpsSymbol(nameCn.isEmpty ? rawName : nameCn);
+    bangumiDetail.id = (currentBangumi["id"] as num?)?.toInt();
+    bangumiDetail.type = (currentBangumi["type"] as num?)?.toInt();
+    bangumiDetail.coverUrl =
+      currentBangumi["images"]?["large"]?.toString() ??
+      currentBangumi["image"]?.toString();
 
-    //仅用于 搜索页面 的 tag 展现 
-    for (String currentTagName in currentBangumi["meta_tags"])
-    {
-      if (!excludeTagsList.contains(currentTagName)) 
-      {
-        bangumiDetail.tagsList.addAll(
-        {
-          currentTagName : 0
-        }
-        );
+    // 仅用于列表/预注入的 tag 展现（刻意保留 summary 为 null，确保进入详情页仍拉取完整条目数据）
+    final List<dynamic> metaTags = (currentBangumi["meta_tags"] as List<dynamic>?) ?? const [];
+    for (final dynamic currentTagName in metaTags) {
+      final String tagName = currentTagName.toString();
+      if (!excludeTagsList.contains(tagName)) {
+        bangumiDetail.tagsList[tagName] = 0;
       }
     }
 
-    bangumiDetail.informationList = 
-    {
-      "air_date": currentBangumi["date"],
-      "eps": currentBangumi["eps"]
+    final String airDate = currentBangumi["date"]?.toString() ?? "";
+    String? airWeekday;
+    final dynamic infobox = currentBangumi["infobox"];
+    if (infobox is List) {
+      for (final dynamic entry in infobox) {
+        if (entry is Map && entry["key"] == "放送星期" && entry["value"] != null) {
+          airWeekday = entry["value"].toString();
+          break;
+        }
+      }
+    }
+    if (airWeekday == null && airDate.isNotEmpty) {
+      final int? weekday = DateTime.tryParse(airDate)?.weekday;
+      final String? dayText = weekday != null ?
+        WeekDay.values.elementAtOrNull(weekday - 1)?.dayText :
+        null;
+      if (dayText != null) {
+        airWeekday = '星期$dayText';
+      }
+    }
+
+    bangumiDetail.informationList = {
+      "air_date": airDate,
+      "eps": currentBangumi["total_episodes"] ?? currentBangumi["eps"] ?? 0,
+      "alias": nameCn.isNotEmpty ? rawName : "",
+      "air_weekday": ?airWeekday,
     };
 
-    bangumiDetail.ratingList = 
-    {
-      "total": currentBangumi["rating"]["total"] ?? 0,
-      "score": currentBangumi["rating"]["score"] ?? 0,
-      "rank": currentBangumi["rating"]["rank"] ?? 0, //返回的是一个数值0
-      "count": <String, int>{},
+    final Map<dynamic, dynamic>? rawRating = currentBangumi["rating"] as Map<dynamic, dynamic>?;
+    bangumiDetail.ratingList = {
+      "total": rawRating?["total"] ?? 0,
+      "score": rawRating?["score"] ?? 0.0,
+      "rank": rawRating?["rank"] ?? 0,
+      "count": convertRankList(rawRating?["count"] ?? const []),
     };
 
     searchResult.add(bangumiDetail);
   }
 
   return searchResult;
-
 }
 
 Map<String, List<BangumiDetails>> searchDataAdapter(

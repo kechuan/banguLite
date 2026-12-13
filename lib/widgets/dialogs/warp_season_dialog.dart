@@ -330,42 +330,33 @@ void showSeasonDialog(
       if (selectSeason is! DateTime) return;
 
       if (
-      selectSeason.year == currentTime.year &&
-        getSeasonRange(selectSeason.month) == getSeasonRange(currentTime.month)
+        selectSeason.year == currentTime.year &&
+        getSeasonRange(selectSeason.month, currentTime: true) ==
+          getSeasonRange(currentTime.month, currentTime: true)
       ) {
         calendarLoadFuture = calendarModel.reloadCalendar();
       }
 
       else {
+        final int searchYear = selectSeason.year;
+        final int searchMonth = selectSeason.month;
+        final DateTime nextSeasonStart = DateTime(searchYear, searchMonth + 3, 1);
 
-        int searchYear = selectSeason.year;
-        int searchMonth = selectSeason.month;
-
-        List<String> requestDateRange = [
+        final List<String> requestDateRange = [
           ">=$searchYear-${convertDigitNumString(searchMonth)}-01",
-          "<${(searchMonth + 3) / 12 > 1 ? searchYear + 1 : searchYear}-${convertDigitNumString((searchMonth + 3) % 12)}-01"
+          "<${nextSeasonStart.year}-${convertDigitNumString(nextSeasonStart.month)}-01",
         ];
 
         debugPrint("requestDateRange:$requestDateRange");
 
         invokeAsyncToasterExec();
 
-        sortSearchHandler(
-          airDateRange: requestDateRange,
-          searchLimit: 1 //因为api限制最大20页 那就直接试探包算了
-        ).then((response) {
-            if (response.data != null) {
-              int totalBangumiLength = response.data["total"];
-
-              calendarLoadFuture = calendarModel.reloadCalendar(
-                switchCalendar: (() => bangumiTimeRangeSearch(
-                  totalBangumiLength: totalBangumiLength,
-                  airDateRange: requestDateRange,
-                ))
-              );
-
-            }
-          });
+        calendarLoadFuture = calendarModel.reloadCalendar(
+          switchCalendar: (cancelToken) => bangumiTimeRangeSearch(
+            airDateRange: requestDateRange,
+            cancelToken: cancelToken,
+          ),
+        );
       }
 
       calendarModel.updateSeason(
