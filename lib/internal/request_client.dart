@@ -487,7 +487,7 @@ class APPInformationRepository{
   static const String link = "https://github.com/kechuan/banguLite/releases",
   projectName = "banguLite",
   packageName = "io.flutter.banguLite",
-  version = "0.14.0",
+  version = "1.0.0",
   author = "kechuan",
   githubMirrorPrefix = "https://gh-proxy.org/",
   githubLatestReleaseApi = "https://api.github.com/repos/$author/$projectName/releases/latest"
