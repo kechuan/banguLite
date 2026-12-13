@@ -29,6 +29,7 @@ class const BangumiSortPage({super.key}) extends StatefulWidget {
 
 class BangumiSortPageState extends State<BangumiSortPage>
   with AutomaticKeepAliveClientMixin {
+
   final GlobalKey<SliverAnimatedListState> messageListStreamKey =
     GlobalKey<SliverAnimatedListState>();
   final GlobalKey<SliverAnimatedGridState> messageGridStreamKey =
@@ -174,7 +175,7 @@ class BangumiSortPageState extends State<BangumiSortPage>
                                               padding: PaddingH12V6,
                                               decoration: BoxDecoration(
                                                 color: palette.subtle,
-                                                borderRadius: BorderRadius.circular(18),
+                                                borderRadius: BorderRadius.circular(16),
                                               ),
                                               child: ScalableText(
                                                 label,
@@ -296,18 +297,18 @@ class BangumiSortPageState extends State<BangumiSortPage>
                                             padding: const EdgeInsets.only(bottom: 12),
                                             child: DecoratedBox(
                                               decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(18),
+                                                borderRadius: BorderRadius.circular(16),
                                                 boxShadow: palette.cardShadow,
                                               ),
                                               child: TransitionContainer(
                                                 shape: RoundedRectangleBorder(
-                                                  borderRadius: BorderRadius.circular(18),
+                                                  borderRadius: BorderRadius.circular(16),
                                                 ),
                                                 builder: (_, openAction) {
                                                   return Material(
                                                     color: palette.cardSurface,
                                                     shape: RoundedRectangleBorder(
-                                                      borderRadius: BorderRadius.circular(18),
+                                                      borderRadius: BorderRadius.circular(16),
                                                       side: BorderSide(color: palette.border),
                                                     ),
                                                     clipBehavior: Clip.antiAlias,
@@ -410,12 +411,12 @@ class BangumiSortPageState extends State<BangumiSortPage>
                           if (loadCount == 0) return const SizedBox.shrink();
 
                           return Padding(
-                            padding: const EdgeInsets.only(top: 18),
+                            padding: const EdgeInsets.only(top: 16),
                             child: Stack(
                               alignment: Alignment.center,
                               children: [
                                 AnimatedWaveFooter(
-                                  waveHeight: 54,
+                                  waveHeight: 60,
                                   painter: Paint(),
                                 ),
 
@@ -448,7 +449,7 @@ class BangumiSortPageState extends State<BangumiSortPage>
 
               Positioned(
                 right: 12,
-                bottom: 18 + MediaQuery.paddingOf(context).bottom,
+                bottom: 16 + MediaQuery.paddingOf(context).bottom,
                 child: ValueListenableBuilder<String>(
                   valueListenable: appBarTitleNotifier,
                   builder: (_, titleText, child) {
@@ -689,9 +690,9 @@ class const SortControlRow({
                       builder: (_, isExpanded, _) {
                         return Material(
                           color: palette.accentSoft,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(16),
                             onTap: () {
                               final bool next = !isExpanded;
                               filterShowNotifier.value = next;
@@ -940,9 +941,9 @@ class const SortEmptyGuideCard({
               if (isExpanded) return const SizedBox.shrink();
               return Material(
                 color: palette.accentSoft,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   onTap: () => filterShowNotifier.value = true,
                   child: Padding(
                     padding: PaddingH16V6,

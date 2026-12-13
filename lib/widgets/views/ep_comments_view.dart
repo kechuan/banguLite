@@ -29,7 +29,7 @@ class const EpCommentView({super.key}) extends StatelessWidget {
       }
     });
 
-    final Color? resolvedReadableTone =
+    final Color? readableThemeColor =
       config.themeColor == null ?
       null :
       convertFineTuneColor(
@@ -47,7 +47,7 @@ class const EpCommentView({super.key}) extends StatelessWidget {
           onUpdateComment: config.onUpdateComment,
           authorType: authorType,
           themeColor: config.themeColor,
-          readableThemeColor: resolvedReadableTone,
+          readableThemeColor: readableThemeColor,
         ),
 
         EpRepliedTile(
@@ -57,7 +57,7 @@ class const EpCommentView({super.key}) extends StatelessWidget {
           onUpdateComment: config.onUpdateComment,
           floorHostUserID: config.authorID,
           themeColor: config.themeColor,
-          readableThemeColor: resolvedReadableTone,
+          readableThemeColor: readableThemeColor,
         ),
       ],
     );

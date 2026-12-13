@@ -98,7 +98,7 @@ class _StarButtonState extends State<StarButton> {
             height: 40,
             padding: PaddingH12V6,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.6)
             ),
             child: ValueListenableBuilder(

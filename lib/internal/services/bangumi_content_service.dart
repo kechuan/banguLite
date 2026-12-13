@@ -14,9 +14,9 @@ class BangumiContentService {
 
   static Future<bool> userRelationAction(
     String? username, {
-    UserRelationsActionType relationType = UserRelationsActionType.add,
-    Function(String)? fallbackAction,
-  }) async {
+      UserRelationsActionType relationType = UserRelationsActionType.add,
+      Function(String)? fallbackAction,
+    }) async {
     if (username == null) return false;
 
     try {
@@ -236,9 +236,9 @@ class BangumiContentService {
     int? commentID,
     int stickerLikeIndex,
     PostCommentType? postCommentType, {
-    UserContentActionType actionType = UserContentActionType.post,
-    Function(String message)? fallbackAction,
-  }) async {
+      UserContentActionType actionType = UserContentActionType.post,
+      Function(String message)? fallbackAction,
+    }) async {
     if (postCommentType == null || commentID == null) {
       debugPrint("commentLike空数据错误");
       return false;
@@ -306,9 +306,9 @@ class BangumiContentService {
     int contentID,
     int type,
     int value, {
-    required String comment,
-    Function(String message)? fallbackAction,
-  }) async {
+      required String comment,
+      Function(String message)? fallbackAction,
+    }) async {
     try {
       final response = await HttpApiClient.client.post(
         BangumiAPIUrls.report(),
@@ -403,4 +403,5 @@ class BangumiContentService {
         return "";
     }
   }
+
 }

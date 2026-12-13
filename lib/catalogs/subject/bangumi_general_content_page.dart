@@ -20,7 +20,7 @@ import 'package:bangu_lite/models/providers/base_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
-import 'package:bangu_lite/widgets/components/general_content_panels.dart';
+import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/animated/animated_transition.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
@@ -115,7 +115,7 @@ class BangumiGeneralContentViewState<
   Color getSubjectThemeColor(BuildContext context) =>
     getDetailRenderColor(context, widget.themeColor);
 
-  Color? resolveReadableTone(BuildContext context, AppSurfacePalette palette) {
+  Color? resolveReadableColor(BuildContext context, AppSurfacePalette palette) {
     if (widget.themeColor == null) return palette.accent;
     return convertFineTuneColor(
       getSubjectThemeColor(context),
@@ -195,7 +195,7 @@ class BangumiGeneralContentViewState<
       lumiScaleType: ScaleType.min,
     );
 
-    final Color? displayReadableTone = resolveReadableTone(context, palette);
+    final Color? displayReadableColor = resolveReadableColor(context, palette);
     final bool isLandscape = MediaQuery.sizeOf(context).width >= kGeneralContentLandscapeBreakpoint;
 
     return ChangeNotifierProvider<M>.value(
@@ -263,19 +263,19 @@ class BangumiGeneralContentViewState<
                               isLandscape: isLandscape,
                               isCommentLoading: isCommentLoading,
                               totalRepliedCount: totalRepliedCount,
-                              displayReadableTone: displayReadableTone,
+                              displayReadableColor: displayReadableColor,
                             );
 
                             return isLandscape ?
                               GeneralContentLandscape(
                                 mainScrollView: scrollContent,
-                                opUser: contentDetailData.userInformation,
+                                authorUser: contentDetailData.userInformation,
                                 repliedCount: totalRepliedCount,
                                 commentFilterTypeNotifier: commentFilterTypeNotifier,
                                 onFilterSelected: (filter) =>
                                   handleCommentFilterSelected(filter, contentDetailData),
                                 onReplyTap: () => handleOpenReplyComposer(resolvedTitle),
-                                readableThemeColor: displayReadableTone,
+                                readableThemeColor: displayReadableColor,
                               ) :
                               GeneralContentPortrait(mainScrollView: scrollContent);
                           },
@@ -386,9 +386,9 @@ class BangumiGeneralContentViewState<
     required bool isLandscape,
     required bool isCommentLoading,
     required int totalRepliedCount,
-    required Color? displayReadableTone,
+    required Color? displayReadableColor,
   }) {
-    final EpCommentDetails opCommentData = EpCommentDetails.fromContentDetail(
+    final EpCommentDetails authorCommentData = EpCommentDetails.fromContentDetail(
       contentDetailData,
       contentDetailData.firstPostID ?? targetContentID,
     );
@@ -422,7 +422,7 @@ class BangumiGeneralContentViewState<
                         (_, index) => Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: AppSurfaceCard(
-                            radius: 18,
+                            radius: 16,
                             padding: Padding12,
                             child: SkeletonListTileTemplate(
                               scaleType: index == 0 ? ScaleType.medium : ScaleType.min,
@@ -436,15 +436,15 @@ class BangumiGeneralContentViewState<
                   SliverToBoxAdapter(
                     child: KeyedSubtree(
                       key: authorContentKey,
-                      child: GeneralContentHeroCard(
+                      child: GeneralContentAuthorContentCard(
                         contentID: contentInfo.id ?? 0,
                         titleText: resolvedTitle,
-                        opCommentData: opCommentData,
+                        authorCommentData: authorCommentData,
                         postCommentType: widget.postCommentType,
                         isLandscape: isLandscape,
                         sourceTitle: displaySourceTitle,
                         onSourceTap: sourceTapAction,
-                        readableThemeColor: displayReadableTone,
+                        readableThemeColor: displayReadableColor,
                         trailingPhotos: widget.getTrailingPhotosUri?.call(widget.contentModel),
                       ),
                     ),
@@ -471,7 +471,7 @@ class BangumiGeneralContentViewState<
                             repliedCount: totalRepliedCount,
                             commentFilterTypeNotifier: commentFilterTypeNotifier,
                             isLandscape: isLandscape,
-                            readableThemeColor: displayReadableTone,
+                            readableThemeColor: displayReadableColor,
                             onFilterSelected: (filter) =>
                               handleCommentFilterSelected(filter, contentDetailData),
                           ),

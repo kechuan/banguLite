@@ -65,7 +65,7 @@ class UserInformationDialogState extends State<UserInformationDialog> {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: palette.surface,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: palette.border),
           boxShadow: palette.sectionShadow,
         ),
@@ -114,7 +114,7 @@ class UserInformationDialogState extends State<UserInformationDialog> {
                             null,
                         ),
 
-                        UserDialogStatsStrip(
+                        UserDialogStatsBar(
                           statCounts: statListData,
                           isLandscape: isLandscape,
                         ),

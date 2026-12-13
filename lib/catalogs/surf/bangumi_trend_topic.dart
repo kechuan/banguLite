@@ -239,7 +239,7 @@ class const TrendTopicLandscape({
           ),
 
           SizedBox(
-            width: kSocialHubSideRailWidth,
+            width: kSocialHubSidebarWidth,
             child: TrendHotSubjectsPanel(
               hotSubjects: hotSubjects,
               hasTrendData: hasTrendData,

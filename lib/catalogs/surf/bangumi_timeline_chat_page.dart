@@ -8,7 +8,7 @@ import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
-import 'package:bangu_lite/widgets/components/general_content_panels.dart';
+import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/animated/animated_transition.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
@@ -39,7 +39,7 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
   final GlobalKey<AnimatedListState> animatedListKey = GlobalKey();
   final Map<int, String> userCommentMap = {};
 
-  EpCommentDetails resolveOpCommentDetails() {
+  EpCommentDetails resolveAuthorCommentDetails() {
     final CommentDetails currentCommentDetail;
 
     if (widget.message != null) {
@@ -124,7 +124,7 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
                 child: Padding(
                   padding: Padding24,
                   child: AppSurfaceCard(
-                    radius: 18,
+                    radius: 16,
                     padding: Padding24,
                     elevated: true,
                     child: ScalableText(
@@ -147,7 +147,7 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
       widget.initialChatFuture ??
       HttpApiClient.client.get(BangumiAPIUrls.timelineReply(widget.timelineID));
 
-    final EpCommentDetails opCommentDetails = resolveOpCommentDetails();
+    final EpCommentDetails authorCommentDetails = resolveAuthorCommentDetails();
     final String webUrl = BangumiWebUrls.timelineReplies('user', widget.timelineID);
 
     final Widget mainScrollView = EasyRefresh(
@@ -160,9 +160,9 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            TimelineChatOpCard(
+            TimelineChatAuthorContentCard(
               timelineID: widget.timelineID,
-              opCommentData: opCommentDetails,
+              authorCommentData: authorCommentDetails,
               isLandscape: isLandscape,
               onUpdateComment: handleDeleteTimeline,
             ),
@@ -198,7 +198,7 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
               isLandscape ?
               TimelineChatLandscape(
                 mainScrollView: mainScrollView,
-                opUser: opCommentDetails.userInformation,
+                authorUser: authorCommentDetails.userInformation,
                 onReplyTap: handleOpenReplyComposer,
               ) :
               GeneralContentPortrait(mainScrollView: mainScrollView),
@@ -213,7 +213,7 @@ class BangumiTimelineChatPageState extends State<BangumiTimelineChatPage> {
 class const TimelineChatLandscape({
   super.key,
   required final Widget mainScrollView,
-  required final UserInformation? opUser,
+  required final UserInformation? authorUser,
   required final VoidCallback onReplyTap,
 }) extends StatelessWidget {
   @override
@@ -227,15 +227,15 @@ class const TimelineChatLandscape({
           Expanded(child: mainScrollView),
 
           SizedBox(
-            width: kGeneralContentRailWidth,
+            width: kGeneralContentSidebarWidth,
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(top: 18, bottom: 24),
               child: Column(
                 spacing: 12,
                 children: [
-                  GeneralContentAuthorCard(opUser: opUser),
+                  GeneralContentAuthorInformationCard(authorUser: authorUser),
 
-                  TimelineChatActionRail(onReplyTap: onReplyTap),
+                  TimelineChatActionPanel(onReplyTap: onReplyTap),
                 ],
               ),
             ),
@@ -246,18 +246,18 @@ class const TimelineChatLandscape({
   }
 }
 
-/// 时间线吐槽主楼卡片（#1）：顶部类型标签 + EpCommentTile 正文。
-class const TimelineChatOpCard({
+/// 时间线吐槽主楼作者内容卡片（#1）：顶部类型标签 + EpCommentTile 正文。
+class const TimelineChatAuthorContentCard({
   super.key,
   required final int timelineID,
-  required final EpCommentDetails opCommentData,
+  required final EpCommentDetails authorCommentData,
   required final bool isLandscape,
   required final Function(String?) onUpdateComment,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final typeTone = resolvePostTypeBadgeTone(PostCommentType.postTimeline, palette);
+    final postTypeBadge = resolvePostTypeBadgeColor(PostCommentType.postTimeline, palette);
 
     return AppSurfaceCard(
       radius: isLandscape ? 18 : 12,
@@ -277,14 +277,14 @@ class const TimelineChatOpCard({
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
-                    color: typeTone.bg,
-                    borderRadius: BorderRadius.circular(18),
+                    color: postTypeBadge.backgroundColor,
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: ScalableText(
-                    typeTone.label,
+                    postTypeBadge.label,
                     style: TextStyle(
                       fontSize: AppFontSize.s12,
-                      color: typeTone.fg,
+                      color: postTypeBadge.foregroundColor,
                     ),
                   ),
                 ),
@@ -293,7 +293,7 @@ class const TimelineChatOpCard({
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
                     color: palette.accentSoft,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: ScalableText(
                     '#$timelineID',
@@ -311,7 +311,7 @@ class const TimelineChatOpCard({
 
           EpCommentTile(
             contentID: timelineID,
-            epCommentData: opCommentData,
+            epCommentData: authorCommentData,
             postCommentType: PostCommentType.postTimeline,
             contentPadding: isLandscape ? const EdgeInsets.all(18) : Padding12,
             onUpdateComment: onUpdateComment,
@@ -343,9 +343,9 @@ class const TimelineChatRepliesCard({
         future: timelineChatFuture,
         builder: (_, snapshot) {
           final bool isDone = snapshot.connectionState == ConnectionState.done;
-          final dynamic rawPayload = isDone && !snapshot.hasError ? snapshot.data?.data : null;
+          final dynamic responseData = isDone && !snapshot.hasError ? snapshot.data?.data : null;
           final List<EpCommentDetails> timelineChatData =
-            rawPayload is List ? loadEpCommentDetails(rawPayload) : const [];
+            responseData is List ? loadEpCommentDetails(responseData) : const [];
           final int totalCount = timelineChatData.length + userCommentMap.length;
 
           return Column(
@@ -372,7 +372,7 @@ class const TimelineChatRepliesCard({
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color: palette.subtle,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: ScalableText(
                           '$totalCount',
@@ -458,7 +458,7 @@ class const TimelineChatRepliesCard({
 }
 
 /// 桌面右侧栏操作卡片：独立时间线吐槽说明与「回复本条吐槽」扁平按钮。
-class const TimelineChatActionRail({
+class const TimelineChatActionPanel({
   super.key,
   required final VoidCallback onReplyTap,
 }) extends StatelessWidget {
@@ -468,7 +468,7 @@ class const TimelineChatActionRail({
     final bool isLogined = context.watch<AccountModel>().isLogined();
 
     return AppSurfaceCard(
-      radius: 18,
+      radius: 16,
       padding: Padding16,
       elevated: true,
       child: Column(
@@ -503,7 +503,7 @@ class const TimelineChatActionRail({
             label: '回复本条吐槽',
             icon: Icons.edit_outlined,
             expand: true,
-            muted: !isLogined,
+            useDisabledStyle: !isLogined,
             onTap: onReplyTap,
           ),
         ],

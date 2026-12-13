@@ -37,9 +37,9 @@ class const CalendarTopControlRow({
 
         final Widget seasonTile = Material(
           color: palette.accentSoft,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             onTap: () => showSeasonDialog(
               context,
               calendarLoadFuture: calendarLoadFuture,
@@ -84,7 +84,7 @@ class const CalendarTopControlRow({
                     padding: PaddingH12V6,
                     decoration: BoxDecoration(
                       color: palette.surface,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -212,7 +212,7 @@ class const CalendarTopControlRow({
             padding: Padding12,
             decoration: BoxDecoration(
               color: palette.rubySoft,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
             ),
             child: Row(
               spacing: 6,
@@ -343,7 +343,7 @@ class const CalendarHotCarousel({
     final palette = AppSurfacePalette.of(context);
 
     return SizedBox(
-      height: 132,
+      height: 130,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         spacing: 6,
@@ -374,7 +374,7 @@ class const CalendarHotCarousel({
                         height: active ? 12 : 6,
                         decoration: BoxDecoration(
                           color: active ? palette.accent : palette.border,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                       );
                     }),
@@ -439,9 +439,9 @@ class const CalendarWeekdayExpandButton({
       builder: (_, isExpanded, _) {
         return Material(
           color: palette.accentSoft,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             onTap: () {
               if (weekdaySelectOffstageNotifier.value) {
                 weekdaySelectOffstageNotifier.value = false;
@@ -619,9 +619,9 @@ class const SocialHubEntryPill({
   Widget build(BuildContext context) {
     return Material(
       color: backgroundColor,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: PaddingH12V6,

@@ -35,7 +35,7 @@ class _IndexLandscapeState extends State<IndexLandscape> {
                 child: ScaffoldMessenger(
                   child: IndexedStack(
                     index: currentPageIndex,
-                    children: const [
+                    children: const[
                       BangumiCalendarPage(),
                       BangumiSortPage(),
                       BangumiStarPage(),
@@ -50,6 +50,7 @@ class _IndexLandscapeState extends State<IndexLandscape> {
                   widget.selectedPageIndexNotifier.value = newIndex;
                 },
               ),
+
             ],
           ),
         );

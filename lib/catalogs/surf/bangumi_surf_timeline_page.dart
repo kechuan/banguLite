@@ -74,7 +74,7 @@ class BangumiTimelinePageState extends LifecycleRouteState<BangumiTimelinePage> 
     }
   }
 
-  void selectGroupSubScope(BangumiSurfGroupType value) {
+  void selectGroupFilter(BangumiSurfGroupType value) {
     if (value != BangumiSurfGroupType.all && !context.read<AccountModel>().isLogined()) {
       return;
     }
@@ -89,7 +89,7 @@ class BangumiTimelinePageState extends LifecycleRouteState<BangumiTimelinePage> 
     });
   }
 
-  void selectTimelineSubScope(BangumiTimelineSortType value) {
+  void selectTimelineFilter(BangumiTimelineSortType value) {
     if (value != BangumiTimelineSortType.all && !context.read<AccountModel>().isLogined()) {
       return;
     }
@@ -203,8 +203,8 @@ class BangumiTimelinePageState extends LifecycleRouteState<BangumiTimelinePage> 
           groupTypeNotifier: groupTypeNotifier,
           timelineSortTypeNotifier: timelineSortTypeNotifier,
           onSelectCategory: selectCategory,
-          onSelectGroupScope: selectGroupSubScope,
-          onSelectTimelineScope: selectTimelineSubScope,
+          onSelectGroupFilter: selectGroupFilter,
+          onSelectTimelineFilter: selectTimelineFilter,
           onCompose: handleComposeTimeline,
         ) :
         TimelinePortrait(
@@ -214,14 +214,14 @@ class BangumiTimelinePageState extends LifecycleRouteState<BangumiTimelinePage> 
           groupTypeNotifier: groupTypeNotifier,
           timelineSortTypeNotifier: timelineSortTypeNotifier,
           onSelectCategory: selectCategory,
-          onSelectGroupScope: selectGroupSubScope,
-          onSelectTimelineScope: selectTimelineSubScope,
+          onSelectGroupFilter: selectGroupFilter,
+          onSelectTimelineFilter: selectTimelineFilter,
         ),
     );
   }
 }
 
-/// 时间线宽屏 1-1 正式布局：左侧纯内容外层容器 + 右侧手风琴分类筛选面板与等宽扁平「发帖」按钮。
+/// 时间线宽屏 1-1 正式布局：左侧纯内容外层容器 + 右侧可展开分类筛选面板与等宽扁平「发帖」按钮。
 class const TimelineLandscape({
   super.key,
   required final double viewportWidth,
@@ -231,8 +231,8 @@ class const TimelineLandscape({
   required final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier,
   required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
   required final ValueChanged<int> onSelectCategory,
-  required final ValueChanged<BangumiSurfGroupType> onSelectGroupScope,
-  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineScope,
+  required final ValueChanged<BangumiSurfGroupType> onSelectGroupFilter,
+  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineFilter,
   required final VoidCallback onCompose,
 }) extends StatelessWidget {
 
@@ -255,7 +255,7 @@ class const TimelineLandscape({
           ),
 
           SizedBox(
-            width: kSocialHubSideRailWidth,
+            width: kSocialHubSidebarWidth,
             child: SingleChildScrollView(
               child: Column(
                 spacing: 12,
@@ -266,8 +266,8 @@ class const TimelineLandscape({
                     timelineSortTypeNotifier: timelineSortTypeNotifier,
                     isLoggedIn: isLoggedIn,
                     onSelectCategory: onSelectCategory,
-                    onSelectGroupScope: onSelectGroupScope,
-                    onSelectTimelineScope: onSelectTimelineScope,
+                    onSelectGroupFilter: onSelectGroupFilter,
+                    onSelectTimelineFilter: onSelectTimelineFilter,
                   ),
 
                   if (isLoggedIn)
@@ -296,8 +296,8 @@ class const TimelinePortrait({
   required final ValueNotifier<BangumiSurfGroupType> groupTypeNotifier,
   required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
   required final ValueChanged<int> onSelectCategory,
-  required final ValueChanged<BangumiSurfGroupType> onSelectGroupScope,
-  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineScope,
+  required final ValueChanged<BangumiSurfGroupType> onSelectGroupFilter,
+  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineFilter,
 }) extends StatelessWidget {
 
   @override
@@ -316,8 +316,8 @@ class const TimelinePortrait({
               timelineSortTypeNotifier: timelineSortTypeNotifier,
               isLoggedIn: isLoggedIn,
               onSelectCategory: onSelectCategory,
-              onSelectGroupScope: onSelectGroupScope,
-              onSelectTimelineScope: onSelectTimelineScope,
+              onSelectGroupFilter: onSelectGroupFilter,
+              onSelectTimelineFilter: onSelectTimelineFilter,
             ),
 
             const SocialHubDivider(),

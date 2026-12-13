@@ -103,7 +103,7 @@ class _CommentReactionState extends State<CommentReaction> {
     }
 
     final palette = AppSurfacePalette.of(context);
-    final Color activeTone = palette.resolveReadableTone(widget.themeColor);
+    final Color activeColor = palette.resolveReadableColor(widget.themeColor);
 
     const double chipWidth = 66;
     const double chipHeight = 30;
@@ -153,7 +153,7 @@ class _CommentReactionState extends State<CommentReaction> {
                       borderRadius: BorderRadius.circular(16),
                       color: isReactedByMe ? palette.accentSoft : palette.postInset,
                       border: Border.all(
-                        color: isReactedByMe ? activeTone.withValues(alpha: 0.65) : palette.border,
+                        color: isReactedByMe ? activeColor.withValues(alpha: 0.65) : palette.border,
                       ),
                     ),
                     width: chipWidth,
@@ -234,7 +234,7 @@ class _CommentReactionState extends State<CommentReaction> {
                               style: TextStyle(
                                 fontSize: AppFontSize.s12,
                                 
-                                color: isReactedByMe ? activeTone : palette.textSecondary,
+                                color: isReactedByMe ? activeColor : palette.textSecondary,
                               ),
                             ),
                           ),

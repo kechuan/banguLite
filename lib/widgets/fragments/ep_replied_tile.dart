@@ -30,8 +30,8 @@ class const SubReplyPreviewRow({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
-    final bool isOpReply =
+    final Color readableColor = palette.resolveReadableColor(readableThemeColor);
+    final bool isAuthorReply =
       floorHostUserID != null &&
       repliedComment.userInformation?.userID == floorHostUserID;
     final bool isHidden = repliedComment.state?.isContentNerf() == true;
@@ -77,11 +77,11 @@ class const SubReplyPreviewRow({
                     '',
                   style: TextStyle(
                     fontSize: AppFontSize.s14,
-                    color: isOpReply ? readableTone : palette.textPrimary,
+                    color: isAuthorReply ? readableColor : palette.textPrimary,
                   ),
                 ),
 
-                if (isOpReply)
+                if (isAuthorReply)
                   CommentAuthorRoleBadge(
                     authorType: BangumiCommentAuthorType.author,
                     accentOverride: readableThemeColor,
@@ -156,7 +156,7 @@ class const EpRepliedTile({
     }
 
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
+    final Color readableColor = palette.resolveReadableColor(readableThemeColor);
     final int visibleCount = min(3, replies.length);
 
     return Padding(
@@ -202,7 +202,7 @@ class const EpRepliedTile({
                   child: ScalableText(
                     '查看全部 ${replies.length} 条楼中楼回复 ›',
                     style: TextStyle(
-                      color: readableTone,
+                      color: readableColor,
                       fontSize: AppFontSize.s13,
                     ),
                   ),

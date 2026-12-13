@@ -31,36 +31,36 @@ import 'package:url_launcher/url_launcher_string.dart';
 const double kGeneralContentLandscapeBreakpoint = 860;
 
 /// 帖子详情页桌面端右侧栏固定宽度。
-const double kGeneralContentRailWidth = 316;
+const double kGeneralContentSidebarWidth = 316;
 
 /// 根据 [PostCommentType] 解析帖子类型展示文案与配色。
-({String label, Color bg, Color fg}) resolvePostTypeBadgeTone(
+({String label, Color backgroundColor, Color foregroundColor}) resolvePostTypeBadgeColor(
   PostCommentType postCommentType,
   AppSurfacePalette palette,
 ) {
   switch (postCommentType) {
     case PostCommentType.postGroupTopic:
     case PostCommentType.replyGroupTopic:
-      return (label: '小组讨论', bg: palette.seaSoft, fg: palette.seaFg);
+      return (label: '小组讨论', backgroundColor: palette.seaSoft, foregroundColor: palette.seaFg);
     case PostCommentType.postTopic:
     case PostCommentType.replyTopic:
-      return (label: '条目讨论', bg: palette.amberSoft, fg: palette.amberFg);
+      return (label: '条目讨论', backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
     case PostCommentType.postBlog:
     case PostCommentType.replyBlog:
-      return (label: '日志长评', bg: palette.rubySoft, fg: palette.rubyFg);
+      return (label: '日志长评', backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg);
     case PostCommentType.postTimeline:
     case PostCommentType.replyTimeline:
-      return (label: '时间线', bg: palette.machaSoft, fg: palette.machaFg);
+      return (label: '时间线', backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
     case PostCommentType.subjectComment:
     case PostCommentType.replyEpComment:
-      return (label: '吐槽讨论', bg: palette.amberSoft, fg: palette.amberFg);
+      return (label: '吐槽讨论', backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
   }
 }
 
 /// 评论筛选选项的短描述（桌面右侧栏展示）。
 String resolveCommentFilterSubtitle(
   BangumiCommentRelatedType type, {
-  String? opDisplayName,
+  String? authorDisplayName,
 }) {
   switch (type) {
     case BangumiCommentRelatedType.normal:
@@ -68,8 +68,8 @@ String resolveCommentFilterSubtitle(
     case BangumiCommentRelatedType.reversed:
       return '最新回复优先';
     case BangumiCommentRelatedType.author:
-      return (opDisplayName != null && opDisplayName.isNotEmpty) ?
-        '仅显示 $opDisplayName 的楼层' :
+      return (authorDisplayName != null && authorDisplayName.isNotEmpty) ?
+        '仅显示 $authorDisplayName 的楼层' :
         '仅显示楼主的楼层';
     case BangumiCommentRelatedType.involved:
       return '包含我回复或被提及的楼层';
@@ -248,13 +248,13 @@ class const GeneralContentHeaderPortrait({
             color: Colors.transparent,
             child: InkWell(
               onTap: onReplyTap,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               child: Container(
                 height: 36,
                 padding: PaddingH12,
                 decoration: BoxDecoration(
                   color: isLogined ? palette.accent : palette.subtle,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   border: isLogined ? null : Border.all(color: palette.border),
                   boxShadow: isLogined ? palette.buttonShadow : null,
                 ),
@@ -287,12 +287,12 @@ class const GeneralContentHeaderPortrait({
   }
 }
 
-/// 主楼 Hero 卡片（#1）：包含类型/来源徽章、完整标题、作者信息、正文、附图与贴条。
-class const GeneralContentHeroCard({
+/// 主楼作者内容卡片（#1）：包含类型/来源徽章、完整标题、作者信息、正文、附图与贴条。
+class const GeneralContentAuthorContentCard({
   super.key,
   required final int contentID,
   required final String titleText,
-  required final EpCommentDetails opCommentData,
+  required final EpCommentDetails authorCommentData,
   required final PostCommentType postCommentType,
   required final bool isLandscape,
   final String? sourceTitle,
@@ -301,10 +301,10 @@ class const GeneralContentHeroCard({
   final List<String>? trailingPhotos,
 }) extends StatefulWidget {
   @override
-  State<GeneralContentHeroCard> createState() => GeneralContentHeroCardState();
+  State<GeneralContentAuthorContentCard> createState() => GeneralContentAuthorContentCardState();
 }
 
-class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
+class GeneralContentAuthorContentCardState extends State<GeneralContentAuthorContentCard> {
   final GlobalKey<AnimatedListState> animatedTagsListKey = GlobalKey();
   final ValueNotifier<int> reactDataLikeNotifier = ValueNotifier(-1);
 
@@ -314,8 +314,8 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
     super.dispose();
   }
 
-  void handleOpSticker(int datalikeIndex) {
-    final commentReactions = widget.opCommentData.commentReactions;
+  void handleAuthorSticker(int datalikeIndex) {
+    final commentReactions = widget.authorCommentData.commentReactions;
     if (commentReactions == null) return;
 
     final String currentUserName =
@@ -365,12 +365,12 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(widget.readableThemeColor);
-    final typeTone = resolvePostTypeBadgeTone(widget.postCommentType, palette);
-    final UserInformation? opUser = widget.opCommentData.userInformation;
-    final String opSign = opUser?.sign?.trim() ?? '';
+    final Color readableColor = palette.resolveReadableColor(widget.readableThemeColor);
+    final postTypeBadge = resolvePostTypeBadgeColor(widget.postCommentType, palette);
+    final UserInformation? authorUser = widget.authorCommentData.userInformation;
+    final String authorSign = authorUser?.sign?.trim() ?? '';
     final String trimmedSource = widget.sourceTitle?.trim() ?? '';
-    final int commentStampSec = widget.opCommentData.commentTimeStamp ?? 0;
+    final int commentStampSec = widget.authorCommentData.commentTimeStamp ?? 0;
 
     return AppSurfaceCard(
       radius: widget.isLandscape ? 18 : 12,
@@ -392,14 +392,14 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: typeTone.bg,
-                        borderRadius: BorderRadius.circular(18),
+                        color: postTypeBadge.backgroundColor,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: ScalableText(
-                        typeTone.label,
+                        postTypeBadge.label,
                         style: TextStyle(
                           fontSize: AppFontSize.s12,
-                          color: typeTone.fg,
+                          color: postTypeBadge.foregroundColor,
                         ),
                       ),
                     ),
@@ -415,16 +415,16 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
                         color: Colors.transparent,
                         child: InkWell(
                           onTap: widget.onSourceTap,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
                             decoration: BoxDecoration(
                               color: palette.postInset,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               border: Border.all(
                                 color:
                                   widget.onSourceTap != null ?
-                                  readableTone.withValues(alpha: 0.35) :
+                                  readableColor.withValues(alpha: 0.35) :
                                   palette.border,
                               ),
                             ),
@@ -436,7 +436,7 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
                                 fontSize: AppFontSize.s12,
                                 color:
                                   widget.onSourceTap != null ?
-                                  readableTone :
+                                  readableColor :
                                   palette.textSecondary,
                               ),
                             ),
@@ -451,14 +451,14 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: readableTone.withValues(alpha: palette.isDark ? 0.22 : 0.14),
-                  borderRadius: BorderRadius.circular(18),
+                  color: readableColor.withValues(alpha: palette.isDark ? 0.22 : 0.14),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: ScalableText(
                   '#1',
                   style: TextStyle(
                     fontSize: AppFontSize.s13,
-                    color: readableTone,
+                    color: readableColor,
                   ),
                 ),
               ),
@@ -468,15 +468,15 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
                   covertDisplayRecordTime(commentStampSec),
                   style: TextStyle(
                     fontSize: AppFontSize.s13,
-                    color: readableTone.withValues(alpha: 0.65),
+                    color: readableColor.withValues(alpha: 0.65),
                   ),
                 ),
 
               BangumiCommentActionButton(
                 contentID: widget.contentID,
-                commentData: widget.opCommentData,
+                commentData: widget.authorCommentData,
                 postCommentType: widget.postCommentType,
-                onSticker: handleOpSticker,
+                onSticker: handleAuthorSticker,
               ),
             ],
           ),
@@ -499,8 +499,8 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
               children: [
                 BangumiUserAvatar(
                   size: widget.isLandscape ? 48 : 42,
-                  userInformation: opUser,
-                  borderColor: readableTone,
+                  userInformation: authorUser,
+                  borderColor: readableColor,
                 ),
 
                 Expanded(
@@ -515,10 +515,10 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ScalableText(
-                            opUser?.nickName ?? opUser?.userName ?? '未知作者',
+                            authorUser?.nickName ?? authorUser?.userName ?? '未知作者',
                             style: TextStyle(
                               fontSize: AppFontSize.s16,
-                              color: readableTone,
+                              color: readableColor,
                             ),
                           ),
 
@@ -527,25 +527,25 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
                             accentOverride: widget.readableThemeColor,
                           ),
 
-                          if (opUser?.userName != null)
+                          if (authorUser?.userName != null)
                             ScalableText(
-                              '@${opUser!.userName}',
+                              '@${authorUser!.userName}',
                               style: TextStyle(
                                 fontSize: AppFontSize.s13,
-                                color: readableTone.withValues(alpha: 0.65),
+                                color: readableColor.withValues(alpha: 0.65),
                               ),
                             ),
                         ],
                       ),
 
-                      if (opSign.isNotEmpty)
+                      if (authorSign.isNotEmpty)
                         ScalableText(
-                          opSign,
+                          authorSign,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppFontSize.s13,
-                            color: readableTone.withValues(alpha: 0.80),
+                            color: readableColor.withValues(alpha: 0.80),
                           ),
                         ),
                     ],
@@ -564,8 +564,8 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
               shouldRebuild: (previous, next) => previous != next,
               builder: (_, userCommentMap, _) {
                 final String rawBody =
-                  userCommentMap[widget.opCommentData.commentID] ??
-                  widget.opCommentData.comment ??
+                  userCommentMap[widget.authorCommentData.commentID] ??
+                  widget.authorCommentData.comment ??
                   '';
 
                 if (rawBody.trim().isEmpty) {
@@ -623,17 +623,17 @@ class GeneralContentHeroCardState extends State<GeneralContentHeroCard> {
               ),
             ),
 
-          if (widget.opCommentData.commentReactions?.isNotEmpty == true)
+          if (widget.authorCommentData.commentReactions?.isNotEmpty == true)
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 Flexible(
                   child: CommentReaction(
                     animatedReactionsListKey: animatedTagsListKey,
-                    themeColor: readableTone,
+                    themeColor: readableColor,
                     postCommentType: widget.postCommentType,
-                    commentID: widget.opCommentData.commentID,
-                    commentReactions: widget.opCommentData.commentReactions,
+                    commentID: widget.authorCommentData.commentID,
+                    commentReactions: widget.authorCommentData.commentReactions,
                     reactDataLikeNotifier: reactDataLikeNotifier,
                   ),
                 ),
@@ -657,7 +657,7 @@ class const GeneralContentRepliesHeader({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
+    final Color readableColor = palette.resolveReadableColor(readableThemeColor);
 
     return ValueListenableBuilder<BangumiCommentRelatedType>(
       valueListenable: commentFilterTypeNotifier,
@@ -685,7 +685,7 @@ class const GeneralContentRepliesHeader({
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: palette.subtle,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: ScalableText(
                       '$repliedCount',
@@ -702,21 +702,21 @@ class const GeneralContentRepliesHeader({
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                   decoration: BoxDecoration(
-                    color: readableTone.withValues(alpha: palette.isDark ? 0.22 : 0.14),
-                    borderRadius: BorderRadius.circular(18),
+                    color: readableColor.withValues(alpha: palette.isDark ? 0.22 : 0.14),
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: ScalableText(
                     '当前：${activeFilter.typeName}',
                     style: TextStyle(
                       fontSize: AppFontSize.s12,
-                      color: readableTone,
+                      color: readableColor,
                     ),
                   ),
                 )
               else
                 GeneralContentFilterPopupPill(
                   activeFilter: activeFilter,
-                  readableTone: readableTone,
+                  readableColor: readableColor,
                   onSelected: onFilterSelected,
                 ),
             ],
@@ -731,7 +731,7 @@ class const GeneralContentRepliesHeader({
 class const GeneralContentFilterPopupPill({
   super.key,
   required final BangumiCommentRelatedType activeFilter,
-  required final Color readableTone,
+  required final Color readableColor,
   required final ValueChanged<BangumiCommentRelatedType> onSelected,
 }) extends StatelessWidget {
   @override
@@ -764,14 +764,14 @@ class const GeneralContentFilterPopupPill({
                 Icon(
                   filter.icon,
                   size: 18,
-                  color: isSelected ? readableTone : palette.textSecondary,
+                  color: isSelected ? readableColor : palette.textSecondary,
                 ),
                 ScalableText(
                   filter.typeName,
                   style: TextStyle(
                     fontSize: AppFontSize.s14,
                     fontWeight: isSelected ? FontWeight.bold : null,
-                    color: isSelected ? readableTone : palette.textPrimary,
+                    color: isSelected ? readableColor : palette.textPrimary,
                   ),
                 ),
               ],
@@ -784,22 +784,22 @@ class const GeneralContentFilterPopupPill({
         padding: PaddingH12V6,
         decoration: BoxDecoration(
           color: palette.postInset,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: palette.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            Icon(activeFilter.icon, size: 18, color: readableTone),
+            Icon(activeFilter.icon, size: 18, color: readableColor),
             ScalableText(
               activeFilter.typeName,
               style: TextStyle(
                 fontSize: AppFontSize.s12,
-                color: readableTone,
+                color: readableColor,
               ),
             ),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: readableTone),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: readableColor),
           ],
         ),
       ),
@@ -807,27 +807,27 @@ class const GeneralContentFilterPopupPill({
   }
 }
 
-/// 桌面右侧栏上方卡片：楼主名片（复用 OP UserInformation，一键直达用户弹窗）。
-class const GeneralContentAuthorCard({
+/// 桌面右侧栏上方卡片：楼主名片（复用作者 UserInformation，一键直达用户弹窗）。
+class const GeneralContentAuthorInformationCard({
   super.key,
-  required final UserInformation? opUser,
+  required final UserInformation? authorUser,
   final Color? readableThemeColor,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    if (opUser == null) return const SizedBox.shrink();
+    if (authorUser == null) return const SizedBox.shrink();
 
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
-    final String sign = opUser!.sign?.trim() ?? '';
-    final String handle = opUser!.userName ?? '';
+    final Color readableColor = palette.resolveReadableColor(readableThemeColor);
+    final String sign = authorUser!.sign?.trim() ?? '';
+    final String handle = authorUser!.userName ?? '';
     final String metaLine =
       (handle.isNotEmpty && sign.isNotEmpty) ?
       '@$handle · $sign' :
       (handle.isNotEmpty ? '@$handle' : sign);
 
     return AppSurfaceCard(
-      radius: 18,
+      radius: 16,
       padding: Padding16,
       elevated: true,
       child: Column(
@@ -840,8 +840,8 @@ class const GeneralContentAuthorCard({
             children: [
               BangumiUserAvatar(
                 size: 42,
-                userInformation: opUser,
-                borderColor: readableTone,
+                userInformation: authorUser,
+                borderColor: readableColor,
               ),
 
               Expanded(
@@ -854,12 +854,12 @@ class const GeneralContentAuthorCard({
                       children: [
                         Flexible(
                           child: ScalableText(
-                            opUser!.nickName ?? opUser!.userName ?? '未知作者',
+                            authorUser!.nickName ?? authorUser!.userName ?? '未知作者',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: AppFontSize.s15,
-                              color: readableTone,
+                              color: readableColor,
                             ),
                           ),
                         ),
@@ -878,7 +878,7 @@ class const GeneralContentAuthorCard({
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: AppFontSize.s12,
-                          color: readableTone.withValues(alpha: 0.65),
+                          color: readableColor.withValues(alpha: 0.65),
                         ),
                       ),
                   ],
@@ -891,8 +891,8 @@ class const GeneralContentAuthorCard({
             color: Colors.transparent,
             child: InkWell(
               onTap: () {
-                if (opUser!.userName == null) return;
-                showUserInfomationDialog(context, opUser);
+                if (authorUser!.userName == null) return;
+                showUserInfomationDialog(context, authorUser);
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(
@@ -908,7 +908,7 @@ class const GeneralContentAuthorCard({
                   '查看 TA 的用户卡片 ›',
                   style: TextStyle(
                     fontSize: AppFontSize.s13,
-                    color: readableTone,
+                    color: readableColor,
                   ),
                 ),
               ),
@@ -921,19 +921,19 @@ class const GeneralContentAuthorCard({
 }
 
 /// 桌面右侧栏下方卡片：评论筛选平铺列表 + 宽度对齐的扁平「回复本帖」按钮。
-class const GeneralContentFilterRail({
+class const GeneralContentFilterPanel({
   super.key,
   required final int repliedCount,
   required final ValueNotifier<BangumiCommentRelatedType> commentFilterTypeNotifier,
   required final ValueChanged<BangumiCommentRelatedType> onFilterSelected,
   required final VoidCallback onReplyTap,
-  final String? opDisplayName,
+  final String? authorDisplayName,
   final Color? readableThemeColor,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(readableThemeColor);
+    final Color readableColor = palette.resolveReadableColor(readableThemeColor);
     final bool isLogined = context.watch<AccountModel>().isLogined();
 
     final List<BangumiCommentRelatedType> options = [
@@ -944,7 +944,7 @@ class const GeneralContentFilterRail({
     ];
 
     return AppSurfaceCard(
-      radius: 18,
+      radius: 16,
       padding: Padding16,
       elevated: true,
       child: ValueListenableBuilder<BangumiCommentRelatedType>(
@@ -969,7 +969,7 @@ class const GeneralContentFilterRail({
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: palette.subtle,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: ScalableText(
                       '$repliedCount 条回复',
@@ -992,10 +992,10 @@ class const GeneralContentFilterRail({
                       option: option,
                       subtitle: resolveCommentFilterSubtitle(
                         option,
-                        opDisplayName: opDisplayName,
+                        authorDisplayName: authorDisplayName,
                       ),
                       selected: activeFilter == option,
-                      readableTone: readableTone,
+                      readableColor: readableColor,
                       onTap: () => onFilterSelected(option),
                     ),
                 ],
@@ -1007,7 +1007,7 @@ class const GeneralContentFilterRail({
                 label: '回复本帖',
                 icon: Icons.edit_outlined,
                 expand: true,
-                muted: !isLogined,
+                useDisabledStyle: !isLogined,
                 onTap: onReplyTap,
               ),
             ],
@@ -1024,13 +1024,13 @@ class const GeneralContentFilterOptionTile({
   required final BangumiCommentRelatedType option,
   required final String subtitle,
   required final bool selected,
-  required final Color readableTone,
+  required final Color readableColor,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color activeBg = readableTone.withValues(alpha: palette.isDark ? 0.20 : 0.12);
+    final Color activeBackgroundColor = readableColor.withValues(alpha: palette.isDark ? 0.20 : 0.12);
 
     return Material(
       color: Colors.transparent,
@@ -1041,10 +1041,10 @@ class const GeneralContentFilterOptionTile({
           duration: const Duration(milliseconds: 160),
           padding: PaddingH12V6,
           decoration: BoxDecoration(
-            color: selected ? activeBg : palette.postInset,
+            color: selected ? activeBackgroundColor : palette.postInset,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: selected ? readableTone : palette.border.withValues(alpha: 0.7),
+              color: selected ? readableColor : palette.border.withValues(alpha: 0.7),
             ),
           ),
           child: Row(
@@ -1057,14 +1057,14 @@ class const GeneralContentFilterOptionTile({
                   color: selected ? palette.cardSurface : palette.surface,
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(
-                    color: selected ? readableTone : palette.border,
+                    color: selected ? readableColor : palette.border,
                   ),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   option.icon,
                   size: 18,
-                  color: selected ? readableTone : palette.textSecondary,
+                  color: selected ? readableColor : palette.textSecondary,
                 ),
               ),
 
@@ -1078,7 +1078,7 @@ class const GeneralContentFilterOptionTile({
                       style: TextStyle(
                         fontSize: AppFontSize.s14,
                         fontWeight: selected ? FontWeight.bold : null,
-                        color: selected ? readableTone : palette.textPrimary,
+                        color: selected ? readableColor : palette.textPrimary,
                       ),
                     ),
                     ScalableText(
@@ -1099,7 +1099,7 @@ class const GeneralContentFilterOptionTile({
                   width: 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: readableTone,
+                    color: readableColor,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -1115,7 +1115,7 @@ class const GeneralContentFilterOptionTile({
 class const GeneralContentLandscape({
   super.key,
   required final Widget mainScrollView,
-  required final UserInformation? opUser,
+  required final UserInformation? authorUser,
   required final int repliedCount,
   required final ValueNotifier<BangumiCommentRelatedType> commentFilterTypeNotifier,
   required final ValueChanged<BangumiCommentRelatedType> onFilterSelected,
@@ -1133,23 +1133,23 @@ class const GeneralContentLandscape({
           Expanded(child: mainScrollView),
 
           SizedBox(
-            width: kGeneralContentRailWidth,
+            width: kGeneralContentSidebarWidth,
             child: SingleChildScrollView(
               padding: const EdgeInsets.only(top: 18, bottom: 24),
               child: Column(
                 spacing: 12,
                 children: [
-                  GeneralContentAuthorCard(
-                    opUser: opUser,
+                  GeneralContentAuthorInformationCard(
+                    authorUser: authorUser,
                     readableThemeColor: readableThemeColor,
                   ),
 
-                  GeneralContentFilterRail(
+                  GeneralContentFilterPanel(
                     repliedCount: repliedCount,
                     commentFilterTypeNotifier: commentFilterTypeNotifier,
                     onFilterSelected: onFilterSelected,
                     onReplyTap: onReplyTap,
-                    opDisplayName: opUser?.getName(),
+                    authorDisplayName: authorUser?.getName(),
                     readableThemeColor: readableThemeColor,
                   ),
                 ],

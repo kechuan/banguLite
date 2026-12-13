@@ -29,6 +29,7 @@ class AccountModel extends ChangeNotifier {
   //HeadlessInAppWebView? headlessWebView;
 
   LoginStatus accountLoginStatus = LoginStatus.logout;
+  int authSessionToken = 0;
 
   bool isLogined() => loginedUserInformations.accessToken != null;
 
@@ -109,13 +110,29 @@ class AccountModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void loginWebAuth() {
+  void loginWebAuth({
+    Future<bool> Function(String url)? launchAuthUrl,
+  }) {
+    authSessionToken += 1;
     accountLoginStatus = LoginStatus.logining;
-    launchUrlString(
-      BangumiWebUrls.webAuthPage(),
-      mode: LaunchMode.externalApplication,
-    );
-    notifyListeners();  
+    final String authUrl = BangumiWebUrls.webAuthPage();
+    if (launchAuthUrl != null) {
+      launchAuthUrl(authUrl);
+    } else {
+      launchUrlString(
+        authUrl,
+        mode: LaunchMode.externalApplication,
+      );
+    }
+    notifyListeners();
+  }
+
+  /// 取消等待外部浏览器 OAuth 回调，重置为未登录状态（不影响已登录态）。
+  void cancelLoginAuth() {
+    if (accountLoginStatus != LoginStatus.logining) return;
+    authSessionToken += 1;
+    accountLoginStatus = LoginStatus.logout;
+    notifyListeners();
   }
 
   void loadUserDetail() {
@@ -251,8 +268,11 @@ class AccountModel extends ChangeNotifier {
     )? onNeedWebViewVerify,
     Function(String)? fallbackAction,
   }) async {
+    final int sessionTokenAtStart = authSessionToken;
     final String tokenUrl = BangumiWebUrls.oAuthToken;
     final Map<String, dynamic> requestBody = BangumiQuerys.getAccessTokenQuery(code);
+
+    bool isSessionStale() => authSessionToken != sessionTokenAtStart;
 
     bool needWebViewFallback = false;
 
@@ -262,6 +282,8 @@ class AccountModel extends ChangeNotifier {
         data: requestBody,
         options: BangumiAPIUrls.bangumiAccessOption(),
       );
+
+      if (isSessionStale()) return false;
 
       final parsedJson = parseOAuthJsonMap(response.data);
 
@@ -281,6 +303,8 @@ class AccountModel extends ChangeNotifier {
     }
 
     on DioException catch (e) {
+      if (isSessionStale()) return false;
+
       final errorJson = parseOAuthJsonMap(e.response?.data);
 
       if (isOfficialOAuthErrorMap(errorJson)) {
@@ -308,6 +332,8 @@ class AccountModel extends ChangeNotifier {
     }
 
     catch (e) {
+      if (isSessionStale()) return false;
+
       fallbackAction?.call('[AccessToken] 请求处理异常: $e');
       accountLoginStatus = LoginStatus.failed;
       notifyListeners();
@@ -316,6 +342,7 @@ class AccountModel extends ChangeNotifier {
 
     if (needWebViewFallback && onNeedWebViewVerify != null) {
       final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
+      if (isSessionStale()) return false;
 
       if (isValidOAuthTokenMap(webViewResult)) {
         return await applyOAuthTokenData(webViewResult!, fallbackAction: fallbackAction);
@@ -333,6 +360,8 @@ class AccountModel extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+
+    if (isSessionStale()) return false;
 
     fallbackAction?.call('[AccessToken] 返回内容非有效 JSON（可能被站点验证页拦截，请检查网络或代理设置）');
     accountLoginStatus = LoginStatus.failed;

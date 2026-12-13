@@ -55,15 +55,15 @@ import 'package:url_launcher/url_launcher_string.dart';
 }
 
 /// 根据动作关键词返回用户动态微徽章的语义配色。
-({Color bg, Color fg}) resolveActivityBadgeTone(
+({Color backgroundColor, Color foregroundColor}) resolveActivityBadgeColor(
   String actionLabel,
   AppSurfacePalette palette,
 ) {
   if (actionLabel.contains('抛弃') || actionLabel.contains('撤销')) {
-    return (bg: palette.rubySoft, fg: palette.rubyFg);
+    return (backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg);
   }
   if (actionLabel.contains('小组') || actionLabel.contains('好友') || actionLabel.contains('完成')) {
-    return (bg: palette.machaSoft, fg: palette.machaFg);
+    return (backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
   }
   if (
     actionLabel.contains('在看') ||
@@ -73,9 +73,9 @@ import 'package:url_launcher/url_launcher_string.dart';
     actionLabel.contains('想') ||
     actionLabel.contains('搁置')
   ) {
-    return (bg: palette.amberSoft, fg: palette.amberFg);
+    return (backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
   }
-  return (bg: palette.accentSoft, fg: palette.accent);
+  return (backgroundColor: palette.accentSoft, foregroundColor: palette.accent);
 }
 
 /// 用户弹窗头部：左侧圆形头像、中间共享手势的昵称/@ID、右上角纯文字「TA的主页」胶囊（无关闭按钮）。
@@ -166,12 +166,12 @@ class const UserDialogHeader({
               if (handleId.isEmpty) return;
               launchUrlString(BangumiWebUrls.userTimeline(handleId));
             },
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             child: Container(
               padding: PaddingH12V6,
               decoration: BoxDecoration(
                 color: palette.accentSoft,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: palette.accent),
               ),
               child: ScalableText(
@@ -353,7 +353,7 @@ class const UserDialogActionPill({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color resolvedFg =
+    final Color foregroundColor =
       disabled ?
       palette.textTertiary.withValues(alpha: 0.65) :
       foreground;
@@ -371,7 +371,7 @@ class const UserDialogActionPill({
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: 6,
         children: [
-          Icon(icon, size: 18, color: resolvedFg),
+          Icon(icon, size: 18, color: foregroundColor),
           Flexible(
             child: ScalableText(
               label,
@@ -379,7 +379,7 @@ class const UserDialogActionPill({
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: AppFontSize.s13,
-                color: resolvedFg,
+                color: foregroundColor,
               ),
             ),
           ),
@@ -406,7 +406,7 @@ class const UserDialogActionPill({
 }
 
 /// 5 列收藏统计条（想看 / 看过 / 在看 / 搁置 / 抛弃）。
-class const UserDialogStatsStrip({
+class const UserDialogStatsBar({
   super.key,
   required final List<int> statCounts,
   required final bool isLandscape,
@@ -414,7 +414,7 @@ class const UserDialogStatsStrip({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final int slotCount = StarType.values.length - 1;
+    final int starTypeCount = StarType.values.length - 1;
 
     Color resolveStatColor(StarType starType, int count) {
       if (count <= 0) return palette.textTertiary;
@@ -444,7 +444,7 @@ class const UserDialogStatsStrip({
       ),
       child: Row(
         children: [
-          for (int index = 0; index < slotCount; index++)
+          for (int index = 0; index < starTypeCount; index++)
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -487,7 +487,7 @@ class const UserDialogActivityList({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color timeTone = Color.lerp(palette.textSecondary, palette.accent, 0.55)!;
+    final Color timeTextColor = Color.lerp(palette.textSecondary, palette.accent, 0.55)!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -538,9 +538,9 @@ class const UserDialogActivityList({
                     },
                   );
 
-                  final ({Color bg, Color fg})? badgeTone =
+                  final ({Color backgroundColor, Color foregroundColor})? badgeColors =
                     parsed.actionLabel != null ?
-                    resolveActivityBadgeTone(parsed.actionLabel!, palette) :
+                    resolveActivityBadgeColor(parsed.actionLabel!, palette) :
                     null;
 
                   return Padding(
@@ -558,22 +558,22 @@ class const UserDialogActivityList({
                               covertDisplayRecordTime(timeline.timelineCreatedAt),
                               style: TextStyle(
                                 fontSize: AppFontSize.s12,
-                                color: timeTone,
+                                color: timeTextColor,
                               ),
                             ),
 
-                            if (parsed.actionLabel != null && badgeTone != null)
+                            if (parsed.actionLabel != null && badgeColors != null)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: badgeTone.bg,
+                                  color: badgeColors.backgroundColor,
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: ScalableText(
                                   parsed.actionLabel!,
                                   style: TextStyle(
                                     fontSize: AppFontSize.s12,
-                                    color: badgeTone.fg,
+                                    color: badgeColors.foregroundColor,
                                   ),
                                 ),
                               ),

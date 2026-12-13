@@ -19,8 +19,8 @@ import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/groups_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/models/providers/user_model.dart';
+import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
-import 'package:bangu_lite/widgets/components/general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/user_information_panels.dart';
 import 'package:bangu_lite/widgets/dialogs/user_information_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/ep_comment_tile.dart';
@@ -33,7 +33,8 @@ import 'package:provider/provider.dart';
 
 class TestIndexModel extends IndexModel {
   @override
-  void initModel() {}
+  void initModel() {
+  }
 
   @override
   void updateConfig() {
@@ -46,23 +47,24 @@ class TestUserModel extends UserModel {
   Future<void> loadUserInfomation(
     String? userName,
     UserInformation? userInformation, {
-    bool isRefresh = false,
-  }) async {}
+      bool isRefresh = false,
+    }) async {
+  }
 }
 
 class TestGroupsModel extends GroupsModel {
   @override
   Future<bool> loadContentDetail(
     int contentID, {
-    Map<String, dynamic>? queryParameters,
-    bool isRefresh = false,
-    Function(String message)? fallbackAction,
-  }) async {
+      Map<String, dynamic>? queryParameters,
+      bool isRefresh = false,
+      Function(String message)? fallbackAction,
+    }) async {
     return true;
   }
 }
 
-UserInformation sampleOpUser() {
+UserInformation sampleAuthorUser() {
   return UserInformation()
     ..userID = 1001
     ..userName = 'ltimbe'
@@ -80,7 +82,7 @@ UserInformation sampleOtherUser(int id, String userName, String nickName) {
 
 GroupTopicDetails sampleTopicDetails() {
   final int nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-  final op = sampleOpUser();
+  final op = sampleAuthorUser();
   final sub1 = EpCommentDetails()
     ..commentID = 2001
     ..comment = '这类游戏我都是用手柄玩的，习惯了其实也挺舒服'
@@ -156,16 +158,16 @@ void seedUserDialogData() {
     ..objectNameSet = {'血界战线 & BEYOND OAD ( Ep.1 札布·雷夫洛因果报应中!! / 巴克迪欧的滴水 )'};
 
   UserModel.userData['ltimbe'] = UserDetails()
-    ..userInfomation = sampleOpUser()
+    ..userInfomation = sampleAuthorUser()
     ..subjectStat = {
-      '2': {
-        'wish': 25,
-        'collect': 418,
-        'doing': 21,
-        'on_hold': 0,
-        'dropped': 6,
-      },
-    }
+    '2': {
+      'wish': 25,
+      'collect': 418,
+      'doing': 21,
+      'on_hold': 0,
+      'dropped': 6,
+    },
+  }
     ..timelineActions = [timeline1, timeline2, timeline3, timelineLong];
 }
 
@@ -208,7 +210,8 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     try {
       Hive.registerAdapters();
-    } catch (_) {}
+    } catch (_) {
+    }
     MyHive.appConfigDataBase = await Hive.openBox<AppConfig>(
       'gc_appConfig',
       bytes: Uint8List(0),
@@ -248,7 +251,7 @@ void main() {
     expect(parsed.bodyBBCode, contains('无限机兵'));
   });
 
-  testWidgets('Desktop 1280px GeneralContentPage places AuthorCard above FilterRail, shows link button, and switches filters', (tester) async {
+  testWidgets('Desktop 1280px GeneralContentPage places AuthorInformationCard above FilterPanel, shows link button, and switches filters', (tester) async {
     tester.view.physicalSize = const Size(1280, 920);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -289,7 +292,7 @@ void main() {
     expect(find.byIcon(Icons.link_rounded), findsOneWidget);
     expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
-    // 验证宽屏 AppBar 已移除类型标签（仅在 Hero 卡片中出现一次），且顶部图标尺寸已放大至 24
+    // 验证宽屏 AppBar 已移除类型标签（仅在主楼作者内容卡片中出现一次），且顶部图标尺寸已放大至 24
     expect(find.descendant(of: find.byType(GeneralContentHeaderLandscape), matching: find.text('小组讨论')), findsNothing);
     expect(find.text('小组讨论'), findsOneWidget);
     final backIconWidget = tester.widget<Icon>(find.byIcon(Icons.arrow_back_rounded));
@@ -305,8 +308,8 @@ void main() {
     expect(tester.getSize(firstCommentHeader).height, greaterThanOrEqualTo(50));
 
     // 验证右侧栏顺序：楼主名片卡位于评论筛选卡上方
-    final authorRect = tester.getRect(find.byType(GeneralContentAuthorCard));
-    final filterRect = tester.getRect(find.byType(GeneralContentFilterRail));
+    final authorRect = tester.getRect(find.byType(GeneralContentAuthorInformationCard));
+    final filterRect = tester.getRect(find.byType(GeneralContentFilterPanel));
     expect(authorRect.top, lessThan(filterRect.top));
 
     // 验证宽屏 1920px 下 AppBar 占满窗口，且左侧主内容随窗口拉宽自适应扩展
@@ -459,7 +462,7 @@ void main() {
         userModel: userModel,
         themeMode: ThemeMode.dark,
         home: Scaffold(
-          body: UserInformationDialog(userInformation: sampleOpUser()),
+          body: UserInformationDialog(userInformation: sampleAuthorUser()),
         ),
       ),
     );
@@ -535,13 +538,13 @@ void main() {
       ..contentID = 999
       ..comment = longParagraph
       ..commentTimeStamp = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 600
-      ..userInformation = sampleOpUser();
+      ..userInformation = sampleAuthorUser();
 
     groupsModel.contentDetailData[999] = GroupTopicDetails(detailID: 999)
       ..groupTopicTitle = '长评折叠溢出回归测试'
       ..content = '测试主楼'
       ..createdTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 1200
-      ..userInformation = sampleOpUser()
+      ..userInformation = sampleAuthorUser()
       ..contentRepliedComment = [longFloor];
 
     await tester.pumpWidget(
@@ -591,7 +594,7 @@ void main() {
 
     final fakeResponse = Response<List<dynamic>>(
       requestOptions: RequestOptions(path: '/timeline/12345/replies'),
-      data: const [],
+      data: const[],
     );
 
     await tester.pumpWidget(

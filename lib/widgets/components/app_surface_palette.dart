@@ -63,7 +63,7 @@ class const AppSurfacePalette({
   Color get postInset => Color.lerp(surface, canvas, isDark ? 0.55 : 0.45)!;
 
   /// 统一解析用于昵称、@ID、签名、楼层号和时间戳的可读主题色。
-  Color resolveReadableTone(Color? overrideTone) => overrideTone ?? accent;
+  Color resolveReadableColor(Color? overrideColor) => overrideColor ?? accent;
 
   factory AppSurfacePalette.of(BuildContext context, {bool listen = true}) {
     // Theme.of(context) 已订阅 MainApp 顶层 Selector 对 (主题色, 深浅色, 纯黑模式) 的变更，
@@ -83,7 +83,7 @@ class const AppSurfacePalette({
       (config.currentThemeColor ?? AppThemeColor.ruby).color;
     final bool pureDark = isDark && config.isPureDarkMode == true;
 
-    final ColorScheme tonedScheme = ColorScheme.fromSeed(
+    final ColorScheme seedColorScheme = ColorScheme.fromSeed(
       seedColor: seedColor,
       brightness: isDark ? Brightness.dark : Brightness.light,
     );
@@ -91,7 +91,7 @@ class const AppSurfacePalette({
     final (Color accent, Color resolvedSoft) = resolveAccentPair(
       seedColor: seedColor,
       isDark: isDark,
-      surface: tonedScheme.surface,
+      surface: seedColorScheme.surface,
     );
 
     // 1 级背景色（页底与内嵌卡片）：对齐设置页主题染色深度，浅色基于 M3 secondaryContainer 柔和着染
@@ -100,9 +100,9 @@ class const AppSurfacePalette({
       (
         pureDark ?
         const Color(0xFF000000) :
-        Color.lerp(tonedScheme.surface, accent, 0.09)!
+        Color.lerp(seedColorScheme.surface, accent, 0.09)!
       ) :
-      Color.lerp(tonedScheme.surface, tonedScheme.secondaryContainer, 0.38)!;
+      Color.lerp(seedColorScheme.surface, seedColorScheme.secondaryContainer, 0.38)!;
 
     // 浮层主容器：略亮于 1 级背景，保持干净通透的卡片层次
     final Color surface =
@@ -110,18 +110,18 @@ class const AppSurfacePalette({
       (
         pureDark ?
         Color.lerp(const Color(0xFF101114), accent, 0.06)! :
-        Color.lerp(tonedScheme.surfaceContainer, accent, 0.11)!
+        Color.lerp(seedColorScheme.surfaceContainer, accent, 0.11)!
       ) :
-      Color.lerp(Colors.white, tonedScheme.surface, 0.55)!;
+      Color.lerp(Colors.white, seedColorScheme.surface, 0.55)!;
 
     final Color cardSurface =
       isDark ?
       (
         pureDark ?
         Color.lerp(const Color(0xFF16181D), accent, 0.08)! :
-        Color.lerp(tonedScheme.surfaceContainerHigh, accent, 0.12)!
+        Color.lerp(seedColorScheme.surfaceContainerHigh, accent, 0.12)!
       ) :
-      Color.lerp(Colors.white, tonedScheme.surface, 0.55)!;
+      Color.lerp(Colors.white, seedColorScheme.surface, 0.55)!;
 
     // 2 级区块（热番轮换卡与中性轨道）：随 1 级背景略微加深，3 级语义柔色保持原有深度不继续加重
     final Color hotCardSurface =
@@ -129,19 +129,19 @@ class const AppSurfacePalette({
       (
         pureDark ?
         Color.lerp(const Color(0xFF1A1D24), accent, 0.10)! :
-        Color.lerp(tonedScheme.surfaceContainerHighest, accent, 0.14)!
+        Color.lerp(seedColorScheme.surfaceContainerHighest, accent, 0.14)!
       ) :
-      Color.lerp(tonedScheme.surface, tonedScheme.secondaryContainer, 0.50)!;
+      Color.lerp(seedColorScheme.surface, seedColorScheme.secondaryContainer, 0.50)!;
 
     final Color subtle =
       isDark ?
-      Color.lerp(tonedScheme.surfaceContainerHighest, accent, 0.16)! :
-      Color.lerp(tonedScheme.surface, tonedScheme.secondaryContainer, 0.62)!;
+      Color.lerp(seedColorScheme.surfaceContainerHighest, accent, 0.16)! :
+      Color.lerp(seedColorScheme.surface, seedColorScheme.secondaryContainer, 0.62)!;
 
     final Color border =
       isDark ?
-      Color.lerp(tonedScheme.outlineVariant, accent, 0.22)! :
-      Color.lerp(tonedScheme.outlineVariant, tonedScheme.surface, 0.35)!;
+      Color.lerp(seedColorScheme.outlineVariant, accent, 0.22)! :
+      Color.lerp(seedColorScheme.outlineVariant, seedColorScheme.surface, 0.35)!;
 
     final Color accentSoft =
       isDark ?
@@ -189,7 +189,7 @@ class const AppSurfacePalette({
       dockBg:
         isDark ?
         surface.withValues(alpha: 0.82) :
-        Color.lerp(Colors.white, tonedScheme.surface, 0.65)!.withValues(alpha: 0.90),
+        Color.lerp(Colors.white, seedColorScheme.surface, 0.65)!.withValues(alpha: 0.90),
       dockBorder:
         isDark ?
         Color.lerp(border, accent, 0.25)!.withValues(alpha: 0.82) :

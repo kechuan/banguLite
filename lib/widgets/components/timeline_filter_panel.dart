@@ -6,7 +6,7 @@ import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 
-/// 时间线桌面端右侧手风琴分类筛选面板。
+/// 时间线桌面端右侧可展开分类筛选面板。
 class const TimelineFilterPanel({
   super.key,
   required final ValueNotifier<int> selectedIndexNotifier,
@@ -14,8 +14,8 @@ class const TimelineFilterPanel({
   required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
   required final bool isLoggedIn,
   required final ValueChanged<int> onSelectCategory,
-  required final ValueChanged<BangumiSurfGroupType> onSelectGroupScope,
-  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineScope,
+  required final ValueChanged<BangumiSurfGroupType> onSelectGroupFilter,
+  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineFilter,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -58,7 +58,7 @@ class const TimelineFilterPanel({
               Column(
                 spacing: 6,
                 children: [
-                  TimelineCategoryAccordionTile(
+                  TimelineCategoryExpandableTile(
                     type: BangumiSurfTimelineType.all,
                     icon: Icons.grid_view_rounded,
                     subtitle: '聚合全站最新动态与话题',
@@ -68,7 +68,7 @@ class const TimelineFilterPanel({
                     onTap: () => onSelectCategory(BangumiSurfTimelineType.all.index),
                   ),
 
-                  TimelineCategoryAccordionTile(
+                  TimelineCategoryExpandableTile(
                     type: BangumiSurfTimelineType.subject,
                     icon: Icons.live_tv_rounded,
                     subtitle: '番剧与作品讨论帖',
@@ -80,24 +80,24 @@ class const TimelineFilterPanel({
 
                   ValueListenableBuilder<BangumiSurfGroupType>(
                     valueListenable: groupTypeNotifier,
-                    builder: (_, currentGroupScope, _) {
+                    builder: (_, currentGroupType, _) {
                       final bool active = selectedIndex == BangumiSurfTimelineType.group.index;
-                      return TimelineCategoryAccordionTile(
+                      return TimelineCategoryExpandableTile(
                         type: BangumiSurfTimelineType.group,
                         icon: BangumiSocialHubType.group.iconData,
-                        subtitle: active ? '当前范围：${currentGroupScope.typeName}' : '小组话题流',
+                        subtitle: active ? '当前范围：${currentGroupType.typeName}' : '小组话题流',
                         softColor: palette.seaSoft,
                         accentColor: palette.seaFg,
                         isActive: active,
                         hasSubOptions: true,
                         onTap: () => onSelectCategory(BangumiSurfTimelineType.group.index),
-                        expandedChild: TimelineSubScopeGrid<BangumiSurfGroupType>(
+                        expandedChild: TimelineSubFilterGrid<BangumiSurfGroupType>(
                           accentColor: palette.seaFg,
                           options: BangumiSurfGroupType.values,
-                          selectedOption: isLoggedIn ? currentGroupScope : BangumiSurfGroupType.all,
+                          selectedOption: isLoggedIn ? currentGroupType : BangumiSurfGroupType.all,
                           labelBuilder: (item) => item.typeName,
                           isOptionDisabled: (item) => !isLoggedIn && item != BangumiSurfGroupType.all,
-                          onSelected: onSelectGroupScope,
+                          onSelected: onSelectGroupFilter,
                         ),
                       );
                     },
@@ -105,24 +105,24 @@ class const TimelineFilterPanel({
 
                   ValueListenableBuilder<BangumiTimelineSortType>(
                     valueListenable: timelineSortTypeNotifier,
-                    builder: (_, currentSortScope, _) {
+                    builder: (_, currentSortType, _) {
                       final bool active = selectedIndex == BangumiSurfTimelineType.timeline.index;
-                      return TimelineCategoryAccordionTile(
+                      return TimelineCategoryExpandableTile(
                         type: BangumiSurfTimelineType.timeline,
                         icon: BangumiSocialHubType.timeline.iconData,
-                        subtitle: active ? '当前范围：${currentSortScope.typeName}' : '班友动态与吐槽',
+                        subtitle: active ? '当前范围：${currentSortType.typeName}' : '班友动态与吐槽',
                         softColor: palette.machaSoft,
                         accentColor: palette.machaFg,
                         isActive: active,
                         hasSubOptions: true,
                         onTap: () => onSelectCategory(BangumiSurfTimelineType.timeline.index),
-                        expandedChild: TimelineSubScopeGrid<BangumiTimelineSortType>(
+                        expandedChild: TimelineSubFilterGrid<BangumiTimelineSortType>(
                           accentColor: palette.machaFg,
                           options: BangumiTimelineSortType.values,
-                          selectedOption: isLoggedIn ? currentSortScope : BangumiTimelineSortType.all,
+                          selectedOption: isLoggedIn ? currentSortType : BangumiTimelineSortType.all,
                           labelBuilder: (item) => item.typeName,
                           isOptionDisabled: (item) => !isLoggedIn && item != BangumiTimelineSortType.all,
-                          onSelected: onSelectTimelineScope,
+                          onSelected: onSelectTimelineFilter,
                         ),
                       );
                     },
@@ -137,7 +137,7 @@ class const TimelineFilterPanel({
   }
 }
 
-class const TimelineCategoryAccordionTile({
+class const TimelineCategoryExpandableTile({
   super.key,
   required final BangumiSurfTimelineType type,
   required final IconData icon,
@@ -275,7 +275,7 @@ class const TimelineCategoryAccordionTile({
   }
 }
 
-class const TimelineSubScopeGrid<T>({
+class const TimelineSubFilterGrid<T>({
   super.key,
   required final Color accentColor,
   required final List<T> options,
@@ -375,8 +375,8 @@ class const TimelineCompactFilterBar({
   required final ValueNotifier<BangumiTimelineSortType> timelineSortTypeNotifier,
   required final bool isLoggedIn,
   required final ValueChanged<int> onSelectCategory,
-  required final ValueChanged<BangumiSurfGroupType> onSelectGroupScope,
-  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineScope,
+  required final ValueChanged<BangumiSurfGroupType> onSelectGroupFilter,
+  required final ValueChanged<BangumiTimelineSortType> onSelectTimelineFilter,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -392,61 +392,61 @@ class const TimelineCompactFilterBar({
             TimelineFilterTabPill(
               label: BangumiSurfTimelineType.all.typeName,
               active: selectedIndex == BangumiSurfTimelineType.all.index,
-              activeBg: palette.machaSoft,
-              activeFg: palette.machaFg,
+              activeBackgroundColor: palette.machaSoft,
+              activeForegroundColor: palette.machaFg,
               onTap: () => onSelectCategory(BangumiSurfTimelineType.all.index),
             ),
 
             TimelineFilterTabPill(
               label: BangumiSurfTimelineType.subject.typeName,
               active: selectedIndex == BangumiSurfTimelineType.subject.index,
-              activeBg: palette.amberSoft,
-              activeFg: palette.amberFg,
+              activeBackgroundColor: palette.amberSoft,
+              activeForegroundColor: palette.amberFg,
               onTap: () => onSelectCategory(BangumiSurfTimelineType.subject.index),
             ),
 
             ValueListenableBuilder<BangumiSurfGroupType>(
               valueListenable: groupTypeNotifier,
-              builder: (_, groupScope, _) {
+              builder: (_, groupType, _) {
                 final bool active = selectedIndex == BangumiSurfTimelineType.group.index;
                 final String label =
-                  groupScope == BangumiSurfGroupType.all ?
+                  groupType == BangumiSurfGroupType.all ?
                   BangumiSurfTimelineType.group.typeName :
-                  groupScope.typeName;
+                  groupType.typeName;
 
                 return TimelineFilterPopupPill<BangumiSurfGroupType>(
                   label: isLoggedIn ? label : BangumiSurfTimelineType.group.typeName,
                   active: active,
-                  activeBg: palette.seaSoft,
-                  activeFg: palette.seaFg,
+                  activeBackgroundColor: palette.seaSoft,
+                  activeForegroundColor: palette.seaFg,
                   items: BangumiSurfGroupType.values,
-                  selectedValue: isLoggedIn ? groupScope : BangumiSurfGroupType.all,
+                  selectedValue: isLoggedIn ? groupType : BangumiSurfGroupType.all,
                   itemLabelBuilder: (item) => item.typeName,
                   isOptionDisabled: (item) => !isLoggedIn && item != BangumiSurfGroupType.all,
-                  onSelected: onSelectGroupScope,
+                  onSelected: onSelectGroupFilter,
                 );
               },
             ),
 
             ValueListenableBuilder<BangumiTimelineSortType>(
               valueListenable: timelineSortTypeNotifier,
-              builder: (_, sortScope, _) {
+              builder: (_, sortType, _) {
                 final bool active = selectedIndex == BangumiSurfTimelineType.timeline.index;
                 final String label =
-                  sortScope == BangumiTimelineSortType.all ?
+                  sortType == BangumiTimelineSortType.all ?
                   BangumiSurfTimelineType.timeline.typeName :
-                  sortScope.typeName;
+                  sortType.typeName;
 
                 return TimelineFilterPopupPill<BangumiTimelineSortType>(
                   label: isLoggedIn ? label : BangumiSurfTimelineType.timeline.typeName,
                   active: active,
-                  activeBg: palette.machaSoft,
-                  activeFg: palette.machaFg,
+                  activeBackgroundColor: palette.machaSoft,
+                  activeForegroundColor: palette.machaFg,
                   items: BangumiTimelineSortType.values,
-                  selectedValue: isLoggedIn ? sortScope : BangumiTimelineSortType.all,
+                  selectedValue: isLoggedIn ? sortType : BangumiTimelineSortType.all,
                   itemLabelBuilder: (item) => item.typeName,
                   isOptionDisabled: (item) => !isLoggedIn && item != BangumiTimelineSortType.all,
-                  onSelected: onSelectTimelineScope,
+                  onSelected: onSelectTimelineFilter,
                 );
               },
             ),
@@ -461,8 +461,8 @@ class const TimelineFilterTabPill({
   super.key,
   required final String label,
   required final bool active,
-  required final Color activeBg,
-  required final Color activeFg,
+  required final Color activeBackgroundColor,
+  required final Color activeForegroundColor,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
   @override
@@ -470,7 +470,7 @@ class const TimelineFilterTabPill({
     final palette = AppSurfacePalette.of(context);
 
     return Material(
-      color: active ? activeBg : Colors.transparent,
+      color: active ? activeBackgroundColor : Colors.transparent,
       borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -482,7 +482,7 @@ class const TimelineFilterTabPill({
             style: TextStyle(
               fontSize: AppFontSize.s13,
               fontWeight: active ? FontWeight.bold : null,
-              color: active ? activeFg : palette.textSecondary,
+              color: active ? activeForegroundColor : palette.textSecondary,
             ),
           ),
         ),
@@ -495,8 +495,8 @@ class const TimelineFilterPopupPill<T>({
   super.key,
   required final String label,
   required final bool active,
-  required final Color activeBg,
-  required final Color activeFg,
+  required final Color activeBackgroundColor,
+  required final Color activeForegroundColor,
   required final List<T> items,
   required final T selectedValue,
   required final String Function(T) itemLabelBuilder,
@@ -506,7 +506,7 @@ class const TimelineFilterPopupPill<T>({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color fg = active ? activeFg : palette.textSecondary;
+    final Color foregroundColor = active ? activeForegroundColor : palette.textSecondary;
     final Color disabledTextColor = palette.textTertiary.withValues(
       alpha: palette.isDark ? 0.42 : 0.52,
     );
@@ -535,7 +535,7 @@ class const TimelineFilterPopupPill<T>({
               color:
                 disabled ?
                 disabledTextColor :
-                (isCurrent ? activeFg : palette.textPrimary),
+                (isCurrent ? activeForegroundColor : palette.textPrimary),
             ),
           ),
         );
@@ -543,7 +543,7 @@ class const TimelineFilterPopupPill<T>({
       child: Container(
         padding: PaddingH12V6,
         decoration: BoxDecoration(
-          color: active ? activeBg : Colors.transparent,
+          color: active ? activeBackgroundColor : Colors.transparent,
           borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
         ),
         child: Row(
@@ -555,11 +555,11 @@ class const TimelineFilterPopupPill<T>({
               style: TextStyle(
                 fontSize: AppFontSize.s13,
                 fontWeight: active ? FontWeight.bold : null,
-                color: fg,
+                color: foregroundColor,
               ),
             ),
 
-            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: fg),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: foregroundColor),
           ],
         ),
       ),

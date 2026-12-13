@@ -14,18 +14,18 @@ class const IndexPortial({
 }
 
 class _IndexPortialState extends State<IndexPortial> {
-  late final PageController _pageController;
+  late final PageController indexPageController;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: widget.selectedPageIndexNotifier.value);
-    widget.selectedPageIndexNotifier.addListener(_onPageIndexChanged);
+    indexPageController = PageController(initialPage: widget.selectedPageIndexNotifier.value);
+    widget.selectedPageIndexNotifier.addListener(onPageIndexChanged);
   }
 
-  void _onPageIndexChanged() {
-    if (!_pageController.hasClients) return;
-    _pageController.animateToPage(
+  void onPageIndexChanged() {
+    if (!indexPageController.hasClients) return;
+    indexPageController.animateToPage(
       widget.selectedPageIndexNotifier.value,
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
@@ -34,8 +34,8 @@ class _IndexPortialState extends State<IndexPortial> {
 
   @override
   void dispose() {
-    widget.selectedPageIndexNotifier.removeListener(_onPageIndexChanged);
-    _pageController.dispose();
+    widget.selectedPageIndexNotifier.removeListener(onPageIndexChanged);
+    indexPageController.dispose();
     super.dispose();
   }
 
@@ -55,7 +55,7 @@ class _IndexPortialState extends State<IndexPortial> {
               Positioned.fill(
                 child: ScaffoldMessenger(
                   child: PageView(
-                    controller: _pageController,
+                    controller: indexPageController,
                     physics: const NeverScrollableScrollPhysics(),
                     children: const [
                       BangumiCalendarPage(),

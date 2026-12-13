@@ -1,0 +1,45 @@
+# Network, Mirror/Proxy & Verification Guide
+
+> 仅在排查网络、镜像、代理、图片加载或执行测试与运行验证时查阅本指南。
+
+## 1. API 客户端、镜像站与代理配置
+
+- **HTTP 客户端**：[lib/internal/request_client.dart](../../lib/internal/request_client.dart)（基于 `Dio` 的 `HttpApiClient`，维护 `BangumiAPIUrls` / `BangumiWebUrls` / `browserHeader` / `currentProxyAddress`）。
+- **镜像站域名切换**：[lib/internal/bangumi_mirror.dart](../../lib/internal/bangumi_mirror.dart)（`BangumiHostConfig` 统一接管主站、镜像站与自定义域名）。
+- **代理地址保留约束**：启用镜像站模式时**不得清空或覆盖**用户已保存的 `currentProxyAddress`，确保切换回直连 + 代理或重启应用后代理输入框内容完整保留。
+- **超时与弱网容忍**：Bangumi 官方源站与部分镜像在高峰期响应较慢（`calendar` 等接口可能超过 5s），网络超时配置需保留合理宽容度并做好错误回退与重试提示。
+
+## 2. 图片加载与弹性缓存
+
+- 统一图片加载器：[lib/widgets/fragments/cached_image_loader.dart](../../lib/widgets/fragments/cached_image_loader.dart)（底层使用 `cached_network_image` + `ProxyCacheManager`）。
+- 代理/缓冲缓存管理器：[lib/internal/proxy_cache.dart](../../lib/internal/proxy_cache.dart)：
+  - 通过 `BufferedImageFileResponse` 完整缓冲响应后再落盘，并内置重试与备用回退逻辑，缓解镜像站或 CDN 流式传输中途触发 `Connection closed while receiving data` 异常。
+  - 外链 `[img]` 图片受用户「外链图片也使用代理流量」开关控制（`judgeIsProxyMode(context)`）。
+
+## 3. 登录与发帖交互约束（CF Turnstile）
+
+- Bangumi 站点部分发帖/吐槽/登录链路涉及 Cloudflare Turnstile 人机校验（参见 [lib/widgets/dialogs/webview_verify_dialog.dart](../../lib/widgets/dialogs/webview_verify_dialog.dart) 与 [lib/catalogs/surf/bangumi_login_auth_page.dart](../../lib/catalogs/surf/bangumi_login_auth_page.dart)）。
+- **设计约束**：因此不将「直接发吐槽」做成独立一级导航 Tab，而是收口在二级操作按钮（如时间线侧栏扁平 `发帖` 按钮、小组选定态 `在此发帖`、帖子详情 `回复本帖`）；未登录时对应按钮呈灰态禁用或提示。
+
+## 4. 测试与运行验证工作流
+
+每次代码改动完成后按以下顺序验证：
+
+1. **静态分析**（必须 0 error / 0 warning）：
+   ```powershell
+   flutter analyze
+   ```
+2. **自动化测试**：
+   ```powershell
+   flutter test
+   ```
+   现有重点测试套件位于 `test/`：
+   - `test/core_refactor_test.dart`
+   - `test/index_layout_test.dart`
+   - `test/social_hub_layout_test.dart`
+   - `test/general_content_and_user_dialog_test.dart`
+   - `test/resilient_image_cache_test.dart`
+3. **实时调试与热重载 / 热重启注意**：
+   - **优先直连 Dart Debug WS**：当 VS Code MCP 在线且已有 Flutter 调试会话运行时，**不要使用 DTD（`dtd`）**，改为直接连接 Dart 的 Debug WebSocket 服务器（VM Service `ws://...`，如通过 `vm_service` `connect` 接入当前调试 URI）执行热重载、检查 Widget 树或读取运行时错误。
+   - 普通 UI/方法体改动可用 `hot_reload`。
+   - 一旦重命名 `State` 类、修改 `initState` / 顶层常量或调整 Provider 结构，必须执行 **`hot_restart`**（否则易触发旧 `State` 字段查找失败），并检查运行时错误日志确认零异常。

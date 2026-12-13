@@ -252,7 +252,7 @@ void main() {
     );
   }
 
-  testWidgets('Timeline Desktop 1280px renders 1-1 right accordion filter and expands sub-options cleanly', (tester) async {
+  testWidgets('Timeline Desktop 1280px renders 1-1 right expandable filter and expands sub-options cleanly', (tester) async {
     tester.view.physicalSize = const Size(1280, 880);
     tester.view.devicePixelRatio = 1.0;
 
@@ -278,7 +278,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(tester.takeException(), isNull);
-    // AppBar has NO 发帖 button; 发帖 lives in the right rail below 筛选
+    // AppBar has NO 发帖 button; 发帖 lives in the right sidebar below 筛选
     expect(
       find.descendant(of: find.byType(SocialHubAppBar), matching: find.text('发帖')),
       findsNothing,
@@ -290,7 +290,7 @@ void main() {
     expect(find.text('我加入的'), findsNothing);
     expect(find.text('仅好友'), findsNothing);
 
-    // Tap '小组' in right accordion -> expands sub-options
+    // Tap '小组' in right expandable filter -> expands sub-options
     await tester.tap(find.text('小组话题流'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -558,7 +558,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('Logged-out state disables login-only tabs in Groups and sub-scopes in Timeline', (tester) async {
+  testWidgets('Logged-out state disables login-only tabs in Groups and sub-filters in Timeline', (tester) async {
     tester.view.physicalSize = const Size(1280, 880);
     tester.view.devicePixelRatio = 1.0;
 

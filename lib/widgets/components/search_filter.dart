@@ -190,9 +190,9 @@ class SearchfilterState extends State<Searchfilter> {
                     children: [
                       Material(
                         color: palette.subtle,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           onTap: resetFilters,
                           child: Padding(
                             padding: PaddingH12V6,
@@ -209,9 +209,9 @@ class SearchfilterState extends State<Searchfilter> {
 
                       Material(
                         color: palette.accent,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                           onTap: submitFilters,
                           child: Padding(
                             padding: PaddingH12V6,
@@ -698,9 +698,9 @@ class const SearchFilterTagCell({
                     final String tag = tagsList[index];
                     return Material(
                       color: palette.accentSoft,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         onTap: () => onRemoveTagAt(index),
                         child: Padding(
                           padding: PaddingH12V6,

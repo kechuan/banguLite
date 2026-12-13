@@ -31,35 +31,35 @@ class const CommentAuthorRoleBadge({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final ({Color bg, Color fg}) tone = switch (authorType) {
+    final ({Color backgroundColor, Color foregroundColor}) badgeColors = switch (authorType) {
       BangumiCommentAuthorType.author => (
-        bg:
+        backgroundColor:
           accentOverride != null ?
           accentOverride!.withValues(alpha: palette.isDark ? 0.22 : 0.14) :
           palette.accentSoft,
-        fg: accentOverride ?? palette.accent,
+        foregroundColor: accentOverride ?? palette.accent,
       ),
       BangumiCommentAuthorType.levelAuthor => (
-        bg: palette.amberSoft,
-        fg: palette.amberFg,
+        backgroundColor: palette.amberSoft,
+        foregroundColor: palette.amberFg,
       ),
       BangumiCommentAuthorType.self => (
-        bg: palette.machaSoft,
-        fg: palette.machaFg,
+        backgroundColor: palette.machaSoft,
+        foregroundColor: palette.machaFg,
       ),
     };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: tone.bg,
+        color: badgeColors.backgroundColor,
         borderRadius: BorderRadius.circular(6),
       ),
       child: ScalableText(
         authorType.typeName,
         style: TextStyle(
           fontSize: AppFontSize.s12,
-          color: tone.fg,
+          color: badgeColors.foregroundColor,
           height: 1.2,
         ),
       ),
@@ -166,7 +166,7 @@ class EpCommentTileState extends State<EpCommentTile> {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final Color readableTone = palette.resolveReadableTone(widget.readableThemeColor);
+    final Color readableColor = palette.resolveReadableColor(widget.readableThemeColor);
     final DateTime commentStamp = DateTime.fromMillisecondsSinceEpoch(
       (widget.epCommentData.commentTimeStamp ?? 0) * 1000,
     );
@@ -180,7 +180,7 @@ class EpCommentTileState extends State<EpCommentTile> {
     final Color authorNameColor =
       isSelfComment ?
       getCurrentThemeColor(context) :
-      readableTone;
+      readableColor;
     final String userSign = widget.epCommentData.userInformation?.sign?.trim() ?? '';
 
     return Padding(
@@ -234,7 +234,7 @@ class EpCommentTileState extends State<EpCommentTile> {
                             '@${widget.epCommentData.userInformation?.userName ?? "no data"}',
                             style: TextStyle(
                               fontSize: AppFontSize.s13,
-                              color: readableTone.withValues(alpha: 0.65),
+                              color: readableColor.withValues(alpha: 0.65),
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -259,7 +259,7 @@ class EpCommentTileState extends State<EpCommentTile> {
                         ScalableText(
                           userSign,
                           style: TextStyle(
-                            color: readableTone.withValues(alpha: 0.6),
+                            color: readableColor.withValues(alpha: 0.6),
                             fontSize: AppFontSize.s13,
                           ),
                           maxLines: 2,
@@ -278,7 +278,7 @@ class EpCommentTileState extends State<EpCommentTile> {
                       ScalableText(
                         '#${widget.epCommentData.epCommentIndex}',
                         style: TextStyle(
-                          color: readableTone,
+                          color: readableColor,
                           fontSize: AppFontSize.s15,
                         ),
                       ),
@@ -287,7 +287,7 @@ class EpCommentTileState extends State<EpCommentTile> {
                       covertDisplayRecordTime(commentStamp.millisecondsSinceEpoch ~/ 1000),
                       style: TextStyle(
                         fontSize: AppFontSize.s13,
-                        color: readableTone.withValues(alpha: 0.65),
+                        color: readableColor.withValues(alpha: 0.65),
                       ),
                     ),
                   ],
@@ -356,21 +356,21 @@ class EpCommentTileState extends State<EpCommentTile> {
                             alignment: Alignment.centerRight,
                             child: InkWell(
                               onTap: () => expandedReplyNotifier.value = false,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(16),
                               child: Container(
                                 padding: PaddingH12V6,
                                 decoration: BoxDecoration(
                                   color: palette.accentSoft,
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: readableTone.withValues(alpha: 0.45),
+                                    color: readableColor.withValues(alpha: 0.45),
                                   ),
                                 ),
                                 child: ScalableText(
                                   '收起全文',
                                   style: TextStyle(
                                     fontSize: AppFontSize.s12,
-                                    color: readableTone,
+                                    color: readableColor,
                                   ),
                                 ),
                               ),
@@ -431,16 +431,16 @@ class EpCommentTileState extends State<EpCommentTile> {
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: palette.accentSoft,
-                                        borderRadius: BorderRadius.circular(18),
+                                        borderRadius: BorderRadius.circular(16),
                                         border: Border.all(
-                                          color: readableTone.withValues(alpha: 0.45),
+                                          color: readableColor.withValues(alpha: 0.45),
                                         ),
                                       ),
                                       child: ScalableText(
                                         '展开全文',
                                         style: TextStyle(
                                           fontSize: AppFontSize.s12,
-                                          color: readableTone,
+                                          color: readableColor,
                                         ),
                                       ),
                                     ),
@@ -489,7 +489,7 @@ class EpCommentTileState extends State<EpCommentTile> {
                         Flexible(
                           child: CommentReaction(
                             animatedReactionsListKey: animatedTagsListKey,
-                            themeColor: readableTone,
+                            themeColor: readableColor,
                             postCommentType: widget.postCommentType,
                             commentID: widget.epCommentData.commentID,
                             commentIndex: commentIndex,

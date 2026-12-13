@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 const double kSocialHubWideBreakpoint = 840;
 
 /// 宽屏右侧筛选/聚合侧栏宽度（时间线 / 热点话题）。
-const double kSocialHubSideRailWidth = 316;
+const double kSocialHubSidebarWidth = 316;
 
 /// 宽屏左侧小组目录侧栏宽度。
 const double kSocialHubGroupsSidebarWidth = 340;
@@ -38,34 +38,34 @@ const List<BangumiSocialHubType> kSocialHubSwitchOrder = [
 ];
 
 /// 返回各广场模块对应的柔色底与语义前景色。
-({Color soft, Color fg}) resolveSocialHubTone(
+({Color backgroundColor, Color foregroundColor}) resolveSocialHubColor(
   BangumiSocialHubType hubType,
   AppSurfacePalette palette,
 ) {
   switch (hubType) {
     case BangumiSocialHubType.timeline:
-      return (soft: palette.machaSoft, fg: palette.machaFg);
+      return (backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
     case BangumiSocialHubType.group:
-      return (soft: palette.seaSoft, fg: palette.seaFg);
+      return (backgroundColor: palette.seaSoft, foregroundColor: palette.seaFg);
     case BangumiSocialHubType.trend:
-      return (soft: palette.rubySoft, fg: palette.rubyFg);
+      return (backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg);
   }
 }
 
 /// 返回帖子来源类型对应的语义色标与显示标签。
-({String label, Color soft, Color fg}) resolveTimelineTypeTone(
+({String label, Color backgroundColor, Color foregroundColor}) resolveTimelineTypeColor(
   BangumiSurfTimelineType type,
   AppSurfacePalette palette,
 ) {
   switch (type) {
     case BangumiSurfTimelineType.group:
-      return (label: type.typeName, soft: palette.seaSoft, fg: palette.seaFg);
+      return (label: type.typeName, backgroundColor: palette.seaSoft, foregroundColor: palette.seaFg);
     case BangumiSurfTimelineType.subject:
-      return (label: type.typeName, soft: palette.amberSoft, fg: palette.amberFg);
+      return (label: type.typeName, backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
     case BangumiSurfTimelineType.timeline:
-      return (label: type.typeName, soft: palette.machaSoft, fg: palette.machaFg);
+      return (label: type.typeName, backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
     case BangumiSurfTimelineType.all:
-      return (label: type.typeName, soft: palette.machaSoft, fg: palette.machaFg);
+      return (label: type.typeName, backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
   }
 }
 
@@ -154,7 +154,7 @@ class const SocialHubAppBarLandscape({
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            SocialHubTitleCluster(
+            SocialHubAppBarTitle(
               activeHub: activeHub,
               title: title,
               compact: false,
@@ -195,7 +195,7 @@ class const SocialHubAppBarPortrait({
       spacing: 6,
       children: [
         Expanded(
-          child: SocialHubTitleCluster(
+          child: SocialHubAppBarTitle(
             activeHub: activeHub,
             title: title,
             compact: true,
@@ -212,7 +212,7 @@ class const SocialHubAppBarPortrait({
   }
 }
 
-class const SocialHubTitleCluster({
+class const SocialHubAppBarTitle({
   super.key,
   required final BangumiSocialHubType activeHub,
   required final String title,
@@ -221,7 +221,7 @@ class const SocialHubTitleCluster({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final tone = resolveSocialHubTone(activeHub, palette);
+    final hubColors = resolveSocialHubColor(activeHub, palette);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -240,14 +240,14 @@ class const SocialHubTitleCluster({
           width: compact ? 30 : 36,
           height: compact ? 30 : 36,
           decoration: BoxDecoration(
-            color: tone.soft,
+            color: hubColors.backgroundColor,
             borderRadius: BorderRadius.circular(kSocialHubRadiusSm),
           ),
           alignment: Alignment.center,
           child: Icon(
             activeHub.iconData,
             size: 18,
-            color: tone.fg,
+            color: hubColors.foregroundColor,
           ),
         ),
 
@@ -289,7 +289,7 @@ class const SocialHubModeSwitcher({
         spacing: compact ? 2 : 6,
         children: kSocialHubSwitchOrder.map((hub) {
           final bool active = hub == activeHub;
-          final hubTone = resolveSocialHubTone(hub, palette);
+          final hubColors = resolveSocialHubColor(hub, palette);
 
           return Semantics(
             button: true,
@@ -318,7 +318,7 @@ class const SocialHubModeSwitcher({
                         Icon(
                           hub.iconData,
                           size: 18,
-                          color: active ? hubTone.fg : palette.textSecondary,
+                          color: active ? hubColors.foregroundColor : palette.textSecondary,
                         ),
 
                         if (!compact)
@@ -327,7 +327,7 @@ class const SocialHubModeSwitcher({
                             style: TextStyle(
                               fontSize: AppFontSize.s14,
                               fontWeight: active ? FontWeight.bold : null,
-                              color: active ? hubTone.fg : palette.textSecondary,
+                              color: active ? hubColors.foregroundColor : palette.textSecondary,
                             ),
                           ),
                       ],
@@ -417,21 +417,21 @@ class const SocialHubTypeBadge({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final tone = resolveTimelineTypeTone(timelineType, palette);
+    final typeBadge = resolveTimelineTypeColor(timelineType, palette);
 
     return Container(
       padding: PaddingH6,
       decoration: BoxDecoration(
-        color: tone.soft,
+        color: typeBadge.backgroundColor,
         borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: ScalableText(
-          labelOverride ?? tone.label,
+          labelOverride ?? typeBadge.label,
           style: TextStyle(
             fontSize: AppFontSize.s12,
-            color: tone.fg,
+            color: typeBadge.foregroundColor,
             height: 1.2,
           ),
         ),
@@ -450,7 +450,7 @@ class const SocialHubReplyPill({
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final bool isHot = replies >= kSocialHubHotReplyThreshold;
-    final Color fg = isHot ? palette.rubyFg : palette.textSecondary;
+    final Color foregroundColor = isHot ? palette.rubyFg : palette.textSecondary;
 
     return Container(
       padding: compact ? PaddingH6 : PaddingH12,
@@ -467,7 +467,7 @@ class const SocialHubReplyPill({
             Icon(
               Icons.chat_bubble_rounded,
               size: 12,
-              color: fg,
+              color: foregroundColor,
             ),
 
             ScalableText(
@@ -475,7 +475,7 @@ class const SocialHubReplyPill({
               style: TextStyle(
                 fontSize: AppFontSize.s12,
                 fontWeight: isHot ? FontWeight.bold : null,
-                color: fg,
+                color: foregroundColor,
                 height: 1.15,
               ),
             ),
@@ -495,11 +495,11 @@ class const SocialHubRankBadge({
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final ({Color bg, Color fg}) tone = switch (rank) {
-      1 => (bg: palette.rubySoft, fg: palette.rubyFg),
-      2 => (bg: palette.amberSoft, fg: palette.amberFg),
-      3 => (bg: palette.seaSoft, fg: palette.seaFg),
-      _ => (bg: palette.subtle, fg: palette.textSecondary),
+    final ({Color backgroundColor, Color foregroundColor}) rankColors = switch (rank) {
+      1 => (backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg),
+      2 => (backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg),
+      3 => (backgroundColor: palette.seaSoft, foregroundColor: palette.seaFg),
+      _ => (backgroundColor: palette.subtle, foregroundColor: palette.textSecondary),
     };
     final double size = compact ? 24 : 30;
 
@@ -507,7 +507,7 @@ class const SocialHubRankBadge({
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: tone.bg,
+        color: rankColors.backgroundColor,
         borderRadius: BorderRadius.circular(kSocialHubRadiusSm),
       ),
       alignment: Alignment.center,
@@ -516,7 +516,7 @@ class const SocialHubRankBadge({
         style: TextStyle(
           fontSize: AppFontSize.s12,
           fontWeight: FontWeight.bold,
-          color: tone.fg,
+          color: rankColors.foregroundColor,
           height: 1.1,
         ),
       ),
@@ -533,23 +533,23 @@ class const SocialHubPrimaryButton({
   final bool expand = false,
   final bool compact = false,
   final double? radius,
-  final bool muted = false,
+  final bool useDisabledStyle = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final double resolvedRadius = radius ?? (expand ? kSocialHubRadiusMd : kSocialHubRadiusPill);
-    final Color bgColor = muted ? palette.subtle : palette.accent;
-    final Color fgColor = muted ? palette.textTertiary : palette.onAccent;
+    final Color backgroundColor = useDisabledStyle ? palette.subtle : palette.accent;
+    final Color foregroundColor = useDisabledStyle ? palette.textTertiary : palette.onAccent;
 
     final Widget button = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(resolvedRadius),
-        border: muted ? Border.all(color: palette.border) : null,
-        boxShadow: muted ? null : palette.buttonShadow,
+        border: useDisabledStyle ? Border.all(color: palette.border) : null,
+        boxShadow: useDisabledStyle ? null : palette.buttonShadow,
       ),
       child: Material(
-        color: bgColor,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(resolvedRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -563,13 +563,13 @@ class const SocialHubPrimaryButton({
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 6,
                 children: [
-                  Icon(icon, size: 18, color: fgColor),
+                  Icon(icon, size: 18, color: foregroundColor),
 
                   ScalableText(
                     label,
                     style: TextStyle(
                       fontSize: AppFontSize.s14,
-                      color: fgColor,
+                      color: foregroundColor,
                     ),
                   ),
                 ],

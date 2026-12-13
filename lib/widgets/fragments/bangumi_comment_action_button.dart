@@ -81,7 +81,7 @@ class _BangumiCommentActionButtonState extends State<BangumiCommentActionButton>
           type: MaterialType.transparency,
           child: PopupMenuButton<CommentActionType>(
             padding: EdgeInsets.zero,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             constraints: const BoxConstraints(
               maxHeight: 3.25 * kToolbarHeight,
             ),

@@ -209,7 +209,7 @@ class const IndexInlineSearchPill({
       padding: const EdgeInsets.only(left: 12, right: 6),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: palette.border),
         boxShadow: palette.buttonShadow,
       ),
@@ -217,7 +217,7 @@ class const IndexInlineSearchPill({
         spacing: 6,
         children: [
           InkWell(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             onTap: () => onSubmitSearch(searchController.text.trim()),
             child: Icon(
               Icons.search_rounded,
@@ -262,7 +262,7 @@ class const IndexInlineSearchPill({
                 spacing: 6,
                 children: [
                   InkWell(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: searchController.clear,
                     child: Icon(
                       Icons.close_rounded,
@@ -442,7 +442,7 @@ class const IndexAvatarMenuButton({
             elevation: 6,
             surfaceTintColor: Colors.transparent,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               side: BorderSide(color: palette.border),
             ),
             onSelected: (action) {
@@ -503,7 +503,7 @@ class const IndexAvatarMenuButton({
                         padding: PaddingH6,
                         decoration: BoxDecoration(
                           color: palette.accent,
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(16),
                         ),
                         child: Text(
                           unreadCount > 99 ? '99+' : '$unreadCount',
@@ -590,7 +590,7 @@ class const IndexFloatingDock({
         children: [
           IgnorePointer(
             child: Container(
-              height: 84 + bottomInset,
+              height: 80 + bottomInset,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.bottomCenter,
@@ -612,18 +612,18 @@ class const IndexFloatingDock({
               padding: const EdgeInsets.only(bottom: 12),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: palette.dockShadow,
                 ),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   child: BackdropFilter(
                     filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                     child: Container(
                       padding: Padding6,
                       decoration: BoxDecoration(
                         color: palette.dockBg,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: palette.dockBorder),
                       ),
                       child: Row(
@@ -640,7 +640,7 @@ class const IndexFloatingDock({
                             child: Material(
                               color: Colors.transparent,
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(16),
                                 onTap: () {
                                   FocusScope.of(context).unfocus();
                                   onDestinationSelected(index);
@@ -651,11 +651,12 @@ class const IndexFloatingDock({
                                   padding: active ? PaddingH16V6 : PaddingH12V6,
                                   decoration: BoxDecoration(
                                     color: active ? palette.accentSoft : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(18),
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
+
                                       Icon(
                                         active ? item.selectedIcon : item.icon,
                                         size: 18,
@@ -679,6 +680,7 @@ class const IndexFloatingDock({
                                           ) :
                                           const SizedBox.shrink(),
                                       ),
+                                      
                                     ],
                                   ),
                                 ),
