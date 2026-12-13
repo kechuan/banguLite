@@ -13,7 +13,7 @@
 
 - 统一图片加载器：[lib/widgets/fragments/cached_image_loader.dart](../../lib/widgets/fragments/cached_image_loader.dart)（底层使用 `cached_network_image` + `ProxyCacheManager`）。
 - 代理/缓冲缓存管理器：[lib/internal/proxy_cache.dart](../../lib/internal/proxy_cache.dart)：
-  - 通过 `BufferedImageFileResponse` 完整缓冲响应后再落盘，并内置重试与备用回退逻辑，缓解镜像站或 CDN 流式传输中途触发 `Connection closed while receiving data` 异常。
+  - 通过 `ResilientImageFileService` 完整缓冲响应为 `HttpGetResponse` 后再落盘，并内置连接复位重试与 Bangumi 图床中转回退（`wsrv.nl` → WordPress），缓解镜像站或 CDN 流式传输中途触发 `Connection closed while receiving data` 异常；直连与代理模式使用独立的 `CacheManager` 实例隔离客户端生命周期。
   - 外链 `[img]` 图片受用户「外链图片也使用代理流量」开关控制（`judgeIsProxyMode(context)`）。
 
 ## 3. 登录与发帖交互约束（CF Turnstile）

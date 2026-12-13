@@ -1,6 +1,5 @@
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/max_number_input_formatter.dart';
-import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
@@ -10,16 +9,81 @@ import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// 结构化番剧筛选条件，统一 API 参数组装与顶部摘要胶囊展示。
+class const SortFilterQuery({
+  required final int startYear,
+  required final int startMonth,
+  required final int endYear,
+  required final int endMonth,
+  final int? minRank,
+  final int? maxRank,
+  final double minScore = 0.0,
+  final double maxScore = 10.0,
+  final List<String> tags = const [],
+}) {
+  static const int defaultMinRank = 2;
+  static const int defaultMaxRank = 99999;
+
+  List<String> get airDateRange => [
+    '>=$startYear-${convertDigitNumString(startMonth)}-01',
+    '<=$endYear-${convertDigitNumString(endMonth)}-01',
+  ];
+
+  List<String> get rankRange => [
+    '>=${minRank ?? defaultMinRank}',
+    '<${maxRank ?? defaultMaxRank}',
+  ];
+
+  List<String> get ratingRange => [
+    '>=${minScore.toStringAsFixed(1)}',
+    '<${maxScore.toStringAsFixed(1)}',
+  ];
+
+  Map<String, dynamic> toApiFilter() => {
+    'rank': rankRange,
+    'rating': ratingRange,
+    'air_date': airDateRange,
+    'tag': List<String>.of(tags),
+  };
+
+  List<String> get summaryPills {
+    final List<String> pills = [
+      '$startYear-${convertDigitNumString(startMonth)} ~ '
+      '$endYear-${convertDigitNumString(endMonth)}',
+    ];
+
+    final int effectiveMinRank = minRank ?? defaultMinRank;
+    final int effectiveMaxRank = maxRank ?? defaultMaxRank;
+    if (effectiveMinRank != defaultMinRank || effectiveMaxRank != defaultMaxRank) {
+      final String maxLabel =
+        effectiveMaxRank == defaultMaxRank ? '∞' : '$effectiveMaxRank';
+      pills.add('排名 #$effectiveMinRank~$maxLabel');
+    }
+
+    final String minScoreText = minScore.toStringAsFixed(1);
+    final String maxScoreText = maxScore.toStringAsFixed(1);
+    if (minScoreText != '0.0' || maxScoreText != '10.0') {
+      pills.add('评分 $minScoreText~$maxScoreText');
+    }
+
+    for (final tag in tags) {
+      pills.add('#$tag');
+    }
+    return pills;
+  }
+}
+
 class const Searchfilter({
   super.key,
-  final ValueChanged<Map<String, dynamic>>? onSubmit,
+  final ValueChanged<SortFilterQuery>? onSubmit,
 }) extends StatefulWidget {
   @override
   State<Searchfilter> createState() => SearchfilterState();
 }
 
 class SearchfilterState extends State<Searchfilter> {
-  RangeValues ratingRange = const RangeValues(0, 1);
+  final ValueNotifier<RangeValues> ratingRangeNotifier =
+    ValueNotifier<RangeValues>(const RangeValues(0, 1));
 
   final TextEditingController yearEditingControllerStart =
     TextEditingController(text: '${DateTime.now().year}');
@@ -30,13 +94,13 @@ class SearchfilterState extends State<Searchfilter> {
   final TextEditingController rankEditingControllerStart = TextEditingController();
   final TextEditingController rankEditingControllerEnd = TextEditingController();
 
-  Map<String, dynamic> searchFilter = BangumiDatas.sortData;
   int startMonth = 1;
   int endMonth = DateTime.now().month;
   final List<String> tagsList = [];
 
   @override
   void dispose() {
+    ratingRangeNotifier.dispose();
     yearEditingControllerStart.dispose();
     yearEditingControllerEnd.dispose();
     tagsEditingController.dispose();
@@ -59,6 +123,7 @@ class SearchfilterState extends State<Searchfilter> {
 
   void resetFilters() {
     final DateTime now = DateTime.now();
+    ratingRangeNotifier.value = const RangeValues(0, 1);
     setState(() {
       yearEditingControllerStart.text = '${now.year}';
       yearEditingControllerEnd.text = '${now.year}';
@@ -66,7 +131,6 @@ class SearchfilterState extends State<Searchfilter> {
       endMonth = now.month;
       rankEditingControllerStart.clear();
       rankEditingControllerEnd.clear();
-      ratingRange = const RangeValues(0, 1);
       tagsEditingController.clear();
       tagsList.clear();
     });
@@ -80,28 +144,34 @@ class SearchfilterState extends State<Searchfilter> {
       message: '开始搜索',
     );
 
-    final String minScore = (ratingRange.start * 10).toStringAsFixed(1);
-    final String maxScore = (ratingRange.end * 10).toStringAsFixed(1);
+    final int fallbackYear = DateTime.now().year;
+    final int startYear =
+      int.tryParse(yearEditingControllerStart.text.trim()) ?? fallbackYear;
+    final int endYear =
+      int.tryParse(yearEditingControllerEnd.text.trim()) ?? fallbackYear;
 
-    final Map<String, dynamic> filterData = {
-      'rank': [
-        '>=${int.tryParse(rankEditingControllerStart.text) ?? 2}',
-        '<${int.tryParse(rankEditingControllerEnd.text) ?? 99999}',
-      ],
-      'rating': [
-        '>=$minScore',
-        '<$maxScore',
-      ],
-      'air_date': [
-        '>=${yearEditingControllerStart.text}-${convertDigitNumString(startMonth)}-01',
-        '<=${yearEditingControllerEnd.text}-${convertDigitNumString(endMonth)}-01',
-      ],
-      'tag': List<String>.from(tagsList),
-    };
+    if (yearEditingControllerStart.text.trim().isEmpty) {
+      yearEditingControllerStart.text = '$startYear';
+    }
+    if (yearEditingControllerEnd.text.trim().isEmpty) {
+      yearEditingControllerEnd.text = '$endYear';
+    }
 
-    searchFilter['filter'] = filterData;
-    debugPrint('[Searchfilter] submit: $filterData');
-    widget.onSubmit?.call(filterData);
+    final RangeValues currentRating = ratingRangeNotifier.value;
+    final SortFilterQuery query = SortFilterQuery(
+      startYear: startYear,
+      startMonth: startMonth,
+      endYear: endYear,
+      endMonth: endMonth,
+      minRank: int.tryParse(rankEditingControllerStart.text.trim()),
+      maxRank: int.tryParse(rankEditingControllerEnd.text.trim()),
+      minScore: currentRating.start * 10,
+      maxScore: currentRating.end * 10,
+      tags: List<String>.unmodifiable(tagsList),
+    );
+
+    debugPrint('[Searchfilter] submit: ${query.toApiFilter()}');
+    widget.onSubmit?.call(query);
   }
 
   @override
@@ -132,8 +202,7 @@ class SearchfilterState extends State<Searchfilter> {
               rankEditingControllerEnd: rankEditingControllerEnd,
             );
             final Widget ratingCell = SearchFilterRatingCell(
-              ratingRange: ratingRange,
-              onChanged: (values) => setState(() => ratingRange = values),
+              ratingRangeNotifier: ratingRangeNotifier,
             );
             final Widget tagCell = SearchFilterTagCell(
               tagsEditingController: tagsEditingController,
@@ -531,66 +600,71 @@ class const SearchFilterCompactNumberBox({
   }
 }
 
-/// 评分区间滑块单元。
+/// 评分区间滑块单元：独立监听 [ratingRangeNotifier]，拖动时不触发表单整体重建。
 class const SearchFilterRatingCell({
   super.key,
-  required final RangeValues ratingRange,
-  required final ValueChanged<RangeValues> onChanged,
+  required final ValueNotifier<RangeValues> ratingRangeNotifier,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
-    final String readout =
-      '${(ratingRange.start * 10).toStringAsFixed(1)}~${(ratingRange.end * 10).toStringAsFixed(1)}';
 
     return Padding(
       padding: PaddingH12V6,
-      child: Row(
-        spacing: 6,
-        children: [
-          const SearchFilterRowLabel(label: '评分'),
+      child: ValueListenableBuilder<RangeValues>(
+        valueListenable: ratingRangeNotifier,
+        builder: (context, ratingRange, _) {
+          final String readout =
+            '${(ratingRange.start * 10).toStringAsFixed(1)}~${(ratingRange.end * 10).toStringAsFixed(1)}';
 
-          Expanded(
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 4,
-                activeTrackColor: palette.accent,
-                inactiveTrackColor: palette.subtle,
-                thumbColor: palette.surface,
-                overlayColor: palette.accent.withValues(alpha: 0.14),
-                rangeThumbShape: const RoundRangeSliderThumbShape(
-                  enabledThumbRadius: 6,
-                  elevation: 2,
+          return Row(
+            spacing: 6,
+            children: [
+              const SearchFilterRowLabel(label: '评分'),
+
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    trackHeight: 4,
+                    activeTrackColor: palette.accent,
+                    inactiveTrackColor: palette.subtle,
+                    thumbColor: palette.surface,
+                    overlayColor: palette.accent.withValues(alpha: 0.14),
+                    rangeThumbShape: const RoundRangeSliderThumbShape(
+                      enabledThumbRadius: 6,
+                      elevation: 2,
+                    ),
+                    overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                    tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 0),
+                    rangeTrackShape: const RoundedRectRangeSliderTrackShape(),
+                  ),
+                  child: RangeSlider(
+                    values: ratingRange,
+                    divisions: 20,
+                    onChanged: (values) => ratingRangeNotifier.value = values,
+                  ),
                 ),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 0),
-                rangeTrackShape: const RoundedRectRangeSliderTrackShape(),
               ),
-              child: RangeSlider(
-                values: ratingRange,
-                divisions: 20,
-                onChanged: onChanged,
-              ),
-            ),
-          ),
 
-          Container(
-            padding: PaddingH6,
-            decoration: BoxDecoration(
-              color: palette.machaSoft,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              readout,
-              style: TextStyle(
-                fontSize: AppFontSize.s12,
-                fontWeight: FontWeight.bold,
-                color: palette.machaFg,
-                fontFeatures: const [FontFeature.tabularFigures()],
+              Container(
+                padding: PaddingH6,
+                decoration: BoxDecoration(
+                  color: palette.machaSoft,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  readout,
+                  style: TextStyle(
+                    fontSize: AppFontSize.s12,
+                    fontWeight: FontWeight.bold,
+                    color: palette.machaFg,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -610,17 +684,24 @@ class const SearchFilterTagCell({
 
     return Padding(
       padding: PaddingH12V6,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
         children: [
-          Row(
-            spacing: 6,
-            children: [
-              const SearchFilterRowLabel(label: '标签'),
+          const SizedBox(
+            height: 36,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SearchFilterRowLabel(label: '标签'),
+            ),
+          ),
 
-              Expanded(
-                child: Container(
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
                   height: 36,
                   padding: const EdgeInsets.only(left: 12, right: 6),
                   decoration: BoxDecoration(
@@ -632,27 +713,24 @@ class const SearchFilterTagCell({
                     spacing: 6,
                     children: [
                       Expanded(
-                        child: NotificationListener<ScrollNotification>(
-                          onNotification: (_) => true,
-                          child: TextField(
-                            controller: tagsEditingController,
-                            textInputAction: TextInputAction.done,
-                            onSubmitted: (_) => onAddTag(),
-                            style: TextStyle(
+                        child: TextField(
+                          controller: tagsEditingController,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => onAddTag(),
+                          style: TextStyle(
+                            fontSize: AppFontSize.s12,
+                            color: palette.textPrimary,
+                            fontFamilyFallback: convertSystemFontFamily(),
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            border: InputBorder.none,
+                            contentPadding: PaddingV6,
+                            hintText: '添加标签',
+                            hintStyle: TextStyle(
                               fontSize: AppFontSize.s12,
-                              color: palette.textPrimary,
+                              color: palette.textTertiary,
                               fontFamilyFallback: convertSystemFontFamily(),
-                            ),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              border: InputBorder.none,
-                              contentPadding: PaddingV6,
-                              hintText: '添加标签',
-                              hintStyle: TextStyle(
-                                fontSize: AppFontSize.s12,
-                                color: palette.textTertiary,
-                                fontFamilyFallback: convertSystemFontFamily(),
-                              ),
                             ),
                           ),
                         ),
@@ -678,57 +756,57 @@ class const SearchFilterTagCell({
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
 
-          AnimatedSize(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topLeft,
-            child:
-              tagsList.isEmpty ?
-              const SizedBox.shrink() :
-              Padding(
-                padding: const EdgeInsets.only(left: 42, top: 6),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: List.generate(tagsList.length, (index) {
-                    final String tag = tagsList[index];
-                    return Material(
-                      color: palette.accentSoft,
-                      borderRadius: BorderRadius.circular(16),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => onRemoveTagAt(index),
-                        child: Padding(
-                          padding: PaddingH12V6,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 6,
-                            children: [
-                              ScalableText(
-                                '#$tag',
-                                style: TextStyle(
-                                  fontSize: AppFontSize.s12,
-                                  color: palette.accent,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topLeft,
+                  child:
+                    tagsList.isEmpty ?
+                    const SizedBox.shrink() :
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: List.generate(tagsList.length, (index) {
+                          final String tag = tagsList[index];
+                          return Material(
+                            color: palette.accentSoft,
+                            borderRadius: BorderRadius.circular(16),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => onRemoveTagAt(index),
+                              child: Padding(
+                                padding: PaddingH12V6,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 6,
+                                  children: [
+                                    ScalableText(
+                                      '#$tag',
+                                      style: TextStyle(
+                                        fontSize: AppFontSize.s12,
+                                        color: palette.accent,
+                                      ),
+                                    ),
+
+                                    Icon(
+                                      Icons.close_rounded,
+                                      size: 18,
+                                      color: palette.accent,
+                                    ),
+                                  ],
                                 ),
                               ),
-
-                              Icon(
-                                Icons.close_rounded,
-                                size: 18,
-                                color: palette.accent,
-                              ),
-                            ],
-                          ),
-                        ),
+                            ),
+                          );
+                        }),
                       ),
-                    );
-                  }),
+                    ),
                 ),
-              ),
+              ],
+            ),
           ),
         ],
       ),

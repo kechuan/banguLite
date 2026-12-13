@@ -12,6 +12,7 @@ import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
 import 'package:bangu_lite/widgets/dialogs/warp_season_dialog.dart';
+import 'package:bangu_lite/widgets/fragments/bangumi_index_cards.dart';
 import 'package:bangu_lite/widgets/fragments/cached_image_loader.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
@@ -314,90 +315,65 @@ class const CalendarHotBangumiSection({
 
     return AppSurfaceCard(
       padding: Padding6,
-      child: LayoutBuilder(
-        builder: (_, constraints) {
-          final int visibleCount =
-            (constraints.maxWidth >= 760 && hotBangumis.length > 1) ? 2 : 1;
+      child: SizedBox(
+        height: 130,
+        child: LayoutBuilder(
+          builder: (_, constraints) {
+            final int visibleCount =
+              (constraints.maxWidth >= 760 && hotBangumis.length > 1) ? 2 : 1;
+            const double indicatorColumnWidth = 12;
+            final double carouselWidth = max(180.0, constraints.maxWidth - indicatorColumnWidth);
+            final double slotWidth = max(
+              180.0,
+              (carouselWidth / visibleCount).floorToDouble(),
+            );
 
-          return CalendarHotCarousel(
-            items: hotBangumis,
-            visibleCount: visibleCount,
-            infiniteScrollController: infiniteScrollController,
-            hotCarouselIndexNotifier: hotCarouselIndexNotifier,
-          );
-        },
-      ),
-    );
-  }
-}
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 6,
+              children: [
+                IgnorePointer(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: hotCarouselIndexNotifier,
+                    builder: (_, activeIndex, _) {
+                      final int safeActive = activeIndex % hotBangumis.length;
+                      const int maxVisibleDots = 10;
+                      final int dotCount = min(hotBangumis.length, maxVisibleDots);
+                      final int highlightedDot =
+                        hotBangumis.length <= maxVisibleDots ?
+                        safeActive :
+                        ((safeActive / max(1, hotBangumis.length - 1)) * (dotCount - 1)).round();
 
-class const CalendarHotCarousel({
-  super.key,
-  required final List<BangumiDetails> items,
-  required final int visibleCount,
-  required final InfiniteScrollController infiniteScrollController,
-  required final ValueNotifier<int> hotCarouselIndexNotifier,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-
-    return SizedBox(
-      height: 130,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        spacing: 6,
-        children: [
-          IgnorePointer(
-            child: ValueListenableBuilder<int>(
-              valueListenable: hotCarouselIndexNotifier,
-              builder: (_, activeIndex, _) {
-                final int safeActive = items.isEmpty ? 0 : activeIndex % items.length;
-                const int maxVisibleDots = 10;
-                final int dotCount = min(items.length, maxVisibleDots);
-                final int highlightedDot =
-                  items.length <= maxVisibleDots ?
-                  safeActive :
-                  ((safeActive / max(1, items.length - 1)) * (dotCount - 1)).round();
-
-                return SizedBox(
-                  width: 6,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 6,
-                    children: List.generate(dotCount, (dotIdx) {
-                      final bool active = dotIdx == highlightedDot;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutCubic,
+                      return SizedBox(
                         width: 6,
-                        height: active ? 12 : 6,
-                        decoration: BoxDecoration(
-                          color: active ? palette.accent : palette.border,
-                          borderRadius: BorderRadius.circular(16),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 6,
+                          children: List.generate(dotCount, (dotIdx) {
+                            final bool active = dotIdx == highlightedDot;
+                            return AnimatedContainer(
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                              width: 6,
+                              height: active ? 12 : 6,
+                              decoration: BoxDecoration(
+                                color: active ? palette.accent : palette.border,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            );
+                          }),
                         ),
                       );
-                    }),
+                    },
                   ),
-                );
-              },
-            ),
-          ),
+                ),
 
-          Expanded(
-            child: ExcludeSemantics(
-              child: LayoutBuilder(
-                builder: (_, carouselConstraints) {
-                  final double slotWidth = max(
-                    180.0,
-                    (carouselConstraints.maxWidth / visibleCount).floorToDouble(),
-                  );
-
-                  return InfiniteCarousel.builder(
+                Expanded(
+                  child: InfiniteCarousel.builder(
                     axisDirection: Axis.horizontal,
                     center: false,
-                    loop: items.length > visibleCount,
-                    itemCount: items.length,
+                    loop: hotBangumis.length > visibleCount,
+                    itemCount: hotBangumis.length,
                     itemExtent: slotWidth,
                     velocityFactor: 0.8,
                     controller: infiniteScrollController,
@@ -405,18 +381,18 @@ class const CalendarHotCarousel({
                       hotCarouselIndexNotifier.value = index;
                     },
                     itemBuilder: (_, currentIndex, _) {
-                      final int safeIdx = currentIndex % items.length;
+                      final int safeIdx = currentIndex % hotBangumis.length;
                       return Padding(
                         padding: Padding6,
-                        child: HotBangumiCard(item: items[safeIdx]),
+                        child: HotBangumiCard(item: hotBangumis[safeIdx]),
                       );
                     },
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -427,27 +403,21 @@ class const CalendarWeekdayExpandButton({
   super.key,
   required final int selectedDay,
   required final DateTime selectedDate,
-  required final ValueNotifier<bool> weekdaySelectOffstageNotifier,
-  required final ValueNotifier<bool> weekdaySelectOffstageAnimatedNotifier,
+  required final ValueNotifier<bool> isExpandedNotifier,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
 
     return ValueListenableBuilder<bool>(
-      valueListenable: weekdaySelectOffstageAnimatedNotifier,
+      valueListenable: isExpandedNotifier,
       builder: (_, isExpanded, _) {
         return Material(
           color: palette.accentSoft,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () {
-              if (weekdaySelectOffstageNotifier.value) {
-                weekdaySelectOffstageNotifier.value = false;
-              }
-              weekdaySelectOffstageAnimatedNotifier.value = !isExpanded;
-            },
+            onTap: () => isExpandedNotifier.value = !isExpanded,
             child: Padding(
               padding: PaddingH12V6,
               child: Row(
@@ -485,49 +455,6 @@ class const CalendarWeekdayExpandButton({
   }
 }
 
-/// 每日放送网格 / 列表视图切换开关。
-class const CalendarDailyViewToggle({
-  super.key,
-  required final ValueNotifier<ViewType> dailyViewTypeNotifier,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-
-    return ValueListenableBuilder<ViewType>(
-      valueListenable: dailyViewTypeNotifier,
-      builder: (_, currentView, _) {
-        return Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: palette.subtle,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 3,
-            children: [
-              CalendarViewModeChip(
-                icon: Icons.grid_view_rounded,
-                tooltip: '网格视图',
-                active: currentView == ViewType.gridView,
-                onTap: () => dailyViewTypeNotifier.value = ViewType.gridView,
-              ),
-
-              CalendarViewModeChip(
-                icon: Icons.format_list_bulleted_rounded,
-                tooltip: '列表视图',
-                active: currentView == ViewType.listView,
-                onTap: () => dailyViewTypeNotifier.value = ViewType.listView,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// 每日放送网格 Sliver。
 class const CalendarDailyGridSliver({
   super.key,
@@ -556,7 +483,7 @@ class const CalendarDailyGridSliver({
           childAspectRatio: 0.62,
         ),
         delegate: SliverChildBuilderDelegate(
-          (_, index) => DailyGridCard(item: items[index]),
+          (_, index) => BangumiSubjectGridCard(item: items[index]),
           childCount: items.length,
         ),
       ),
@@ -573,32 +500,18 @@ class const CalendarDailyListSliver({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    if (contentWidth >= 740) {
-      return SliverPadding(
-        padding: EdgeInsets.fromLTRB(horizontalPadding, 6, horizontalPadding, 0),
-        sliver: SliverGrid(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            mainAxisExtent: 114,
-          ),
-          delegate: SliverChildBuilderDelegate(
-            (_, index) => DailyListCard(item: items[index]),
-            childCount: items.length,
-          ),
-        ),
-      );
-    }
-
     return SliverPadding(
       padding: EdgeInsets.fromLTRB(horizontalPadding, 6, horizontalPadding, 0),
-      sliver: SliverList.separated(
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, index) => SizedBox(
-          height: 114,
-          child: DailyListCard(item: items[index]),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: contentWidth >= 740 ? 2 : 1,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          mainAxisExtent: 114,
+        ),
+        delegate: SliverChildBuilderDelegate(
+          (_, index) => DailyListCard(item: items[index]),
+          childCount: items.length,
         ),
       ),
     );
@@ -639,43 +552,6 @@ class const SocialHubEntryPill({
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 日历视图切换微按钮（网格 / 列表）。
-class const CalendarViewModeChip({
-  super.key,
-  required final IconData icon,
-  required final String tooltip,
-  required final bool active,
-  required final VoidCallback onTap,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-
-    return Semantics(
-      button: true,
-      selected: active,
-      label: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: Padding6,
-          decoration: BoxDecoration(
-            color: active ? palette.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: active ? palette.accent : palette.textTertiary,
           ),
         ),
       ),
@@ -782,22 +658,10 @@ class const HotBangumiCard({
                       crossAxisAlignment: CrossAxisAlignment.end,
                       spacing: 6,
                       children: [
-                        Container(
-                          padding: PaddingH6,
-                          decoration: BoxDecoration(
-                            color: palette.machaSoft,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            score > 0 ? convertDecimalDigitNumString(score) : '-.-',
-                            style: TextStyle(
-                              fontSize: AppFontSize.s16,
-                              fontWeight: FontWeight.bold,
-                              color: palette.machaFg,
-                              fontFamilyFallback: convertSystemFontFamily(),
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
+                        BangumiScoreBadge(
+                          score: score,
+                          fontSize: AppFontSize.s16,
+                          showEmptyPlaceholder: true,
                         ),
 
                         if (rank > 0)
@@ -821,116 +685,6 @@ class const HotBangumiCard({
                               color: palette.textTertiary,
                               fontFamilyFallback: convertSystemFontFamily(),
                               fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// 每日放送网格卡片。
-class const DailyGridCard({
-  super.key,
-  required final BangumiDetails item,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-    final double score = (item.ratingList['score'] as num?)?.toDouble() ?? 0.0;
-    final int rank = (item.ratingList['rank'] as num?)?.toInt() ?? 0;
-    final String airDate = item.informationList['air_date']?.toString() ?? '';
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: palette.cardShadow,
-      ),
-      child: TransitionContainer(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        next: BangumiDetailPage(
-          subjectID: item.id ?? 0,
-          injectBangumiInfoDetail: item,
-        ),
-        builder: (_, openAction) {
-          return Material(
-            color: palette.cardSurface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: palette.border),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () {
-                if (item.name != null) openAction();
-              },
-              child: Padding(
-                padding: Padding6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 3,
-                  children: [
-                    Expanded(
-                      child: SizedBox.expand(
-                        child: CachedImageLoader(
-                          imageUrl: item.coverUrl,
-                          borderDecoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    ScalableText(
-                      item.name ?? 'loading',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: AppFontSize.s14,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-
-                    Row(
-                      spacing: 6,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            rank > 0 ? '#$rank' : airDate,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: AppFontSize.s12,
-                              color: rank > 0 ? palette.accent : palette.textTertiary,
-                              fontFamilyFallback: convertSystemFontFamily(),
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ),
-
-                        if (score > 0)
-                          Container(
-                            padding: PaddingH6,
-                            decoration: BoxDecoration(
-                              color: palette.machaSoft,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              convertDecimalDigitNumString(score),
-                              style: TextStyle(
-                                fontSize: AppFontSize.s12,
-                                fontWeight: FontWeight.bold,
-                                color: palette.machaFg,
-                                fontFamilyFallback: convertSystemFontFamily(),
-                                fontFeatures: const [FontFeature.tabularFigures()],
-                              ),
                             ),
                           ),
                       ],
@@ -1020,24 +774,7 @@ class const DailyListCard({
                                 ),
                               ),
 
-                              if (score > 0)
-                                Container(
-                                  padding: PaddingH6,
-                                  decoration: BoxDecoration(
-                                    color: palette.machaSoft,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    convertDecimalDigitNumString(score),
-                                    style: TextStyle(
-                                      fontSize: AppFontSize.s12,
-                                      fontWeight: FontWeight.bold,
-                                      color: palette.machaFg,
-                                      fontFamilyFallback: convertSystemFontFamily(),
-                                      fontFeatures: const [FontFeature.tabularFigures()],
-                                    ),
-                                  ),
-                                ),
+                              if (score > 0) BangumiScoreBadge(score: score),
                             ],
                           ),
 

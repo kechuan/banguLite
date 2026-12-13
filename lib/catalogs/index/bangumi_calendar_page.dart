@@ -11,6 +11,7 @@ import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/bangumi_tab_content_select.dart';
 import 'package:bangu_lite/widgets/components/calendar_index_panels.dart';
 import 'package:bangu_lite/widgets/dialogs/network_setup_guide_dialog.dart';
+import 'package:bangu_lite/widgets/fragments/bangumi_index_cards.dart';
 import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:easy_refresh/easy_refresh.dart';
@@ -32,21 +33,17 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
   final InfiniteScrollController infiniteScrollController = InfiniteScrollController();
 
   final ValueNotifier<bool> transitionalSeasonNotifier = ValueNotifier<bool>(false);
-  final ValueNotifier<bool> weekdaySelectOffstageNotifier = ValueNotifier<bool>(true);
-  final ValueNotifier<bool> weekdaySelectOffstageAnimatedNotifier = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> weekdaySelectorExpandedNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<ViewType> dailyViewTypeNotifier = ValueNotifier<ViewType>(ViewType.gridView);
   final ValueNotifier<int> hotCarouselIndexNotifier = ValueNotifier<int>(0);
 
   int activeCarouselItemCount = 0;
 
   Timer generateScrollList() {
-    return Timer.periodic(const Duration(milliseconds: 3600), (timer) {
-      if (!infiniteScrollController.hasClients) {
-        carouselTimer?.cancel();
+    return Timer.periodic(const Duration(milliseconds: 3600), (_) {
+      if (!mounted || !infiniteScrollController.hasClients || activeCarouselItemCount <= 1) {
         return;
       }
-
-      if (activeCarouselItemCount <= 1) return;
 
       infiniteScrollController.nextItem(
         duration: const Duration(milliseconds: 800),
@@ -126,8 +123,7 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
     infiniteScrollController.dispose();
 
     transitionalSeasonNotifier.dispose();
-    weekdaySelectOffstageNotifier.dispose();
-    weekdaySelectOffstageAnimatedNotifier.dispose();
+    weekdaySelectorExpandedNotifier.dispose();
     dailyViewTypeNotifier.dispose();
     hotCarouselIndexNotifier.dispose();
 
@@ -150,7 +146,7 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
         if (
           calendarModel.selectedYear == DateTime.now().year &&
           calendarModel.selectedSeason.seasonText ==
-            getSeasonRange(DateTime.now().month).seasonText
+            getSeasonRange(DateTime.now().month, currentTime: true).seasonText
         ) {
           calendarLoadFuture = calendarModel.reloadCalendar();
           await calendarLoadFuture;
@@ -158,27 +154,17 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
         }
       },
       childBuilder: (_, physic) {
-        if (calendarLoadFuture == null) {
-          return Scaffold(
-            backgroundColor: palette.canvas,
-            body: const Center(child: CircularProgressIndicator()),
-          );
-        }
-
         return Scaffold(
           backgroundColor: palette.canvas,
           body: Selector<CalendarModel, DateTime>(
             selector: (_, model) => model.dataTime,
-            builder: (_, updateTime, _) {
-              return FutureBuilder(
-                future: calendarLoadFuture,
-                builder: (_, snapshot) {
-                  final hotBangumis = calendarModel.hotBangumis;
-                  activeCarouselItemCount = hotBangumis.length;
+            builder: (_, _, _) {
+              final hotBangumis = calendarModel.hotBangumis;
+              activeCarouselItemCount = hotBangumis.length;
 
-                  return CustomScrollView(
-                    physics: physic,
-                    slivers: [
+              return CustomScrollView(
+                physics: physic,
+                slivers: [
                       // Row 1: 当前放送季度 · Bangumi 广场 · 换季提醒
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(
@@ -296,26 +282,20 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
                                                 child: CalendarWeekdayExpandButton(
                                                   selectedDay: selectedDay,
                                                   selectedDate: selectedDate,
-                                                  weekdaySelectOffstageNotifier:
-                                                    weekdaySelectOffstageNotifier,
-                                                  weekdaySelectOffstageAnimatedNotifier:
-                                                    weekdaySelectOffstageAnimatedNotifier,
+                                                  isExpandedNotifier: weekdaySelectorExpandedNotifier,
                                                 ),
                                               ),
                                             ),
 
-                                            CalendarDailyViewToggle(
-                                              dailyViewTypeNotifier: dailyViewTypeNotifier,
+                                            BangumiViewModeToggle(
+                                              viewTypeNotifier: dailyViewTypeNotifier,
                                             ),
                                           ],
                                         ),
                                       ),
 
                                       BangumiTabContentSelect(
-                                        selectOffstageNotifier: weekdaySelectOffstageNotifier,
-                                        selectOffstageAnimatedNotifier:
-                                          weekdaySelectOffstageAnimatedNotifier,
-                                        selectedList: WeekDay.values,
+                                        isExpandedNotifier: weekdaySelectorExpandedNotifier,
                                         initialIndex: selectedDay - 1,
                                         onTap: (selectedIndex) {
                                           calendarModel.updateSelectedWeekDay(selectedIndex + 1);
@@ -380,8 +360,6 @@ class BangumiCalendarPageState extends LifecycleState<BangumiCalendarPage>
                       ),
                     ],
                   );
-                },
-              );
             },
           ),
         );

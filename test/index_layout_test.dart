@@ -290,4 +290,70 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
   });
+
+  test('SortFilterQuery formats API filter and summary pills without corrupting January dates', () {
+    const defaultQuery = SortFilterQuery(
+      startYear: 2026,
+      startMonth: 1,
+      endYear: 2026,
+      endMonth: 12,
+    );
+    expect(defaultQuery.airDateRange, ['>=2026-01-01', '<=2026-12-01']);
+    expect(defaultQuery.rankRange, ['>=2', '<99999']);
+    expect(defaultQuery.ratingRange, ['>=0.0', '<10.0']);
+    expect(defaultQuery.summaryPills, ['2026-01 ~ 2026-12']);
+
+    const customQuery = SortFilterQuery(
+      startYear: 2024,
+      startMonth: 1,
+      endYear: 2025,
+      endMonth: 1,
+      minRank: 1,
+      maxRank: 200,
+      minScore: 7.5,
+      maxScore: 9.5,
+      tags: ['原创', '奇幻'],
+    );
+    expect(customQuery.toApiFilter(), {
+      'rank': ['>=1', '<200'],
+      'rating': ['>=7.5', '<9.5'],
+      'air_date': ['>=2024-01-01', '<=2025-01-01'],
+      'tag': ['原创', '奇幻'],
+    });
+    expect(customQuery.summaryPills, [
+      '2024-01 ~ 2025-01',
+      '排名 #1~200',
+      '评分 7.5~9.5',
+      '#原创',
+      '#奇幻',
+    ]);
+  });
+
+  testWidgets('Searchfilter falls back to current year when year field is cleared on submit', (tester) async {
+    SortFilterQuery? submitted;
+    final indexModel = _TestIndexModel();
+    final calendarModel = _populatedCalendarModel();
+    await tester.pumpWidget(
+      wrapWithProviders(
+        indexModel: indexModel,
+        calendarModel: calendarModel,
+        child: Scaffold(
+          body: Searchfilter(
+            onSubmit: (query) => submitted = query,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final firstYearField = find.byType(TextField).first;
+    await tester.enterText(firstYearField, '');
+    await tester.tap(find.text('开始筛选'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(submitted, isNotNull);
+    expect(submitted!.startYear, DateTime.now().year);
+    expect(submitted!.airDateRange.first, startsWith('>=${DateTime.now().year}-'));
+  });
 }

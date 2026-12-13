@@ -11,8 +11,7 @@ import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/dialogs/new_update_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
-import 'package:bangu_lite/widgets/views/index_landscape.dart';
-import 'package:bangu_lite/widgets/views/index_portial.dart';
+import 'package:bangu_lite/widgets/views/index_shell.dart';
 import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -121,16 +120,8 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
         }
 
       },
-      child: OrientationBuilder(
-        builder: (_, orientation) {
-          return orientation == Orientation.portrait ?
-          IndexPortial(
-            selectedPageIndexNotifier: selectedPageIndexNotifier,
-          ) :
-          IndexLandscape(
-            selectedPageIndexNotifier: selectedPageIndexNotifier
-          );
-        }
+      child: IndexShell(
+        selectedPageIndexNotifier: selectedPageIndexNotifier,
       ),
     );
 

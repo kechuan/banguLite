@@ -6,15 +6,14 @@ import 'package:bangu_lite/catalogs/subject/bangumi_detail_page.dart';
 import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/search_handler.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
-import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/search_filter.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
 import 'package:bangu_lite/widgets/fragments/animated/animated_wave_footer.dart';
+import 'package:bangu_lite/widgets/fragments/bangumi_index_cards.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_tile.dart';
-import 'package:bangu_lite/widgets/fragments/cached_image_loader.dart';
 import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:easy_refresh/easy_refresh.dart';
@@ -42,62 +41,38 @@ class BangumiSortPageState extends State<BangumiSortPage>
   final ValueNotifier<SortType> browserSortTypeNotifier =
     ValueNotifier<SortType>(SortType.rank);
 
-  final ValueNotifier<String> appBarTitleNotifier = ValueNotifier<String>('');
+  final ValueNotifier<bool> showBackToTopNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> filterShowNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<int> loadCountNotifier = ValueNotifier<int>(0);
 
   final List<BangumiDetails> messageList = [];
-  final Map<String, dynamic> currentSearchConfig = {};
+  SortFilterQuery? currentFilterQuery;
+
+  @override
+  void initState() {
+    super.initState();
+    sortScrollController.addListener(handleSortScroll);
+  }
+
+  void handleSortScroll() {
+    if (!sortScrollController.hasClients) return;
+    final bool shouldShow = sortScrollController.offset >= 95;
+    if (showBackToTopNotifier.value != shouldShow) {
+      showBackToTopNotifier.value = shouldShow;
+    }
+  }
 
   @override
   void dispose() {
+    sortScrollController.removeListener(handleSortScroll);
     sortScrollController.dispose();
     viewTypeNotifier.dispose();
     browserSortTypeNotifier.dispose();
-    appBarTitleNotifier.dispose();
+    showBackToTopNotifier.dispose();
     filterShowNotifier.dispose();
     loadCountNotifier.dispose();
 
     super.dispose();
-  }
-
-  List<String> collectActiveSummaryPills() {
-    if (currentSearchConfig.isEmpty) return const [];
-    final List<String> pills = [];
-
-    final List<String>? airDates = currentSearchConfig['air_date'] as List<String>?;
-    if (airDates != null && airDates.length == 2) {
-      final start = airDates[0].replaceAll('>=', '').replaceAll('-01', '');
-      final end = airDates[1].replaceAll('<=', '').replaceAll('-01', '');
-      pills.add('$start ~ $end');
-    }
-
-    final List<String>? ranks = currentSearchConfig['rank'] as List<String>?;
-    if (ranks != null && ranks.length == 2) {
-      final start = ranks[0].replaceAll('>=', '');
-      final end = ranks[1].replaceAll('<', '');
-      if (start != '2' || end != '99999') {
-        pills.add('排名 #$start~${end == '99999' ? '∞' : end}');
-      }
-    }
-
-    final List<String>? ratings = currentSearchConfig['rating'] as List<String>?;
-    if (ratings != null && ratings.length == 2) {
-      final start = ratings[0].replaceAll('>=', '');
-      final end = ratings[1].replaceAll('<', '');
-      if (start != '0.0' || end != '10.0') {
-        pills.add('评分 $start~$end');
-      }
-    }
-
-    final List<String>? tags = currentSearchConfig['tag'] as List<String>?;
-    if (tags != null) {
-      for (final tag in tags) {
-        pills.add('#$tag');
-      }
-    }
-
-    return pills;
   }
 
   @override
@@ -113,347 +88,336 @@ class BangumiSortPageState extends State<BangumiSortPage>
       scrollController: sortScrollController,
       footer: const TextFooter(),
       onLoad: () {
-        if (messageList.isEmpty) return;
-        loadMoreData(currentSearchConfig);
+        final SortFilterQuery? query = currentFilterQuery;
+        if (messageList.isEmpty || query == null) return;
+        loadMoreData(query);
       },
       childBuilder: (_, physic) {
         return Scaffold(
           backgroundColor: palette.canvas,
           body: Stack(
             children: [
-              NotificationListener<ScrollUpdateNotification>(
-                onNotification: (notification) {
-                  final double scrollOffset = notification.metrics.pixels;
-                  final String nextTitle = scrollOffset >= 95 ? '筛选动画' : '';
-                  if (appBarTitleNotifier.value != nextTitle) {
-                    appBarTitleNotifier.value = nextTitle;
-                  }
-                  return true;
-                },
-                child: CustomScrollView(
-                  controller: sortScrollController,
-                  physics: physic,
-                  slivers: [
-                    SliverPinnedHeader(
-                      child: PinnedFrostedHeader(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: horizontalPadding,
-                          vertical: 6,
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SortControlRow(
-                              browserSortTypeNotifier: browserSortTypeNotifier,
-                              filterShowNotifier: filterShowNotifier,
-                              viewTypeNotifier: viewTypeNotifier,
-                              sortScrollController: sortScrollController,
-                              onSelectSortType: selectSortType,
-                            ),
+              CustomScrollView(
+                controller: sortScrollController,
+                physics: physic,
+                slivers: [
+                  SliverPinnedHeader(
+                    child: PinnedFrostedHeader(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: 6,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SortControlRow(
+                            browserSortTypeNotifier: browserSortTypeNotifier,
+                            filterShowNotifier: filterShowNotifier,
+                            viewTypeNotifier: viewTypeNotifier,
+                            sortScrollController: sortScrollController,
+                            onSelectSortType: selectSortType,
+                          ),
 
-                            ValueListenableBuilder<bool>(
-                              valueListenable: filterShowNotifier,
-                              builder: (_, isFilterOpen, _) {
-                                return ValueListenableBuilder<int>(
-                                  valueListenable: loadCountNotifier,
-                                  builder: (_, _, _) {
-                                    if (isFilterOpen) return const SizedBox.shrink();
-                                    final summaryPills = collectActiveSummaryPills();
-                                    if (summaryPills.isEmpty) {
-                                      return const SizedBox.shrink();
-                                    }
+                          ValueListenableBuilder<bool>(
+                            valueListenable: filterShowNotifier,
+                            builder: (_, isFilterOpen, _) {
+                              return ValueListenableBuilder<int>(
+                                valueListenable: loadCountNotifier,
+                                builder: (_, _, _) {
+                                  if (isFilterOpen) return const SizedBox.shrink();
+                                  final List<String> summaryPills =
+                                    currentFilterQuery?.summaryPills ?? const [];
+                                  if (summaryPills.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
 
-                                    return Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Wrap(
-                                        spacing: 6,
-                                        runSpacing: 6,
-                                        children: summaryPills
-                                          .map(
-                                            (label) => Container(
-                                              padding: PaddingH12V6,
-                                              decoration: BoxDecoration(
-                                                color: palette.subtle,
-                                                borderRadius: BorderRadius.circular(16),
-                                              ),
-                                              child: ScalableText(
-                                                label,
-                                                style: TextStyle(
-                                                  fontSize: AppFontSize.s12,
-                                                  color: palette.textSecondary,
-                                                ),
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: summaryPills
+                                        .map(
+                                          (label) => Container(
+                                            padding: PaddingH12V6,
+                                            decoration: BoxDecoration(
+                                              color: palette.subtle,
+                                              borderRadius: BorderRadius.circular(16),
+                                            ),
+                                            child: ScalableText(
+                                              label,
+                                              style: TextStyle(
+                                                fontSize: AppFontSize.s12,
+                                                color: palette.textSecondary,
                                               ),
                                             ),
-                                          )
-                                          .toList(),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            ),
-                          ],
-                        ),
+                                          ),
+                                        )
+                                        .toList(),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
+                  ),
 
-                    SliverToBoxAdapter(
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: filterShowNotifier,
-                        builder: (_, filterShow, child) {
-                          return AnimatedSize(
-                            duration: const Duration(milliseconds: 240),
-                            curve: Curves.easeOutCubic,
-                            alignment: Alignment.topCenter,
-                            child: Visibility(
-                              visible: filterShow,
-                              maintainState: true,
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: horizontalPadding,
-                                  vertical: 6,
-                                ),
-                                child: child!,
+                  SliverToBoxAdapter(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: filterShowNotifier,
+                      builder: (_, filterShow, child) {
+                        return AnimatedSize(
+                          duration: const Duration(milliseconds: 240),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: Visibility(
+                            visible: filterShow,
+                            maintainState: true,
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: horizontalPadding,
+                                vertical: 6,
                               ),
+                              child: child!,
                             ),
+                          ),
+                        );
+                      },
+                      child: Searchfilter(
+                        onSubmit: (query) {
+                          filterShowNotifier.value = false;
+                          loadNewData(query);
+                        },
+                      ),
+                    ),
+                  ),
+
+                  ValueListenableBuilder<ViewType>(
+                    valueListenable: viewTypeNotifier,
+                    builder: (_, viewType, _) {
+                      return ValueListenableBuilder<int>(
+                        valueListenable: loadCountNotifier,
+                        builder: (_, loadCount, _) {
+                          return SliverStack(
+                            children: [
+                              SliverOffstage(
+                                offstage: loadCount != 0,
+                                sliver: SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    horizontalPadding,
+                                    6,
+                                    horizontalPadding,
+                                    0,
+                                  ),
+                                  sliver: SliverToBoxAdapter(
+                                    child: SortEmptyGuideCard(
+                                      filterShowNotifier: filterShowNotifier,
+                                    ),
+                                  ),
+                                ),
+                              ),
+
+                              SliverOffstage(
+                                offstage: viewType != ViewType.listView || loadCount == 0,
+                                sliver: SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    horizontalPadding,
+                                    6,
+                                    horizontalPadding,
+                                    0,
+                                  ),
+                                  sliver: SliverAnimatedList(
+                                    key: messageListStreamKey,
+                                    initialItemCount:
+                                      messageList.isEmpty ? 1 : messageList.length,
+                                    itemBuilder: (_, index, animation) {
+                                      if (viewType != ViewType.listView) {
+                                        return const SizedBox.shrink();
+                                      }
+
+                                      if (messageList.isEmpty) {
+                                        return Padding(
+                                          padding: PaddingV24,
+                                          child: Center(
+                                            child: ScalableText(
+                                              '没有搜索到内容..',
+                                              style: TextStyle(
+                                                fontSize: AppFontSize.s14,
+                                                color: palette.textTertiary,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }
+
+                                      if (index > messageList.length - 1) {
+                                        debugPrint('prevent strangeOverFlow rebuild');
+                                        return const SizedBox.shrink();
+                                      }
+
+                                      return FadeTransition(
+                                        opacity: animation,
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(bottom: 12),
+                                          child: DecoratedBox(
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(16),
+                                              boxShadow: palette.cardShadow,
+                                            ),
+                                            child: TransitionContainer(
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.circular(16),
+                                              ),
+                                              builder: (_, openAction) {
+                                                return Material(
+                                                  color: palette.cardSurface,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius: BorderRadius.circular(16),
+                                                    side: BorderSide(color: palette.border),
+                                                  ),
+                                                  clipBehavior: Clip.antiAlias,
+                                                  child: MultiProvider(
+                                                    providers: [
+                                                      Provider<BangumiDetails?>.value(
+                                                        value: messageList[index],
+                                                      ),
+                                                      Provider<BangumiListTileConfig?>.value(
+                                                        value: BangumiListTileConfig(
+                                                          onTap: openAction,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                    child: const BangumiListTile(),
+                                                  ),
+                                                );
+                                              },
+                                              next: BangumiDetailPage(
+                                                subjectID: messageList[index].id ?? 0,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+
+                              SliverOffstage(
+                                offstage: viewType != ViewType.gridView || loadCount == 0,
+                                sliver: SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    horizontalPadding,
+                                    6,
+                                    horizontalPadding,
+                                    0,
+                                  ),
+                                  sliver: SliverAnimatedGrid(
+                                    key: messageGridStreamKey,
+                                    initialItemCount: messageList.length,
+                                    gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount:
+                                          contentWidth >= 900 ?
+                                          4 :
+                                          (contentWidth >= 600 ? 3 : 2),
+                                        mainAxisSpacing: 12,
+                                        crossAxisSpacing: 12,
+                                        childAspectRatio: 0.62,
+                                      ),
+                                    itemBuilder: (context, currentBangumiIndex, animation) {
+                                      if (viewType != ViewType.gridView) {
+                                        return const SizedBox.shrink();
+                                      }
+
+                                      if (currentBangumiIndex > messageList.length - 1) {
+                                        debugPrint(
+                                          'prevent strangeOverFlow rebuild: $currentBangumiIndex/${messageList.length}',
+                                        );
+                                        return const SizedBox.shrink();
+                                      }
+
+                                      final item = messageList[currentBangumiIndex];
+
+                                      return FadeTransition(
+                                        opacity: animation,
+                                        child: BangumiSubjectGridCard(
+                                          item: item,
+                                          showAirDateFallback: false,
+                                          onTap: () {
+                                            if (item.name != null) {
+                                              Navigator.pushNamed(
+                                                context,
+                                                Routes.subjectDetail,
+                                                arguments: {'subjectID': item.id},
+                                              );
+                                            }
+                                          },
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
                           );
                         },
-                        child: Searchfilter(
-                          onSubmit: (configData) {
-                            filterShowNotifier.value = false;
-                            loadNewData(configData);
-                          },
-                        ),
-                      ),
-                    ),
+                      );
+                    },
+                  ),
 
-                    ValueListenableBuilder<ViewType>(
-                      valueListenable: viewTypeNotifier,
-                      builder: (_, viewType, _) {
-                        return ValueListenableBuilder<int>(
-                          valueListenable: loadCountNotifier,
-                          builder: (_, loadCount, _) {
-                            return SliverStack(
-                              children: [
-                                SliverOffstage(
-                                  offstage: loadCount != 0,
-                                  sliver: SliverPadding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      horizontalPadding,
-                                      6,
-                                      horizontalPadding,
-                                      0,
-                                    ),
-                                    sliver: SliverToBoxAdapter(
-                                      child: SortEmptyGuideCard(
-                                        filterShowNotifier: filterShowNotifier,
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                  SliverToBoxAdapter(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: loadCountNotifier,
+                      builder: (_, loadCount, _) {
+                        if (loadCount == 0) return const SizedBox.shrink();
 
-                                SliverOffstage(
-                                  offstage: viewType != ViewType.listView || loadCount == 0,
-                                  sliver: SliverPadding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      horizontalPadding,
-                                      6,
-                                      horizontalPadding,
-                                      0,
-                                    ),
-                                    sliver: SliverAnimatedList(
-                                      key: messageListStreamKey,
-                                      initialItemCount:
-                                        messageList.isEmpty ? 1 : messageList.length,
-                                      itemBuilder: (_, index, animation) {
-                                        if (viewType != ViewType.listView) {
-                                          return const SizedBox.shrink();
-                                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 16),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              AnimatedWaveFooter(
+                                waveHeight: 60,
+                                painter: Paint(),
+                              ),
 
-                                        if (messageList.isEmpty) {
-                                          return Padding(
-                                            padding: PaddingV24,
-                                            child: Center(
-                                              child: ScalableText(
-                                                '没有搜索到内容..',
-                                                style: TextStyle(
-                                                  fontSize: AppFontSize.s14,
-                                                  color: palette.textTertiary,
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-
-                                        if (index > messageList.length - 1) {
-                                          debugPrint('prevent strangeOverFlow rebuild');
-                                          return const SizedBox.shrink();
-                                        }
-
-                                        return FadeTransition(
-                                          opacity: animation,
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(bottom: 12),
-                                            child: DecoratedBox(
-                                              decoration: BoxDecoration(
-                                                borderRadius: BorderRadius.circular(16),
-                                                boxShadow: palette.cardShadow,
-                                              ),
-                                              child: TransitionContainer(
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius: BorderRadius.circular(16),
-                                                ),
-                                                builder: (_, openAction) {
-                                                  return Material(
-                                                    color: palette.cardSurface,
-                                                    shape: RoundedRectangleBorder(
-                                                      borderRadius: BorderRadius.circular(16),
-                                                      side: BorderSide(color: palette.border),
-                                                    ),
-                                                    clipBehavior: Clip.antiAlias,
-                                                    child: MultiProvider(
-                                                      providers: [
-                                                        Provider<BangumiDetails?>.value(
-                                                          value: messageList[index],
-                                                        ),
-                                                        Provider<BangumiListTileConfig?>.value(
-                                                          value: BangumiListTileConfig(
-                                                            onTap: openAction,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                      child: const BangumiListTile(),
-                                                    ),
-                                                  );
-                                                },
-                                                next: BangumiDetailPage(
-                                                  subjectID: messageList[index].id ?? 0,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
+                              SizedBox(
+                                height: 60,
+                                child: Center(
+                                  child: ScalableText(
+                                    '已经到底了 · 上滑载入更多信息',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: AppFontSize.s12,
+                                      color: palette.textTertiary,
                                     ),
                                   ),
                                 ),
-
-                                SliverOffstage(
-                                  offstage: viewType != ViewType.gridView || loadCount == 0,
-                                  sliver: SliverPadding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      horizontalPadding,
-                                      6,
-                                      horizontalPadding,
-                                      0,
-                                    ),
-                                    sliver: SliverAnimatedGrid(
-                                      key: messageGridStreamKey,
-                                      initialItemCount: messageList.length,
-                                      gridDelegate:
-                                        SliverGridDelegateWithFixedCrossAxisCount(
-                                          crossAxisCount:
-                                            contentWidth >= 900 ?
-                                            4 :
-                                            (contentWidth >= 600 ? 3 : 2),
-                                          mainAxisSpacing: 12,
-                                          crossAxisSpacing: 12,
-                                          childAspectRatio: 0.62,
-                                        ),
-                                      itemBuilder: (context, currentBangumiIndex, animation) {
-                                        if (viewType != ViewType.gridView) {
-                                          return const SizedBox.shrink();
-                                        }
-
-                                        if (currentBangumiIndex > messageList.length - 1) {
-                                          debugPrint(
-                                            'prevent strangeOverFlow rebuild: $currentBangumiIndex/${messageList.length}',
-                                          );
-                                          return const SizedBox.shrink();
-                                        }
-
-                                        final item = messageList[currentBangumiIndex];
-
-                                        return NotificationListener<ScrollUpdateNotification>(
-                                          onNotification: (_) => true,
-                                          child: FadeTransition(
-                                            opacity: animation,
-                                            child: SortGridCard(
-                                              item: item,
-                                              onTap: () {
-                                                if (item.name != null) {
-                                                  Navigator.pushNamed(
-                                                    context,
-                                                    Routes.subjectDetail,
-                                                    arguments: {'subjectID': item.id},
-                                                  );
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+                              ),
+                            ],
+                          ),
                         );
                       },
                     ),
+                  ),
 
-                    SliverToBoxAdapter(
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: loadCountNotifier,
-                        builder: (_, loadCount, _) {
-                          if (loadCount == 0) return const SizedBox.shrink();
-
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                AnimatedWaveFooter(
-                                  waveHeight: 60,
-                                  painter: Paint(),
-                                ),
-
-                                SizedBox(
-                                  height: 60,
-                                  child: Center(
-                                    child: ScalableText(
-                                      '已经到底了 · 上滑载入更多信息',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: AppFontSize.s12,
-                                        color: palette.textTertiary,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-
-                    SliverToBoxAdapter(
-                      child: SizedBox(height: indexBottomSafePadding(context)),
-                    ),
-                  ],
-                ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: indexBottomSafePadding(context)),
+                  ),
+                ],
               ),
 
               Positioned(
                 right: 12,
                 bottom: 16 + MediaQuery.paddingOf(context).bottom,
-                child: ValueListenableBuilder<String>(
-                  valueListenable: appBarTitleNotifier,
-                  builder: (_, titleText, child) {
-                    final bool visible = titleText.isNotEmpty;
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: showBackToTopNotifier,
+                  builder: (_, visible, child) {
                     return IgnorePointer(
                       ignoring: !visible,
                       child: AnimatedOpacity(
@@ -517,8 +481,9 @@ class BangumiSortPageState extends State<BangumiSortPage>
 
   void selectSortType(SortType targetType) {
     browserSortTypeNotifier.value = targetType;
-    if (currentSearchConfig.isEmpty) return;
-    loadNewData(currentSearchConfig);
+    final SortFilterQuery? query = currentFilterQuery;
+    if (query == null) return;
+    loadNewData(query);
   }
 
   void loadData({
@@ -578,7 +543,7 @@ class BangumiSortPageState extends State<BangumiSortPage>
     });
   }
 
-  void loadNewData(Map configData) {
+  void loadNewData(SortFilterQuery query) {
     loadCountNotifier.value = 0;
     messageList.clear();
 
@@ -602,33 +567,28 @@ class BangumiSortPageState extends State<BangumiSortPage>
       duration: const Duration(milliseconds: 300),
     );
 
-    currentSearchConfig.addAll({
-      'tag': configData['tag'],
-      'rank': configData['rank'],
-      'rating': configData['rating'],
-      'air_date': configData['air_date'],
-    });
+    currentFilterQuery = query;
 
     loadData(
       sortType: browserSortTypeNotifier.value,
       searchOffset: loadCountNotifier.value * 10,
-      airDateRange: configData['air_date'],
-      rankRange: configData['rank'],
-      ratingRange: configData['rating'],
-      tagsList: configData['tag'],
+      airDateRange: query.airDateRange,
+      rankRange: query.rankRange,
+      ratingRange: query.ratingRange,
+      tagsList: query.tags,
     );
   }
 
-  void loadMoreData(Map configData) {
+  void loadMoreData(SortFilterQuery query) {
     loadCountNotifier.value += 1;
 
     loadData(
       sortType: browserSortTypeNotifier.value,
       searchOffset: loadCountNotifier.value * 10,
-      airDateRange: configData['air_date'],
-      rankRange: configData['rank'],
-      ratingRange: configData['rating'],
-      tagsList: configData['tag'],
+      airDateRange: query.airDateRange,
+      rankRange: query.rankRange,
+      ratingRange: query.ratingRange,
+      tagsList: query.tags,
     );
   }
 
@@ -841,36 +801,9 @@ class const SortControlRow({
                     ),
                   ),
 
-                  ValueListenableBuilder<ViewType>(
-                    valueListenable: viewTypeNotifier,
-                    builder: (_, viewType, _) {
-                      return Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: palette.subtle,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 3,
-                          children: [
-                            SortViewModeChip(
-                              icon: Icons.format_list_bulleted_rounded,
-                              tooltip: '列表视图',
-                              active: viewType == ViewType.listView,
-                              onTap: () => viewTypeNotifier.value = ViewType.listView,
-                            ),
-
-                            SortViewModeChip(
-                              icon: Icons.grid_view_rounded,
-                              tooltip: '网格视图',
-                              active: viewType == ViewType.gridView,
-                              onTap: () => viewTypeNotifier.value = ViewType.gridView,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                  BangumiViewModeToggle(
+                    viewTypeNotifier: viewTypeNotifier,
+                    gridFirst: false,
                   ),
                 ],
               ),
@@ -960,142 +893,6 @@ class const SortEmptyGuideCard({
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// 筛选页视图切换微按钮（列表 / 网格）。
-class const SortViewModeChip({
-  super.key,
-  required final IconData icon,
-  required final String tooltip,
-  required final bool active,
-  required final VoidCallback onTap,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-
-    return Semantics(
-      button: true,
-      selected: active,
-      label: tooltip,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: Padding6,
-          decoration: BoxDecoration(
-            color: active ? palette.surface : Colors.transparent,
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: active ? palette.accent : palette.textTertiary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 筛选结果网格卡片。
-class const SortGridCard({
-  super.key,
-  required final BangumiDetails item,
-  required final VoidCallback onTap,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
-    final double score = (item.ratingList['score'] as num?)?.toDouble() ?? 0.0;
-    final int rank = (item.ratingList['rank'] as num?)?.toInt() ?? 0;
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: palette.cardShadow,
-      ),
-      child: Material(
-        color: palette.cardSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: palette.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: Padding6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 6,
-              children: [
-                Expanded(
-                  child: SizedBox.expand(
-                    child: CachedImageLoader(
-                      imageUrl: item.coverUrl,
-                      borderDecoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-
-                ScalableText(
-                  item.name ?? 'loading',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppFontSize.s13,
-                    color: palette.textPrimary,
-                  ),
-                ),
-
-                Row(
-                  spacing: 6,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        rank > 0 ? '#$rank' : '',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: AppFontSize.s12,
-                          color: palette.accent,
-                          fontFamilyFallback: convertSystemFontFamily(),
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-
-                    if (score > 0)
-                      Container(
-                        padding: PaddingH6,
-                        decoration: BoxDecoration(
-                          color: palette.machaSoft,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          convertDecimalDigitNumString(score),
-                          style: TextStyle(
-                            fontSize: AppFontSize.s12,
-                            fontWeight: FontWeight.bold,
-                            color: palette.machaFg,
-                            fontFamilyFallback: convertSystemFontFamily(),
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

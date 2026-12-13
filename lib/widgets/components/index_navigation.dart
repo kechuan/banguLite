@@ -19,24 +19,11 @@ import 'package:provider/provider.dart';
 /// 主页通用顶栏：
 /// - 左侧：柔色 TV 徽标 + `BanguLite` 胶囊按钮（直接进入设置页）
 /// - 右侧：宽屏内联搜索胶囊 / 窄屏纯搜索图标 · 深浅色切换 · 头像（右上角未读小点 + 下拉菜单）
-class const IndexAppBar({super.key}) extends StatefulWidget implements PreferredSizeWidget {
+class const IndexAppBar({super.key}) extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(54);
 
-  @override
-  State<IndexAppBar> createState() => IndexAppBarState();
-}
-
-class IndexAppBarState extends State<IndexAppBar> {
-  final TextEditingController searchController = TextEditingController();
-
-  @override
-  void dispose() {
-    searchController.dispose();
-    super.dispose();
-  }
-
-  void openSearch([String initialQuery = '']) {
+  void openSearch(BuildContext context, [String initialQuery = '']) {
     FocusScope.of(context).unfocus();
     showSearch(
       context: context,
@@ -45,7 +32,7 @@ class IndexAppBarState extends State<IndexAppBar> {
     );
   }
 
-  void toggleThemeMode() {
+  void toggleThemeMode(BuildContext context) {
     final indexModel = context.read<IndexModel>();
     if (indexModel.userConfig.themeMode == ThemeMode.dark || judgeDarknessMode(context)) {
       indexModel.updateThemeMode(ThemeMode.light);
@@ -54,18 +41,18 @@ class IndexAppBarState extends State<IndexAppBar> {
     }
   }
 
-  void openSettings() {
+  void openSettings(BuildContext context) {
     context.read<IndexModel>().updateCachedSize();
     Navigator.pushNamed(context, Routes.settings);
   }
 
-  Future<void> openLoginPage() async {
+  Future<void> openLoginPage(BuildContext context) async {
     await Future.wait([
       precacheImage(const AssetImage('assets/icons/icon.png'), context),
       precacheImage(const AssetImage('assets/icons/bangumi_logo.png'), context),
     ]);
 
-    if (!mounted) return;
+    if (!context.mounted) return;
     Navigator.pushNamed(
       context,
       Routes.loginAuth,
@@ -111,7 +98,7 @@ class IndexAppBarState extends State<IndexAppBar> {
                         child: InkWell(
                           hoverColor: palette.accentSoft.withValues(alpha: 0.55),
                           splashColor: palette.accentSoft,
-                          onTap: openSettings,
+                          onTap: () => openSettings(context),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
                             child: Row(
@@ -159,14 +146,13 @@ class IndexAppBarState extends State<IndexAppBar> {
                     children: [
                       if (useInlineSearch)
                         IndexInlineSearchPill(
-                          searchController: searchController,
-                          onSubmitSearch: openSearch,
+                          onSubmitSearch: (query) => openSearch(context, query),
                         )
                       else
                         IndexCircleIconButton(
                           tooltip: '搜索条目',
                           icon: Icons.search_rounded,
-                          onTap: openSearch,
+                          onTap: () => openSearch(context),
                         ),
 
                       IndexCircleIconButton(
@@ -175,11 +161,11 @@ class IndexAppBarState extends State<IndexAppBar> {
                           palette.isDark ?
                           Icons.wb_sunny_outlined :
                           Icons.dark_mode_outlined,
-                        onTap: toggleThemeMode,
+                        onTap: () => toggleThemeMode(context),
                       ),
 
                       IndexAvatarMenuButton(
-                        onOpenLogin: openLoginPage,
+                        onOpenLogin: () => openLoginPage(context),
                       ),
                     ],
                   ),
@@ -193,12 +179,24 @@ class IndexAppBarState extends State<IndexAppBar> {
   }
 }
 
-/// 宽屏顶栏内联搜索胶囊。
+/// 宽屏顶栏内联搜索胶囊（仅在宽屏挂载时才持有 TextEditingController）。
 class const IndexInlineSearchPill({
   super.key,
-  required final TextEditingController searchController,
   required final ValueChanged<String> onSubmitSearch,
-}) extends StatelessWidget {
+}) extends StatefulWidget {
+  @override
+  State<IndexInlineSearchPill> createState() => IndexInlineSearchPillState();
+}
+
+class IndexInlineSearchPillState extends State<IndexInlineSearchPill> {
+  final TextEditingController searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
@@ -218,7 +216,7 @@ class const IndexInlineSearchPill({
         children: [
           InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => onSubmitSearch(searchController.text.trim()),
+            onTap: () => widget.onSubmitSearch(searchController.text.trim()),
             child: Icon(
               Icons.search_rounded,
               size: 18,
@@ -230,7 +228,7 @@ class const IndexInlineSearchPill({
             child: TextField(
               controller: searchController,
               textInputAction: TextInputAction.search,
-              onSubmitted: (value) => onSubmitSearch(value.trim()),
+              onSubmitted: (value) => widget.onSubmitSearch(value.trim()),
               style: TextStyle(
                 fontSize: AppFontSize.s13,
                 color: palette.textPrimary,
@@ -276,7 +274,7 @@ class const IndexInlineSearchPill({
                     shape: const CircleBorder(),
                     child: InkWell(
                       customBorder: const CircleBorder(),
-                      onTap: () => onSubmitSearch(value.text.trim()),
+                      onTap: () => widget.onSubmitSearch(value.text.trim()),
                       child: const SizedBox(
                         width: 24,
                         height: 24,
@@ -351,15 +349,22 @@ class const IndexAvatarMenuButton({
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
 
-    return Selector<AccountModel, (LoginStatus, int)>(
-      selector: (_, model) => (model.accountLoginStatus, model.unreadNotifications),
+    return Selector<AccountModel, (LoginStatus, int, String?, String?)>(
+      selector: (_, model) {
+        final userInfo = AccountModel.loginedUserInformations.userInformation;
+        return (
+          model.accountLoginStatus,
+          model.unreadNotifications,
+          userInfo?.avatarUrl,
+          userInfo?.nickName,
+        );
+      },
       builder: (context, accountRecord, _) {
         final LoginStatus loginStatus = accountRecord.$1;
         final int unreadCount = accountRecord.$2;
         final bool isLoggedIn = loginStatus == LoginStatus.logined;
-        final userInfo = AccountModel.loginedUserInformations.userInformation;
-        final String? avatarUrl = userInfo?.avatarUrl;
-        final String nickname = userInfo?.nickName?.trim() ?? '';
+        final String? avatarUrl = accountRecord.$3;
+        final String nickname = accountRecord.$4?.trim() ?? '';
 
         final Widget avatarCircle = Stack(
           clipBehavior: Clip.none,
@@ -581,122 +586,115 @@ class const IndexFloatingDock({
     final palette = AppSurfacePalette.of(context);
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          IgnorePointer(
-            child: Container(
-              height: 80 + bottomInset,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  stops: const [0.0, 0.42, 1.0],
-                  colors: [
-                    palette.canvas.withValues(alpha: 0.94),
-                    palette.canvas.withValues(alpha: 0.56),
-                    palette.canvas.withValues(alpha: 0.0),
-                  ],
-                ),
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        IgnorePointer(
+          child: Container(
+            height: 80 + bottomInset,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                stops: const [0.0, 0.42, 1.0],
+                colors: [
+                  palette.canvas.withValues(alpha: 0.94),
+                  palette.canvas.withValues(alpha: 0.56),
+                  palette.canvas.withValues(alpha: 0.0),
+                ],
               ),
             ),
           ),
+        ),
 
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: palette.dockShadow,
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: Container(
-                      padding: Padding6,
-                      decoration: BoxDecoration(
-                        color: palette.dockBg,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: palette.dockBorder),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: 6,
-                        children: List.generate(destinations.length, (index) {
-                          final item = destinations[index];
-                          final bool active = index == selectedIndex;
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: palette.dockShadow,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: Container(
+                    padding: Padding6,
+                    decoration: BoxDecoration(
+                      color: palette.dockBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: palette.dockBorder),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 6,
+                      children: List.generate(destinations.length, (index) {
+                        final item = destinations[index];
+                        final bool active = index == selectedIndex;
 
-                          return Semantics(
-                            button: true,
-                            selected: active,
-                            label: item.label,
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () {
-                                  FocusScope.of(context).unfocus();
-                                  onDestinationSelected(index);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOutCubic,
-                                  padding: active ? PaddingH16V6 : PaddingH12V6,
-                                  decoration: BoxDecoration(
-                                    color: active ? palette.accentSoft : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
+                        return Semantics(
+                          button: true,
+                          selected: active,
+                          label: item.label,
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () {
+                                FocusScope.of(context).unfocus();
+                                onDestinationSelected(index);
+                              },
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                padding: active ? PaddingH16V6 : PaddingH12V6,
+                                decoration: BoxDecoration(
+                                  color: active ? palette.accentSoft : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      active ? item.selectedIcon : item.icon,
+                                      size: 18,
+                                      color: active ? palette.accent : palette.textSecondary,
+                                    ),
 
-                                      Icon(
-                                        active ? item.selectedIcon : item.icon,
-                                        size: 18,
-                                        color: active ? palette.accent : palette.textSecondary,
-                                      ),
-
-                                      AnimatedSize(
-                                        duration: const Duration(milliseconds: 220),
-                                        curve: Curves.easeOutCubic,
-                                        child:
-                                          active ?
-                                          Padding(
-                                            padding: const EdgeInsets.only(left: 6),
-                                            child: ScalableText(
-                                              item.label,
-                                              style: TextStyle(
-                                                fontSize: AppFontSize.s14,
-                                                color: palette.accent,
-                                              ),
+                                    AnimatedSize(
+                                      duration: const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                      child:
+                                        active ?
+                                        Padding(
+                                          padding: const EdgeInsets.only(left: 6),
+                                          child: ScalableText(
+                                            item.label,
+                                            style: TextStyle(
+                                              fontSize: AppFontSize.s14,
+                                              color: palette.accent,
                                             ),
-                                          ) :
-                                          const SizedBox.shrink(),
-                                      ),
-                                      
-                                    ],
-                                  ),
+                                          ),
+                                        ) :
+                                        const SizedBox.shrink(),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                          );
-                        }),
-                      ),
+                          ),
+                        );
+                      }),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
