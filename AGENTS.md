@@ -3,6 +3,16 @@
 > **BanguLite** — Lite Flutter client for Bangumi (`sdk >= 3.13.0 < 4.0.0`, Windows / Android).
 > 本文件仅保留全局硬约束与目录/文档路由表（Lazy Import）；**按当前任务按需查阅对应专题文档，勿全量预读。**
 
+## 0. 排查与调试前置流程（Turn 0，强制优先）
+
+当用户反馈**运行期 Bug、异常、UI 渲染/布局异常、接口数据不符或断点现象**时，在开始大范围读代码或运行 `flutter analyze` / `flutter test` **之前**，必须先拉取当前运行实例的实时上下文：
+
+1. **连接实时调试会话**：
+   - 若已挂载可读取 Debug Console / VM Service URI 的独立 VS Code MCP，优先读取 Debug Console 日志并直连其 VM Service `ws://...`（跳过 DTD）。
+   - 若当前仅挂载 `flutter_dart-mcp-server`：直接调用 `dtd(listDtdUris)` → 选取匹配 `banguLite` 工作区且最近启动的 VS Code 实例执行 `dtd(connect)`，接管其暴露的 Flutter VM Service。
+2. **拉取运行期现场**：连接后立即调用 `get_runtime_errors` 获取最近异常与堆栈；涉及界面/状态排查时同步调用 `widget_inspector(get_widget_tree, summaryOnly: true)` 或 `vm_service(getIsolate)` 确认当前页面与断点状态。（若现场缺少历史 `debugPrint` 输出，再请用户补充控制台片段。）
+3. **修改后闭环**：先确认 `flutter analyze` / `flutter test` 无编译错误，再立刻对已连接实例执行 `hot_reload`（改 State 结构/签名/Provider 时用 `hot_restart`）并再次调用 `get_runtime_errors` 确认 0 新增异常。
+
 ## 1. 全局硬约束（Always-On）
 
 - **Dart 3.13 主构造函数**：新增或拆分 Widget / 数据类 / Enum 优先使用主构造函数精简写法（`class const Foo({super.key, required final ...}) extends StatelessWidget`、`enum Bar(final String label)`）。
@@ -14,8 +24,7 @@
   - 色彩统一取自 `AppSurfacePalette.of(context)`，禁止散落硬编码主题色。
 - **工程与环境安全**：
   - 忽略 `lib/backup/*.rar` 历史归档包；未明确要求时勿改动或提交工作区已有无关脏文件。
-  - 当前开发机为 Windows PowerShell 5.1（勿用 `&&` / `||` 或 bash 参数）。
-  - **调试连接规范**：当 VS Code MCP 在线时，不要使用 DTD（`dtd`），直接连接正在运行的 Dart Debug WebSocket 服务器（VM Service `ws://...`）进行热重载与调试。
+  - 当前开发机已安装 Windows PowerShell 7（需通过 `pwsh` 进入），默认直接执行环境为 PowerShell 5.1（勿用 `&&` / `||` 或 bash 参数）。
 
 ## 2. 目录指示牌（Where Things Live）
 

@@ -40,6 +40,6 @@
    - `test/general_content_and_user_dialog_test.dart`
    - `test/resilient_image_cache_test.dart`
 3. **实时调试与热重载 / 热重启注意**：
-   - **优先直连 Dart Debug WS**：当 VS Code MCP 在线且已有 Flutter 调试会话运行时，**不要使用 DTD（`dtd`）**，改为直接连接 Dart 的 Debug WebSocket 服务器（VM Service `ws://...`，如通过 `vm_service` `connect` 接入当前调试 URI）执行热重载、检查 Widget 树或读取运行时错误。
+   - **优先拉取运行期现场（Turn 0）**：若独立 VS Code MCP 在线且可直接读取 Debug Console / VM Service URI，优先直连其 `ws://...`（跳过 DTD）；若仅挂载 `flutter_dart-mcp-server`，先执行 `dtd(listDtdUris)` → 匹配 `banguLite` 工作区的最新 VS Code 实例 `dtd(connect)`，再调用 `get_runtime_errors` / `widget_inspector` / `vm_service`。
    - 普通 UI/方法体改动可用 `hot_reload`。
-   - 一旦重命名 `State` 类、修改 `initState` / 顶层常量或调整 Provider 结构，必须执行 **`hot_restart`**（否则易触发旧 `State` 字段查找失败），并检查运行时错误日志确认零异常。
+   - 一旦重命名 `State` 类、修改 `initState` / 顶层常量或调整 Provider 结构，必须执行 **`hot_restart`**（否则易触发旧 `State` 字段查找失败），并再次调用 `get_runtime_errors` 确认零新增异常。
