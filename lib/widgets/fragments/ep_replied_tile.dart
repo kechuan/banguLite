@@ -74,7 +74,7 @@ class const SubReplyPreviewRow({
                     repliedComment.userInformation?.userName ??
                     '',
                   style: TextStyle(
-                    fontSize: AppFontSize.s14,
+                    fontSize: AppFontSize.s15,
                     color: isAuthorReply ? readableColor : palette.textPrimary,
                   ),
                 ),

@@ -13,7 +13,6 @@ import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/informations/subjects/eps_info.dart';
 @FFAutoImport()
 import 'package:bangu_lite/models/providers/ep_model.dart';
-import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
 import 'package:bangu_lite/widgets/components/general_replied_line.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
@@ -154,7 +153,7 @@ class _BangumiEpPageState extends LifecycleRouteState<BangumiEpPage> {
                                               sliverViewStartOffset = (epInfoKey.currentContext?.size?.height ?? 300) + (2 * kToolbarHeight); //120
 
                                               //越过epInfo时开始激活
-                                              opacityDegree = min(0.8, offset / sliverViewStartOffset);
+                                              opacityDegree = min(0.6, offset / sliverViewStartOffset);
 
                                               //剔除 sliverViewStartOffset 的高度进行计算 
                                               commentProgress = ((offset - sliverViewStartOffset) / (scrollViewController.position.maxScrollExtent - sliverViewStartOffset)).clamp(0, 1);
@@ -165,14 +164,15 @@ class _BangumiEpPageState extends LifecycleRouteState<BangumiEpPage> {
                                               future: epsInformationFuture,
                                               builder: (_, snapshot) {
 
-                                                final indexModel = context.read<IndexModel>();
+                                                //final indexModel = context.read<IndexModel>();
 
                                                 return Padding(
                                                   padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
                                                   child: AnimatedContainer(
                                                     duration: const Duration(milliseconds: 300),
-                                                    color: indexModel.userConfig.currentThemeColor!.color.withValues(alpha: opacityDegree),
-                                                    height: opacityDegree == 0.8 ? 120 : 60,
+                                                    //color: indexModel.userConfig.currentThemeColor!.color.withValues(alpha: opacityDegree),
+                                                    color: getCurrentThemeColor(context).withValues(alpha: opacityDegree),
+                                                    height: opacityDegree == 0.6 ? 120 : 60,
                                                     child: Column(
                                                       mainAxisAlignment: MainAxisAlignment.start,
                                                       children: [
@@ -191,10 +191,10 @@ class _BangumiEpPageState extends LifecycleRouteState<BangumiEpPage> {
                                                         AnimatedSize(
                                                           duration: const Duration(milliseconds: 300),
                                                           child: SizedBox(
-                                                            height: opacityDegree == 0.8 ? 60 : 0,
+                                                            height: opacityDegree == 0.6 ? 60 : 0,
                                                             child: EpCommentsProgressSlider(
                                                               commnetProgress: commentProgress,
-                                                              offstage: opacityDegree == 0.8 ? false : true,
+                                                              offstage: opacityDegree == 0.6 ? false : true,
                                                               onChanged: (progress) {
                                                                 scrollViewController.jumpTo(progress * (scrollViewController.position.maxScrollExtent - sliverViewStartOffset) + sliverViewStartOffset);
                                                                 commentProgress = progress;

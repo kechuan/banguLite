@@ -48,9 +48,9 @@ void main() async {
   //兼容性调整 只要不明确为false 即可采用 即使是空的也是默认DIRECT
   HttpApiClient.init(
     storageProxyAddress:
-      savedAppConfig?.isProxyMode != false
-        ? savedAppConfig?.currentProxyAddress ?? ''
-        : ''
+    savedAppConfig?.isProxyMode != false
+      ? savedAppConfig?.currentProxyAddress ?? ''
+      : ''
   );
 
   if (Platform.isAndroid) {
@@ -90,10 +90,13 @@ class MainApp extends StatelessWidget {
 
       child: Selector<IndexModel, (Color, ThemeMode?, bool?)>(
         selector: (_, indexModel) {
-          final color = (indexModel.userConfig.isSelectedCustomColor == true &&
-                  indexModel.userConfig.customColor != null)
-              ? indexModel.userConfig.customColor!
-              : (indexModel.userConfig.currentThemeColor ?? AppThemeColor.ruby).color;
+          final color = 
+            (
+            indexModel.userConfig.isSelectedCustomColor == true &&
+              indexModel.userConfig.customColor != null
+            ) ? 
+            indexModel.userConfig.customColor! : 
+            (indexModel.userConfig.currentThemeColor ?? AppThemeColor.ruby).color;
 
           return (
             color,
@@ -109,11 +112,11 @@ class MainApp extends StatelessWidget {
 
             // 规避 Flutter 3.47 Windows 端 AccessibilityBridge (flutter/flutter#193715/#195144)
             // 在后台 UIA 轮询与高频动画/路由切换并发时触发 flutter_windows.dll 0xc0000005 闪退
-            builder: Platform.isWindows
-                ? (context, child) => ExcludeSemantics(
-                      child: child ?? const SizedBox.shrink(),
-                    )
-                : null,
+            builder: 
+            Platform.isWindows ? 
+            (_, child) => ExcludeSemantics(child: child ?? const SizedBox.shrink()) : 
+            null
+            ,
 
             //debugShowCheckedModeBanner: false,
             theme: ThemeData(

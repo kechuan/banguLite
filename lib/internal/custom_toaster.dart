@@ -23,7 +23,7 @@ void fadeToaster({
           color: color ?? Colors.grey,
           borderRadius: BorderRadius.circular(16)
         ),
-        child: Center(child: ScalableText(message, style: const TextStyle(color: Colors.white))),
+        child: Center(child: ScalableText(message, style: const TextStyle(color: Colors.black))),
       ),
     ),
     context: context,

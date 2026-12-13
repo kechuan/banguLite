@@ -335,7 +335,7 @@ class BangumiGeneralContentViewState<
                             radius: 16,
                             padding: Padding12,
                             child: SkeletonListTileTemplate(
-                              scaleType: index == 0 ? ScaleType.medium : ScaleType.min,
+                              scaleType: index == 0 ? ScaleType.max : ScaleType.min,
                             ),
                           ),
                         ),
