@@ -1,29 +1,24 @@
 import 'dart:math';
 
-import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/lifecycle.dart';
+import 'package:bangu_lite/internal/services/comment_composer_action.dart';
 import 'package:bangu_lite/internal/services/history_recorder.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
+import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/informations/subjects/base_details.dart';
 import 'package:bangu_lite/models/informations/subjects/base_info.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
-import 'package:bangu_lite/models/informations/subjects/group_details.dart';
-import 'package:bangu_lite/models/informations/subjects/group_topic_details.dart';
-import 'package:bangu_lite/models/informations/subjects/group_topic_info.dart';
-import 'package:bangu_lite/models/informations/subjects/topic_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/base_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
-import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/animated/animated_transition.dart';
-import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
 import 'package:bangu_lite/widgets/fragments/comment_filter.dart';
 import 'package:bangu_lite/widgets/fragments/custom_friction.dart';
 import 'package:bangu_lite/widgets/fragments/error_load_prompt.dart';
@@ -56,8 +51,9 @@ class const BangumiGeneralContentView<
   final int? referPostContentID,
 
   final bool Function(M model, int? contentID)? isContentLoading,
-  final int? Function(D? contentDetail, bool isLoading)? getCommentCount,
   final List<String>? Function(M model)? getTrailingPhotosUri,
+  final String? Function(D contentDetail)? resolveSourceTitle,
+  final VoidCallback? Function(BuildContext context, D contentDetail, String? sourceTitle)? resolveSourceTap,
   final VoidCallback? onSourceTap,
 }) extends StatefulWidget {
   @override
@@ -88,9 +84,7 @@ class BangumiGeneralContentViewState<
   List<EpCommentDetails> resultFilterCommentList = [];
 
   // 仅记录本页面新发布的评论，避免与全局 IndexModel.userCommentMap 串扰
-  final Map<int, String> userCommentMap = {};
-
-  Color? readableThemeColor;
+  final Map<int, ({String content, int timestamp})> userCommentMap = {};
 
   int? get targetContentID => widget.subContentID ?? widget.contentInfo.id;
 
@@ -102,23 +96,13 @@ class BangumiGeneralContentViewState<
     return widget.contentModel.isDetailLoading(contentID);
   }
 
-  int? readCommentCount(D? contentDetail, bool isLoading) {
-    if (widget.getCommentCount != null) {
-      return widget.getCommentCount!(contentDetail, isLoading);
-    }
-
-    if (isLoading || contentDetail == null) return null;
-
-    return contentDetail.contentRepliedComment?.length ?? 0;
-  }
-
-  Color getSubjectThemeColor(BuildContext context) =>
-    getDetailRenderColor(context, widget.themeColor);
-
+  /// 页面内唯一可读主题色解析入口：未传专题色或启用「跟随主题色」时直接回退到 palette.accent。
   Color? resolveReadableColor(BuildContext context, AppSurfacePalette palette) {
-    if (widget.themeColor == null) return palette.accent;
+    if (widget.themeColor == null || judgeIsFollowThemeColor(context)) {
+      return null;
+    }
     return convertFineTuneColor(
-      getSubjectThemeColor(context),
+      getDetailRenderColor(context, widget.themeColor),
       darkMode: palette.isDark,
       readableMode: true,
     );
@@ -170,7 +154,11 @@ class BangumiGeneralContentViewState<
       titleText: titleText,
       postCommentType: widget.postCommentType,
       onSendMessage: (content) {
-        userCommentMap.addAll({content.$1 ?? 0: content.$2 as String});
+        if (!mounted || content.$2 is! String) return;
+        userCommentMap[content.$1 ?? 0] = (
+          content: content.$2 as String,
+          timestamp: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        );
         final int insertIndex = max(0, resultFilterCommentList.length + userCommentMap.length - 1);
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -186,15 +174,6 @@ class BangumiGeneralContentViewState<
     final contentModel = widget.contentModel;
     final contentInfo = widget.contentInfo;
     final palette = AppSurfacePalette.of(context);
-    final bool isDarkMode = palette.isDark;
-    final Color subjectThemeColor = getSubjectThemeColor(context);
-
-    readableThemeColor = convertFineTuneColor(
-      subjectThemeColor,
-      darkMode: isDarkMode,
-      lumiScaleType: ScaleType.min,
-    );
-
     final Color? displayReadableColor = resolveReadableColor(context, palette);
     final bool isLandscape = MediaQuery.sizeOf(context).width >= kGeneralContentLandscapeBreakpoint;
 
@@ -292,89 +271,21 @@ class BangumiGeneralContentViewState<
     );
   }
 
-  String? resolveSourceTitle(I contentInfo, D contentDetailData) {
+  String? resolveDisplaySourceTitle(D contentDetailData) {
     if (widget.sourceTitle?.trim().isNotEmpty == true) {
       return widget.sourceTitle!.trim();
     }
-    if (contentDetailData is GroupTopicDetails) {
-      final String? title = contentDetailData.groupInfo?.groupTitle?.trim();
-      if (title != null && title.isNotEmpty) return title;
-    }
-    if (contentInfo is GroupTopicInfo) {
-      final String? title = contentInfo.groupInfo?.groupTitle?.trim();
-      if (title != null && title.isNotEmpty) return title;
-    }
-    if (contentDetailData is TopicDetails) {
-      final String? title = contentDetailData.sourceTitle?.trim();
-      if (title != null && title.isNotEmpty) return title;
-    }
-    return null;
+    final String? resolved = widget.resolveSourceTitle?.call(contentDetailData)?.trim();
+    return (resolved != null && resolved.isNotEmpty) ? resolved : null;
   }
 
   VoidCallback? resolveSourceTapAction(
     BuildContext context,
-    I contentInfo,
     D contentDetailData,
     String? displaySourceTitle,
   ) {
     if (widget.onSourceTap != null) return widget.onSourceTap;
-
-    switch (widget.postCommentType) {
-      case PostCommentType.replyTopic:
-      case PostCommentType.replyBlog:
-        final int? detailSourceID =
-          (contentDetailData is TopicDetails && (contentDetailData.sourceID ?? 0) > 0) ?
-          contentDetailData.sourceID :
-          null;
-        final int? subjectID =
-          (contentInfo.sourceID != null && contentInfo.sourceID! > 0) ?
-          contentInfo.sourceID :
-          (
-            widget.contentModel.subjectID is int &&
-            (widget.contentModel.subjectID as int) > 0
-          ) ?
-          widget.contentModel.subjectID as int :
-          detailSourceID;
-        if (subjectID == null) return null;
-        return () {
-          Navigator.pushNamed(
-            context,
-            Routes.subjectDetail,
-            arguments: {'subjectID': subjectID},
-          );
-        };
-
-      case PostCommentType.replyGroupTopic:
-        GroupInfo? resolvedGroup;
-        if (contentDetailData is GroupTopicDetails && contentDetailData.groupInfo != null) {
-          resolvedGroup = contentDetailData.groupInfo;
-        } else if (contentInfo is GroupTopicInfo && contentInfo.groupInfo != null) {
-          resolvedGroup = contentInfo.groupInfo;
-        } else if (
-          widget.contentModel.subjectID is String &&
-          (widget.contentModel.subjectID as String).isNotEmpty
-        ) {
-          final String groupName = widget.contentModel.subjectID as String;
-          final GroupInfo? cachedGroup =
-            context.read<TimelineFlowModel?>()?.groupInfoCache[groupName];
-          resolvedGroup = cachedGroup ?? (
-            GroupInfo()
-              ..groupName = groupName
-              ..groupTitle = displaySourceTitle
-          );
-        }
-        if (resolvedGroup == null) return null;
-        return () {
-          Navigator.pushNamed(
-            context,
-            Routes.groups,
-            arguments: {'selectedGroupInfo': resolvedGroup},
-          );
-        };
-
-      default:
-        return null;
-    }
+    return widget.resolveSourceTap?.call(context, contentDetailData, displaySourceTitle);
   }
 
   Widget buildMainScrollView({
@@ -392,10 +303,9 @@ class BangumiGeneralContentViewState<
       contentDetailData,
       contentDetailData.firstPostID ?? targetContentID,
     );
-    final String? displaySourceTitle = resolveSourceTitle(contentInfo, contentDetailData);
+    final String? displaySourceTitle = resolveDisplaySourceTitle(contentDetailData);
     final VoidCallback? sourceTapAction = resolveSourceTapAction(
       context,
-      contentInfo,
       contentDetailData,
       displaySourceTitle,
     );
@@ -516,11 +426,16 @@ class BangumiGeneralContentViewState<
                                       contentCommentIndex,
                                       contentInfo,
                                       animation,
+                                      displayReadableColor,
                                     );
                                   }
 
                                   return RepaintBoundary(
-                                    child: repliedContent(contentCommentIndex, contentDetailData),
+                                    child: repliedContent(
+                                      contentCommentIndex,
+                                      contentDetailData,
+                                      displayReadableColor,
+                                    ),
                                   );
                                 },
                               );
@@ -588,7 +503,11 @@ class BangumiGeneralContentViewState<
     }
   }
 
-  Widget repliedContent(int contentCommentIndex, D? contentDetail) {
+  Widget repliedContent(
+    int contentCommentIndex,
+    D? contentDetail,
+    Color? displayReadableColor,
+  ) {
     final currentEpCommentDetails = resultFilterCommentList[contentCommentIndex];
     final int uiFloorIndex =
       (contentCommentIndex + 1) +
@@ -596,32 +515,30 @@ class BangumiGeneralContentViewState<
 
     return Column(
       children: [
-        MultiProvider(
+        EpCommentView(
           key: ValueKey(currentEpCommentDetails.commentID),
-          providers: [
-            Provider<EpCommentDetails>.value(
-              value: currentEpCommentDetails..epCommentIndex = '$uiFloorIndex',
-            ),
-            Provider<EpCommentViewConfig>.value(
-              value: EpCommentViewConfig(
-                contentID: currentEpCommentDetails.contentID ?? widget.contentInfo.id ?? 0,
-                postCommentType: widget.postCommentType,
-                onUpdateComment: (content) {
-                  if (content != null) {
-                    context.read<IndexModel>().updateUserCommentMap(
-                      currentEpCommentDetails.commentID ?? 0,
-                      content,
-                    );
-                  } else {
-                    removeCommentAction(contentCommentIndex, currentEpCommentDetails);
-                  }
-                },
-                authorID: contentDetail?.userInformation?.userID,
-                themeColor: widget.themeColor != null ? readableThemeColor : null,
-              ),
-            ),
-          ],
-          child: const EpCommentView(),
+          commentData: currentEpCommentDetails..epCommentIndex = '$uiFloorIndex',
+          viewConfig: EpCommentViewConfig(
+            contentID: currentEpCommentDetails.contentID ?? widget.contentInfo.id ?? 0,
+            postCommentType: widget.postCommentType,
+            onUpdateComment: (content) {
+              if (content != null) {
+                context.read<IndexModel>().updateUserCommentMap(
+                  currentEpCommentDetails.commentID ?? 0,
+                  content,
+                );
+              } else {
+                removeCommentAction(
+                  contentCommentIndex,
+                  currentEpCommentDetails,
+                  displayReadableColor,
+                  isNewUserComment: false,
+                );
+              }
+            },
+            authorID: contentDetail?.userInformation?.userID,
+            readableThemeColor: displayReadableColor,
+          ),
         ),
 
         if (contentCommentIndex < max(0, resultFilterCommentList.length) + userCommentMap.length - 1)
@@ -634,9 +551,10 @@ class BangumiGeneralContentViewState<
     int contentCommentIndex,
     I contentInfo,
     Animation<double> animation,
+    Color? displayReadableColor,
   ) {
     final D? contentDetail = widget.contentModel.contentDetailData[targetContentID] as D?;
-    final int commentListCount = readCommentCount(contentDetail, false) ?? 0;
+    final int commentListCount = contentDetail?.contentRepliedComment?.length ?? 0;
     final bool isFiltered = resultFilterCommentList.length != commentListCount;
     final int localIndex = contentCommentIndex - resultFilterCommentList.length;
 
@@ -644,48 +562,49 @@ class BangumiGeneralContentViewState<
       return const SizedBox.shrink();
     }
 
+    final int floorOffset = widget.postCommentType == PostCommentType.replyEpComment ? 0 : 1;
     final int newFloor =
-      isFiltered ?
-      commentListCount + localIndex + 1 :
-      contentCommentIndex + 1;
+      (isFiltered ? commentListCount + localIndex + 1 : contentCommentIndex + 1) + floorOffset;
 
     final int newCommentID = userCommentMap.keys.elementAt(localIndex);
-    final Color subjectThemeColor = getSubjectThemeColor(context);
+    final entry = userCommentMap[newCommentID]!;
 
     final currentEpCommentDetails = EpCommentDetails()
       ..userInformation = AccountModel.loginedUserInformations.userInformation
       ..contentID = contentInfo.id
       ..commentID = newCommentID
-      ..comment = userCommentMap[newCommentID]
+      ..comment = entry.content
       ..epCommentIndex = '$newFloor'
-      ..commentTimeStamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      ..commentTimeStamp = entry.timestamp;
 
     return fadeSizeTransition(
       animation: animation,
       child: Column(
         children: [
-          MultiProvider(
-            providers: [
-              Provider<EpCommentDetails>.value(value: currentEpCommentDetails),
-              Provider<EpCommentViewConfig>.value(
-                value: EpCommentViewConfig(
-                  contentID: contentInfo.id ?? 0,
-                  postCommentType: widget.postCommentType,
-                  onUpdateComment: (content) {
-                    if (content == null) {
-                      userCommentMap.remove(currentEpCommentDetails.commentID);
-                      removeCommentAction(contentCommentIndex, currentEpCommentDetails);
-                    } else {
-                      final int targetCommentID = currentEpCommentDetails.commentID ?? 0;
-                      userCommentMap[targetCommentID] = content;
-                      context.read<IndexModel>().updateUserCommentMap(targetCommentID, content);
-                    }
-                  },
-                  themeColor: widget.themeColor != null ? subjectThemeColor : null,
-                ),
-              ),
-            ],
-            child: const EpCommentView(),
+          EpCommentView(
+            commentData: currentEpCommentDetails,
+            viewConfig: EpCommentViewConfig(
+              contentID: contentInfo.id ?? 0,
+              postCommentType: widget.postCommentType,
+              onUpdateComment: (content) {
+                if (content == null) {
+                  removeCommentAction(
+                    contentCommentIndex,
+                    currentEpCommentDetails,
+                    displayReadableColor,
+                    isNewUserComment: true,
+                  );
+                } else {
+                  final int targetCommentID = currentEpCommentDetails.commentID ?? 0;
+                  userCommentMap[targetCommentID] = (
+                    content: content,
+                    timestamp: entry.timestamp,
+                  );
+                  context.read<IndexModel>().updateUserCommentMap(targetCommentID, content);
+                }
+              },
+              readableThemeColor: displayReadableColor,
+            ),
           ),
 
           if (contentCommentIndex != resultFilterCommentList.length + userCommentMap.length - 1)
@@ -698,9 +617,11 @@ class BangumiGeneralContentViewState<
   void removeCommentAction(
     int contentCommentIndex,
     EpCommentDetails currentEpCommentDetails,
-  ) {
+    Color? displayReadableColor, {
+    required bool isNewUserComment,
+  }) {
     final accountModel = context.read<AccountModel>();
-    final Color subjectThemeColor = getSubjectThemeColor(context);
+    final Color snackColor = getCurrentThemeColor(context);
 
     accountModel.toggleComment(
       contentID: currentEpCommentDetails.contentID,
@@ -711,34 +632,39 @@ class BangumiGeneralContentViewState<
         showRequestSnackBar(
           requestStatus: false,
           message: message,
-          backgroundColor: getCurrentThemeColor(context),
+          backgroundColor: snackColor,
         );
       },
     ).then((resultID) {
-      if (resultID != 0) {
-        animatedSliverListKey.currentState?.removeItem(
-          contentCommentIndex,
-          duration: const Duration(milliseconds: 300),
-          (_, animation) {
-            return fadeSizeTransition(
-              animation: animation,
-              child: MultiProvider(
-                providers: [
-                  Provider<EpCommentDetails>.value(value: currentEpCommentDetails),
-                  Provider<EpCommentViewConfig>.value(
-                    value: EpCommentViewConfig(
-                      contentID: widget.contentInfo.id ?? 0,
-                      postCommentType: widget.postCommentType,
-                      themeColor: widget.themeColor != null ? subjectThemeColor : null,
-                    ),
-                  ),
-                ],
-                child: const EpCommentView(),
-              ),
-            );
-          },
-        );
+      if (!mounted || resultID == 0) return;
+
+      if (isNewUserComment) {
+        userCommentMap.remove(currentEpCommentDetails.commentID);
+      } else if (
+        contentCommentIndex >= 0 &&
+        contentCommentIndex < resultFilterCommentList.length
+      ) {
+        resultFilterCommentList.removeAt(contentCommentIndex);
       }
+
+      animatedSliverListKey.currentState?.removeItem(
+        contentCommentIndex,
+        duration: const Duration(milliseconds: 300),
+        (_, animation) {
+          return fadeSizeTransition(
+            animation: animation,
+            child: EpCommentView(
+              commentData: currentEpCommentDetails,
+              viewConfig: EpCommentViewConfig(
+                contentID: widget.contentInfo.id ?? 0,
+                postCommentType: widget.postCommentType,
+                readableThemeColor: displayReadableColor,
+              ),
+            ),
+          );
+        },
+      );
+      refreshNotifier.value += 1;
     });
   }
 }

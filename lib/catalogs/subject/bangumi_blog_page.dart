@@ -1,3 +1,4 @@
+import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/subject/bangumi_general_content_page.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/request_client.dart';
@@ -38,16 +39,22 @@ class const BangumiBlogPage({
       themeColor: themeColor,
       sourceTitle: sourceTitle,
       referPostContentID: referPostContentID,
+      resolveSourceTap: (context, _, _) {
+        final int? subjectID =
+          (reviewInfo.sourceID ?? 0) > 0 ?
+          reviewInfo.sourceID :
+          (reviewModel.subjectID > 0 ? reviewModel.subjectID : null);
+        if (subjectID == null) return null;
+        return () => Navigator.pushNamed(
+          context,
+          Routes.subjectDetail,
+          arguments: {'subjectID': subjectID},
+        );
+      },
 
       isContentLoading: (model, blogID) =>
         model.contentDetailData[blogID]?.blogID == null ||
         model.contentDetailData[blogID]?.blogReplies == null,
-
-      getCommentCount: (blogDetails, isLoading) {
-        if (isLoading) return null;
-
-        return blogDetails?.blogReplies?.length ?? 0;
-      },
 
       getTrailingPhotosUri: (model) =>
         model.contentDetailData[targetBlogID]?.trailingPhotosUri,

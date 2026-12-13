@@ -1,5 +1,6 @@
 import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
+import 'package:bangu_lite/internal/bangumi_define/timeline_const.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/mdi_extendsion_icons.dart';
@@ -11,7 +12,6 @@ import 'package:bangu_lite/models/informations/surf/timeline_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
-import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
@@ -54,27 +54,55 @@ import 'package:url_launcher/url_launcher_string.dart';
   return (actionLabel: null, bodyBBCode: fullDescription);
 }
 
-/// 根据动作关键词返回用户动态微徽章的语义配色。
+/// 根据时间线结构化类别（优先 `catType`/`catAction`）解析用户动态微徽章配色。
 ({Color backgroundColor, Color foregroundColor}) resolveActivityBadgeColor(
-  String actionLabel,
-  AppSurfacePalette palette,
-) {
-  if (actionLabel.contains('抛弃') || actionLabel.contains('撤销')) {
+  TimelineDetails timeline,
+  AppSurfacePalette palette, {
+  String? actionLabel,
+}) {
+  final int? catType = timeline.catType;
+  final int? catAction = timeline.catAction;
+
+  if (actionLabel != null && actionLabel.contains('撤销')) {
     return (backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg);
   }
-  if (actionLabel.contains('小组') || actionLabel.contains('好友') || actionLabel.contains('完成')) {
+
+  if (catType == TimelineCat.Daily.value) {
     return (backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
   }
-  if (
-    actionLabel.contains('在看') ||
-    actionLabel.contains('在读') ||
-    actionLabel.contains('在玩') ||
-    actionLabel.contains('在听') ||
-    actionLabel.contains('想') ||
-    actionLabel.contains('搁置')
-  ) {
-    return (backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
+
+  if (catType == TimelineCat.Subject.value) {
+    if (catAction == TimelineCatSubjectSingle.Dropped.value) {
+      return (backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg);
+    }
+    if (
+      catAction == TimelineCatSubjectSingle.WantToRead.value ||
+      catAction == TimelineCatSubjectSingle.WantToWatch.value ||
+      catAction == TimelineCatSubjectSingle.WantToListen.value ||
+      catAction == TimelineCatSubjectSingle.WantToPlay.value ||
+      catAction == TimelineCatSubjectSingle.Reading.value ||
+      catAction == TimelineCatSubjectSingle.Watching.value ||
+      catAction == TimelineCatSubjectSingle.Listening.value ||
+      catAction == TimelineCatSubjectSingle.Playing.value ||
+      catAction == TimelineCatSubjectSingle.OnHold.value
+    ) {
+      return (backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
+    }
+    return (backgroundColor: palette.accentSoft, foregroundColor: palette.accent);
   }
+
+  if (catType == TimelineCat.Progress.value) {
+    if (catAction == TimelineCatProgress.Dropped.value) {
+      return (backgroundColor: palette.rubySoft, foregroundColor: palette.rubyFg);
+    }
+    if (catAction == TimelineCatProgress.Completed.value) {
+      return (backgroundColor: palette.machaSoft, foregroundColor: palette.machaFg);
+    }
+    if (catAction == TimelineCatProgress.WantToWatch.value) {
+      return (backgroundColor: palette.amberSoft, foregroundColor: palette.amberFg);
+    }
+  }
+
   return (backgroundColor: palette.accentSoft, foregroundColor: palette.accent);
 }
 
@@ -197,6 +225,12 @@ class const UserDialogRelationBar({
   required final bool disabledActions,
   final int? latestTimelineCreatedAt,
 }) extends StatelessWidget {
+  static String formatJoinedText(int? joinedAtSec) {
+    if (joinedAtSec == null || joinedAtSec <= 0) return '';
+    final DateTime joinTime = DateTime.fromMillisecondsSinceEpoch(joinedAtSec * 1000);
+    return '加入于 ${joinTime.year}-${convertDigitNumString(joinTime.month)}-${convertDigitNumString(joinTime.day)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
@@ -208,15 +242,7 @@ class const UserDialogRelationBar({
       '${covertDisplayRecordTime(latestTimelineCreatedAt)} 来过' :
       '';
 
-    final String joinedText =
-      (userInformation?.joinedAtTimeStamp ?? 0) > 0 ?
-      (() {
-        final DateTime joinTime = DateTime.fromMillisecondsSinceEpoch(
-          userInformation!.joinedAtTimeStamp! * 1000,
-        );
-        return '加入于 ${joinTime.year}-${convertDigitNumString(joinTime.month)}-${convertDigitNumString(joinTime.day)}';
-      })() :
-      '';
+    final String joinedText = formatJoinedText(userInformation?.joinedAtTimeStamp);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,9 +293,10 @@ class const UserDialogRelationBar({
                     title: '发送好友请求',
                     content: '确定对用户 ${userInformation?.getName()} 发送好友请求吗?',
                     confirmAction: () async {
+                      final Color snackColor = getCurrentThemeColor(context);
                       void invokeAsyncSnacker(String message) => showRequestSnackBar(
                         message: message,
-                        backgroundColor: getCurrentThemeColor(context),
+                        backgroundColor: snackColor,
                       );
 
                       final bool status = await accountModel.userRelationAction(
@@ -315,11 +342,15 @@ class const UserDialogRelationBar({
                     title: '拉黑用户',
                     content: '确定拉入用户 ${userInformation?.getName()} 进黑名单吗?',
                     confirmAction: () async {
-                      void invokeAsyncToaster(String message) => fadeToaster(
-                        color: getCurrentThemeColor(context),
-                        context: context,
-                        message: message,
-                      );
+                      final Color toastColor = getCurrentThemeColor(context);
+                      void invokeAsyncToaster(String message) {
+                        if (!context.mounted) return;
+                        fadeToaster(
+                          color: toastColor,
+                          context: context,
+                          message: message,
+                        );
+                      }
 
                       final bool result = await accountModel.userRelationAction(
                         userInformation?.userName,
@@ -411,28 +442,28 @@ class const UserDialogStatsBar({
   required final List<int> statCounts,
   required final bool isLandscape,
 }) extends StatelessWidget {
+  static Color resolveStatColor(AppSurfacePalette palette, StarType starType, int count) {
+    if (count <= 0) return palette.textTertiary;
+    switch (starType) {
+      case StarType.want:
+        return palette.amberFg;
+      case StarType.watched:
+        return palette.accent;
+      case StarType.watching:
+        return palette.machaFg;
+      case StarType.delay:
+        return palette.textSecondary;
+      case StarType.deprecated:
+        return palette.rubyFg;
+      case StarType.none:
+        return palette.textTertiary;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final int starTypeCount = StarType.values.length - 1;
-
-    Color resolveStatColor(StarType starType, int count) {
-      if (count <= 0) return palette.textTertiary;
-      switch (starType) {
-        case StarType.want:
-          return palette.amberFg;
-        case StarType.watched:
-          return palette.accent;
-        case StarType.watching:
-          return palette.machaFg;
-        case StarType.delay:
-          return palette.textSecondary;
-        case StarType.deprecated:
-          return palette.rubyFg;
-        case StarType.none:
-          return palette.textTertiary;
-      }
-    }
 
     return Container(
       width: double.infinity,
@@ -456,6 +487,7 @@ class const UserDialogStatsBar({
                       fontSize: isLandscape ? AppFontSize.s17 : AppFontSize.s16,
                       fontWeight: FontWeight.bold,
                       color: resolveStatColor(
+                        palette,
                         StarType.values[index],
                         index < statCounts.length ? statCounts[index] : 0,
                       ),
@@ -482,7 +514,6 @@ class const UserDialogStatsBar({
 class const UserDialogActivityList({
   super.key,
   required final List<TimelineDetails> timelineActions,
-  required final bool isLandscape,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -527,20 +558,15 @@ class const UserDialogActivityList({
                 separatorBuilder: (_, _) => const SocialHubDivider(),
                 itemBuilder: (_, index) {
                   final TimelineDetails timeline = timelineActions[index];
-                  final parsed = splitTimelineActionAndBody(
-                    timeline,
-                    onTimelineCommentParsed: () {
-                      if (timeline.timelineID != null && timeline.commentDetails != null) {
-                        UserModel.timelineChatsData.addAll({
-                          timeline.timelineID!: timeline.commentDetails!,
-                        });
-                      }
-                    },
-                  );
+                  final parsed = splitTimelineActionAndBody(timeline);
 
                   final ({Color backgroundColor, Color foregroundColor})? badgeColors =
                     parsed.actionLabel != null ?
-                    resolveActivityBadgeColor(parsed.actionLabel!, palette) :
+                    resolveActivityBadgeColor(
+                      timeline,
+                      palette,
+                      actionLabel: parsed.actionLabel,
+                    ) :
                     null;
 
                   return Padding(

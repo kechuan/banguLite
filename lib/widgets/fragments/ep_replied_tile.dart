@@ -23,7 +23,6 @@ class const SubReplyPreviewRow({
   required final EpCommentDetails parentCommentData,
   required final int replyIndex,
   final PostCommentType? postCommentType,
-  final Color? themeColor,
   final Color? readableThemeColor,
   final int? floorHostUserID,
 }) extends StatelessWidget {
@@ -57,7 +56,6 @@ class const SubReplyPreviewRow({
       postCommentType: postCommentType,
       epCommentData: parentCommentData,
       onClickCommentIndex: replyIndex,
-      themeColor: themeColor,
       readableThemeColor: readableThemeColor,
       floorHostUserID: floorHostUserID,
       child: Padding(
@@ -107,9 +105,7 @@ class const SubReplyPreviewRow({
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: ScalableText(
-                    quoteContent.length > 48 ?
-                      '${quoteContent.substring(0, 48)}…' :
-                      quoteContent,
+                    quoteContent,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -142,9 +138,7 @@ class const EpRepliedTile({
   required final int contentID,
   required final EpCommentDetails epCommentData,
   final PostCommentType? postCommentType,
-  final Color? themeColor,
   final Color? readableThemeColor,
-  final Function(String?)? onUpdateComment,
   final int? floorHostUserID,
   final EdgeInsetsGeometry? outerPadding,
 }) extends StatelessWidget {
@@ -179,7 +173,6 @@ class const EpRepliedTile({
                 parentCommentData: epCommentData,
                 replyIndex: index + 1,
                 postCommentType: postCommentType,
-                themeColor: themeColor,
                 readableThemeColor: readableThemeColor,
                 floorHostUserID: floorHostUserID,
               ),
@@ -194,7 +187,6 @@ class const EpRepliedTile({
                 padding: const EdgeInsets.only(top: 6, bottom: 2),
                 child: ShowCommentTap(
                   contentID: contentID,
-                  themeColor: themeColor,
                   readableThemeColor: readableThemeColor,
                   postCommentType: postCommentType,
                   epCommentData: epCommentData,
@@ -223,7 +215,6 @@ class const ShowCommentTap({
   required final EpCommentDetails epCommentData,
   final int? onClickCommentIndex,
   final PostCommentType? postCommentType,
-  final Color? themeColor,
   final Color? readableThemeColor,
   final int? floorHostUserID,
 }) extends StatelessWidget {

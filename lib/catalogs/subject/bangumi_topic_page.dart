@@ -1,3 +1,4 @@
+import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/subject/bangumi_general_content_page.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/request_client.dart';
@@ -38,6 +39,23 @@ class const BangumiTopicPage({
       themeColor: themeColor,
       sourceTitle: sourceTitle,
       referPostContentID: referPostContentID,
+      resolveSourceTitle: (detail) => detail.sourceTitle,
+      resolveSourceTap: (context, detail, _) {
+        final int? subjectID =
+          (topicInfo.sourceID ?? 0) > 0 ?
+          topicInfo.sourceID :
+          (
+            topicModel.subjectID > 0 ?
+            topicModel.subjectID :
+            ((detail.sourceID ?? 0) > 0 ? detail.sourceID : null)
+          );
+        if (subjectID == null) return null;
+        return () => Navigator.pushNamed(
+          context,
+          Routes.subjectDetail,
+          arguments: {'subjectID': subjectID},
+        );
+      },
 
       loadContent: (topicID, {bool isRefresh = false}) {
         return topicModel.loadContentDetail(

@@ -23,6 +23,7 @@ import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dar
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
 import 'package:bangu_lite/widgets/components/user_information_panels.dart';
 import 'package:bangu_lite/widgets/dialogs/user_information_dialog.dart';
+import 'package:bangu_lite/widgets/fragments/comment_reaction.dart';
 import 'package:bangu_lite/widgets/fragments/ep_comment_tile.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -293,7 +294,7 @@ void main() {
     expect(find.byIcon(Icons.refresh_rounded), findsNothing);
 
     // 验证宽屏 AppBar 已移除类型标签（仅在主楼作者内容卡片中出现一次），且顶部图标尺寸已放大至 24
-    expect(find.descendant(of: find.byType(GeneralContentHeaderLandscape), matching: find.text('小组讨论')), findsNothing);
+    expect(find.descendant(of: find.byType(GeneralContentHeaderBar), matching: find.text('小组讨论')), findsNothing);
     expect(find.text('小组讨论'), findsOneWidget);
     final backIconWidget = tester.widget<Icon>(find.byIcon(Icons.arrow_back_rounded));
     final linkIconWidget = tester.widget<Icon>(find.byIcon(Icons.link_rounded));
@@ -623,5 +624,32 @@ void main() {
     expect(find.byType(GeneralContentTwoColumnLayout), findsOneWidget);
     expect(find.byType(TimelineChatActionPanel), findsNothing);
     expect(find.byIcon(Icons.link_rounded), findsOneWidget);
+  });
+
+  test('applyCommentReactionToggle adds, switches without empty ghosts, and cancels cleanly', () {
+    final Map<int, Set<String>> reactions = {
+      0: {'Alice'},
+    };
+
+    expect(
+      applyCommentReactionToggle(reactions: reactions, targetDataLike: 79, currentUserName: 'Bob'),
+      79,
+    );
+    expect(reactions[79], {'Bob'});
+
+    // Switching from 79 to 0 removes empty 79 key and adds Bob to 0
+    expect(
+      applyCommentReactionToggle(reactions: reactions, targetDataLike: 0, currentUserName: 'Bob'),
+      0,
+    );
+    expect(reactions.containsKey(79), isFalse);
+    expect(reactions[0], {'Alice', 'Bob'});
+
+    // Tapping 0 again removes Bob while keeping Alice
+    expect(
+      applyCommentReactionToggle(reactions: reactions, targetDataLike: 0, currentUserName: 'Bob'),
+      -1,
+    );
+    expect(reactions[0], {'Alice'});
   });
 }

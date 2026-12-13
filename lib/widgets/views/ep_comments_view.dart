@@ -2,19 +2,23 @@ import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/extension.dart';
-import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/fragments/ep_comment_tile.dart';
 import 'package:bangu_lite/widgets/fragments/ep_replied_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class const EpCommentView({super.key}) extends StatelessWidget {
+class const EpCommentView({
+  super.key,
+  final EpCommentDetails? commentData,
+  final EpCommentViewConfig? viewConfig,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final epCommentData = context.read<EpCommentDetails>();
-    final config = context.read<EpCommentViewConfig>();
+    final EpCommentDetails epCommentData = commentData ?? context.read<EpCommentDetails>();
+    final EpCommentViewConfig config = viewConfig ?? context.read<EpCommentViewConfig>();
 
     BangumiCommentAuthorType? authorType;
 
@@ -30,12 +34,15 @@ class const EpCommentView({super.key}) extends StatelessWidget {
     });
 
     final Color? readableThemeColor =
-      config.themeColor == null ?
-      null :
-      convertFineTuneColor(
-        config.themeColor,
-        darkMode: judgeDarknessMode(context),
-        readableMode: true,
+      config.readableThemeColor ??
+      (
+        config.themeColor == null ?
+        null :
+        convertFineTuneColor(
+          config.themeColor,
+          darkMode: AppSurfacePalette.of(context).isDark,
+          readableMode: true,
+        )
       );
 
     return Column(
@@ -46,7 +53,6 @@ class const EpCommentView({super.key}) extends StatelessWidget {
           postCommentType: config.postCommentType,
           onUpdateComment: config.onUpdateComment,
           authorType: authorType,
-          themeColor: config.themeColor,
           readableThemeColor: readableThemeColor,
         ),
 
@@ -54,9 +60,7 @@ class const EpCommentView({super.key}) extends StatelessWidget {
           contentID: config.contentID,
           epCommentData: epCommentData,
           postCommentType: config.postCommentType,
-          onUpdateComment: config.onUpdateComment,
           floorHostUserID: config.authorID,
-          themeColor: config.themeColor,
           readableThemeColor: readableThemeColor,
         ),
       ],
@@ -64,10 +68,11 @@ class const EpCommentView({super.key}) extends StatelessWidget {
   }
 }
 
-class EpCommentViewConfig({
+class const EpCommentViewConfig({
   required final int contentID,
   final PostCommentType? postCommentType,
   final Function(String?)? onUpdateComment,
   final int? authorID,
   final Color? themeColor,
+  final Color? readableThemeColor,
 });

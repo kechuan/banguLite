@@ -1,18 +1,13 @@
-import 'dart:math';
-
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
-import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
-import 'package:bangu_lite/internal/utils/extension.dart';
 import 'package:bangu_lite/internal/utils/extract.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
-import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
+import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_comment_action_button.dart';
 import 'package:bangu_lite/widgets/fragments/bangumi_user_avatar.dart';
@@ -20,7 +15,6 @@ import 'package:bangu_lite/widgets/fragments/comment_reaction.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 /// 评论作者角色微标签（楼主 / 层主 / 自己）。
 class const CommentAuthorRoleBadge({
@@ -72,7 +66,6 @@ class const EpCommentTile({
   required final int contentID,
   required final EpCommentDetails epCommentData,
   required final PostCommentType? postCommentType,
-  final Color? themeColor,
   final Color? readableThemeColor,
   final Function(String?)? onUpdateComment,
   final BangumiCommentAuthorType? authorType,
@@ -83,8 +76,7 @@ class const EpCommentTile({
 }
 
 class EpCommentTileState extends State<EpCommentTile> {
-  final GlobalKey<AnimatedListState> animatedTagsListKey = GlobalKey();
-  final ValueNotifier<int> reactDataLikeNotifier = ValueNotifier(-1);
+  final ValueNotifier<int> reactDataLikeNotifier = ValueNotifier(unExistID);
   late final ValueNotifier<bool?> expandedReplyNotifier;
 
   @override
@@ -114,62 +106,27 @@ class EpCommentTileState extends State<EpCommentTile> {
   }
 
   void handleStickerSelected(int datalikeIndex) {
-    int repeatIndex = unExistID;
+    final Map<int, Set<String>> reactions = widget.epCommentData.commentReactions ??= {};
+    final String currentUserName =
+      AccountModel.loginedUserInformations.userInformation?.getName() ?? '';
 
-    widget.epCommentData.commentReactions?.let((commentReactions) {
-      final bool isReactionExist = commentReactions.keys.every(
-        (currentDataLike) => currentDataLike == datalikeIndex,
-      );
+    final int nextSelected = applyCommentReactionToggle(
+      reactions: reactions,
+      targetDataLike: datalikeIndex,
+      currentUserName: currentUserName,
+    );
 
-      final String currentUserName =
-        AccountModel.loginedUserInformations.userInformation?.getName() ?? '';
-
-      commentReactions.entries.any((userList) {
-        if (userList.value.any((currentName) => currentName == currentUserName)) {
-          repeatIndex = userList.key;
-          return true;
-        }
-        return false;
-      });
-
-      if (!isReactionExist) {
-        if (repeatIndex != -1) {
-          commentReactions.remove(repeatIndex);
-          animatedTagsListKey.currentState?.removeItem(
-            repeatIndex == -1 ? max(0, commentReactions.length - 1) : 0,
-            (_, animation) => FadeTransition(opacity: animation, child: const SizedBox.shrink()),
-          );
-        }
-
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          animatedTagsListKey.currentState?.insertItem(
-            repeatIndex == -1 ? max(0, commentReactions.length - 1) : 0,
-            duration: const Duration(milliseconds: 300),
-          );
-        });
-      } else {
-        if (repeatIndex == datalikeIndex) {
-          commentReactions[datalikeIndex]!.remove(currentUserName);
-          reactDataLikeNotifier.value = unExistID;
-          return;
-        }
-      }
-
-      reactDataLikeNotifier.value = datalikeIndex;
-      commentReactions[datalikeIndex] = {
-        ...commentReactions[datalikeIndex] ?? {},
-        currentUserName,
-      };
-    });
+    if (reactDataLikeNotifier.value != nextSelected) {
+      reactDataLikeNotifier.value = nextSelected;
+    } else {
+      setState(() {});
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
     final Color readableColor = palette.resolveReadableColor(widget.readableThemeColor);
-    final DateTime commentStamp = DateTime.fromMillisecondsSinceEpoch(
-      (widget.epCommentData.commentTimeStamp ?? 0) * 1000,
-    );
     final bool commentBlockStatus =
       widget.epCommentData.state != null &&
       (widget.epCommentData.state?.isContentNerf() ?? true);
@@ -177,10 +134,7 @@ class EpCommentTileState extends State<EpCommentTile> {
     final bool isSelfComment =
       widget.epCommentData.userInformation?.getName() ==
       AccountModel.loginedUserInformations.userInformation?.getName();
-    final Color authorNameColor =
-      isSelfComment ?
-      getCurrentThemeColor(context) :
-      readableColor;
+    final Color authorNameColor = isSelfComment ? palette.accent : readableColor;
     final String userSign = widget.epCommentData.userInformation?.sign?.trim() ?? '';
 
     return Padding(
@@ -284,7 +238,7 @@ class EpCommentTileState extends State<EpCommentTile> {
                       ),
 
                     ScalableText(
-                      covertDisplayRecordTime(commentStamp.millisecondsSinceEpoch ~/ 1000),
+                      covertDisplayRecordTime(widget.epCommentData.commentTimeStamp ?? 0),
                       style: TextStyle(
                         fontSize: AppFontSize.s13,
                         color: readableColor.withValues(alpha: 0.65),
@@ -321,33 +275,10 @@ class EpCommentTileState extends State<EpCommentTile> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         (widget.epCommentData.comment?.isNotEmpty == true) ?
-                        SizedBox(
-                          width: double.infinity,
-                          child: Selector<IndexModel, Map<int, String>>(
-                            selector: (_, indexModel) => indexModel.userCommentMap,
-                            shouldRebuild: (previous, next) => previous != next,
-                            builder: (_, userCommentMap, _) {
-                              return AdapterBBCodeText(
-                                data: convertBangumiCommentSticker(
-                                  userCommentMap[widget.epCommentData.commentID] ??
-                                    widget.epCommentData.comment ??
-                                    '',
-                                ),
-                                stylesheet: appDefaultBBStyleSheet(
-                                  context,
-                                  selectableText: true,
-                                  fontSize: AppFontSize.s16,
-                                  textColor: palette.textPrimary,
-                                ),
-                                errorBuilder: (_, error, _) {
-                                  debugPrint(
-                                    'renderError: ${widget.epCommentData.epCommentIndex} err:$error',
-                                  );
-                                  return ScalableText('${widget.epCommentData.comment}');
-                                },
-                              );
-                            },
-                          ),
+                        CommentBodyBBCode(
+                          commentID: widget.epCommentData.commentID,
+                          fallbackBody: widget.epCommentData.comment,
+                          emptyFallback: commentBlockReasonChild,
                         ) :
                         commentBlockReasonChild!,
 
@@ -474,33 +405,15 @@ class EpCommentTileState extends State<EpCommentTile> {
                   ),
                 ),
 
-                Builder(
-                  builder: (_) {
-                    final List<String> indexParts =
-                      widget.epCommentData.epCommentIndex?.split('-') ?? const [];
-                    final int? commentIndex =
-                      indexParts.isNotEmpty ? int.tryParse(indexParts.first) : null;
-                    final int? replyIndex =
-                      indexParts.length > 1 ? int.tryParse(indexParts.last) : null;
-
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Flexible(
-                          child: CommentReaction(
-                            animatedReactionsListKey: animatedTagsListKey,
-                            themeColor: readableColor,
-                            postCommentType: widget.postCommentType,
-                            commentID: widget.epCommentData.commentID,
-                            commentIndex: commentIndex,
-                            replyIndex: replyIndex,
-                            commentReactions: widget.epCommentData.commentReactions,
-                            reactDataLikeNotifier: reactDataLikeNotifier,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: CommentReaction(
+                    themeColor: readableColor,
+                    postCommentType: widget.postCommentType,
+                    commentID: widget.epCommentData.commentID,
+                    commentReactions: widget.epCommentData.commentReactions,
+                    reactDataLikeNotifier: reactDataLikeNotifier,
+                  ),
                 ),
 
                 if (widget.epCommentData.epCommentIndex?.contains('-') == true)
