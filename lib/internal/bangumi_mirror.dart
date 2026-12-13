@@ -194,9 +194,6 @@ class BangumiHostConfig {
   static const String officialNextUrl = 'https://next.bgm.tv';
   static const String officialResourceUrl = 'https://lain.bgm.tv';
 
-  static bool isMirrorEnabled = false;
-  static String activeMirrorMode = officialMode;
-  static String activeCustomDomain = '';
   static BangumiMirrorOption? activeMirror;
 
   static bool get isUsingMirror => activeMirror != null;
@@ -225,10 +222,6 @@ class BangumiHostConfig {
     final enabled = isMirrorMode ?? false;
     final mode = (mirrorMode ?? officialMode).trim();
     final cleanedCustom = BangumiMirrorOption.cleanMirrorDomain(customDomain ?? '');
-
-    isMirrorEnabled = enabled;
-    activeMirrorMode = mode;
-    activeCustomDomain = cleanedCustom;
 
     if (!enabled) {
       activeMirror = null;
@@ -275,59 +268,38 @@ class BangumiHostConfig {
     return false;
   }
 
-  /// 判断图片链接是否属于 Bangumi 官方或镜像图床
-  static bool isBangumiResourceUrl(String url) {
-    final host = Uri.tryParse(url)?.host.toLowerCase();
-
-    if (host == null || host.isEmpty) return false;
-
-    if (host == 'lain.bgm.tv') return true;
-
-    if (activeMirror != null && host == activeMirror!.lainHost) return true;
-
-    return false;
+  static bool isKnownResourceHost(String host) {
+    final normalizedHost = host.toLowerCase();
+    if (normalizedHost == 'lain.bgm.tv' || normalizedHost == 'lain.bgm.lat') return true;
+    if (activeMirror != null && normalizedHost == activeMirror!.lainHost) return true;
+    return BangumiMirrorOption.defaultMirrors.any((mirror) => mirror.lainHost == normalizedHost);
   }
 
-  /// 将旧缓存或官方返回的 lain 图床链接切换到当前激活的官方/镜像图床域名
-  static String rewriteResourceUrl(String url) {
+  static String replaceResourceHost(String url, String targetBaseUrl) {
     if (url.isEmpty) return url;
 
     final uri = Uri.tryParse(url);
     if (uri == null || uri.host.isEmpty) return url;
+    if (!isKnownResourceHost(uri.host)) return url;
 
-    final host = uri.host.toLowerCase();
-    final isKnownLainHost = host == 'lain.bgm.tv' ||
-      host == 'lain.bgm.lat' ||
-      (activeMirror != null && host == activeMirror!.lainHost);
-
-    if (!isKnownLainHost) return url;
-
-    final targetUri = Uri.parse(resourceBaseUrl);
-    if (host == targetUri.host && uri.scheme == targetUri.scheme) return url;
+    final targetUri = Uri.parse(targetBaseUrl);
+    if (uri.host.toLowerCase() == targetUri.host && uri.scheme == targetUri.scheme) return url;
 
     return uri.replace(scheme: targetUri.scheme, host: targetUri.host).toString();
   }
 
-  /// 将镜像图床链接还原为官方 lain.bgm.tv 地址，供第三方图片中转（如 wsrv.nl / WordPress）直接回源
-  static String toOfficialResourceUrl(String url) {
-    if (url.isEmpty) return url;
-
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.host.isEmpty) return url;
-
-    final host = uri.host.toLowerCase();
-    final isKnownLainHost =
-      host == 'lain.bgm.tv' ||
-      host == 'lain.bgm.lat' ||
-      (activeMirror != null && host == activeMirror!.lainHost);
-
-    if (!isKnownLainHost) return url;
-
-    final officialUri = Uri.parse(officialResourceUrl);
-    if (host == officialUri.host && uri.scheme == officialUri.scheme) return url;
-
-    return uri.replace(scheme: officialUri.scheme, host: officialUri.host).toString();
+  /// 判断图片链接是否属于 Bangumi 官方或镜像图床
+  static bool isBangumiResourceUrl(String url) {
+    final host = Uri.tryParse(url)?.host;
+    if (host == null || host.isEmpty) return false;
+    return isKnownResourceHost(host);
   }
+
+  /// 将旧缓存或官方返回的 lain 图床链接切换到当前激活的官方/镜像图床域名
+  static String rewriteResourceUrl(String url) => replaceResourceHost(url, resourceBaseUrl);
+
+  /// 将镜像图床链接还原为官方 lain.bgm.tv 地址，供第三方图片中转（如 wsrv.nl / WordPress）直接回源
+  static String toOfficialResourceUrl(String url) => replaceResourceHost(url, officialResourceUrl);
 
   /// 兼容站内链接解析：无论当前是否启用镜像站，官方域名与镜像域名都能被路由识别
   static String convertToActiveWebLink(String link) {

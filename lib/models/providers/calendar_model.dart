@@ -35,6 +35,8 @@ class CalendarModel extends ChangeNotifier {
   SeasonType selectedSeason = getSeasonRange(DateTime.now().month, currentTime: true);
 
   Future<void>? loadingCalendarFuture;
+  CancelToken? activeCancelToken;
+  int requestEpoch = 0;
   bool lastLoadTimedOut = false;
   bool hasShownNetworkGuideDialog = false;
 
@@ -55,9 +57,20 @@ class CalendarModel extends ChangeNotifier {
   }
 
   Future<void> reloadCalendar({Future<List<BangumiDetails>> Function()? switchCalendar}) {
+    if (activeCancelToken != null && !activeCancelToken!.isCancelled) {
+      activeCancelToken!.cancel('calendar reloaded');
+    }
     loadingCalendarFuture = null;
 
     return loadCalendar(switchCalendar: switchCalendar);
+  }
+
+  @override
+  void dispose() {
+    if (activeCancelToken != null && !activeCancelToken!.isCancelled) {
+      activeCancelToken!.cancel('calendar model disposed');
+    }
+    super.dispose();
   }
 
   Future<void> loadCalendar({Future<List<BangumiDetails>> Function()? switchCalendar}) {
@@ -84,26 +97,39 @@ class CalendarModel extends ChangeNotifier {
   Future<void> requestCalendarData({Future<List<BangumiDetails>> Function()? switchCalendar}) async {
     debugPrint("timestamp: ${DateTime.now()} calendar start");
 
+    final int currentEpoch = ++requestEpoch;
     lastLoadTimedOut = false;
     final cancelToken = CancelToken();
+    activeCancelToken = cancelToken;
     final Duration effectiveTimeout = resolveLoadTimeout();
     Response<dynamic>? response;
 
     try {
       if (switchCalendar != null) {
         final detailsList = await switchCalendar().timeout(effectiveTimeout);
+        if (currentEpoch != requestEpoch) return;
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
         calendarBangumis = searchDataAdapter(detailsList);
       }
 
       else {
-        response = await HttpApiClient.client
-          .get(
+        final requestOptions = Options(
+          method: 'GET',
+          sendTimeout: effectiveTimeout,
+          receiveTimeout: effectiveTimeout,
+        )
+          .compose(
+            HttpApiClient.client.options,
             BangumiAPIUrls.calendar,
             cancelToken: cancelToken,
           )
+          .copyWith(connectTimeout: effectiveTimeout);
+
+        response = await HttpApiClient.client
+          .fetch<dynamic>(requestOptions)
           .timeout(effectiveTimeout);
+        if (currentEpoch != requestEpoch) return;
         debugPrint("timestamp: ${DateTime.now()} calendar get");
 
         calendarBangumis = loadCalendarData(response, animeFilter: true);
@@ -119,6 +145,8 @@ class CalendarModel extends ChangeNotifier {
       if (!cancelToken.isCancelled && e is TimeoutException) {
         cancelToken.cancel('calendar load timeout');
       }
+
+      if (currentEpoch != requestEpoch) return;
 
       lastLoadTimedOut = isTimeoutError(e);
       loadingCalendarFuture = null;

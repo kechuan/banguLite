@@ -2,7 +2,6 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:bangu_lite/internal/utils/const.dart';
-import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -62,17 +61,42 @@ class const AppSurfacePalette({
   /// 比 canvas 更轻柔的内嵌表面色（用于帖子条目、楼中楼容器、用户弹窗统计条与动态列表）。
   Color get postInset => Color.lerp(surface, canvas, isDark ? 0.55 : 0.45)!;
 
+  /// 禁用态文字与图标色（未登录筛选项、不可点选项等）。
+  Color get textDisabled => textTertiary.withValues(alpha: isDark ? 0.55 : 0.60);
+
   /// 统一解析用于昵称、@ID、签名、楼层号和时间戳的可读主题色。
   Color resolveReadableColor(Color? overrideColor) => overrideColor ?? accent;
 
-  factory AppSurfacePalette.of(BuildContext context, {bool listen = true}) {
-    // Theme.of(context) 已订阅 MainApp 顶层 Selector 对 (主题色, 深浅色, 纯黑模式) 的变更，
-    // 这里直接通过 read 读取配置，既能实时响应切换，又避免在嵌套 builder 中触发 context.select 断言。
-    final bool isDark =
-      listen ?
-      Theme.of(context).brightness == Brightness.dark :
-      judgeDarknessMode(context);
+  static final Map<(int, bool, bool), AppSurfacePalette> _paletteCache = {};
 
+  static ({Color foregroundColor, Color backgroundColor}) resolvePresetColors(
+    AppThemeColor preset, {
+    required bool isDark,
+  }) {
+    switch (preset) {
+      case AppThemeColor.sea:
+        return isDark ?
+          (foregroundColor: const Color(0xFF7CC8F8), backgroundColor: const Color(0xFF183047)) :
+          (foregroundColor: const Color(0xFF2B8BD4), backgroundColor: const Color(0xFFE7F4FD));
+      case AppThemeColor.macha:
+        return isDark ?
+          (foregroundColor: const Color(0xFF6EE7A0), backgroundColor: const Color(0xFF173024)) :
+          (foregroundColor: const Color(0xFF1E6B3A), backgroundColor: const Color(0xFFE6F5E9));
+      case AppThemeColor.ruby:
+        return isDark ?
+          (foregroundColor: const Color(0xFFF48BA0), backgroundColor: const Color(0xFF361B25)) :
+          (foregroundColor: const Color(0xFFC94860), backgroundColor: const Color(0xFFFDECEF));
+      case AppThemeColor.ice:
+        return isDark ?
+          (foregroundColor: const Color(0xFF7CE6F5), backgroundColor: const Color(0xFF14353D)) :
+          (foregroundColor: const Color(0xFF0E8FA3), backgroundColor: const Color(0xFFE3F9FC));
+    }
+  }
+
+  factory AppSurfacePalette.of(BuildContext context) {
+    // Theme.brightnessOf 已订阅 MainApp 顶层 Selector 对 (主题色, 深浅色, 纯黑模式) 的变更，
+    // 结合 (seedColor, isDark, pureDark) 静态缓存避免每个叶节点 build 重复运行 ColorScheme.fromSeed。
+    final bool isDark = Theme.brightnessOf(context) == Brightness.dark;
     final config = context.read<IndexModel>().userConfig;
     final Color seedColor =
       (
@@ -83,6 +107,28 @@ class const AppSurfacePalette({
       (config.currentThemeColor ?? AppThemeColor.ruby).color;
     final bool pureDark = isDark && config.isPureDarkMode == true;
 
+    final cacheKey = (seedColor.toARGB32(), isDark, pureDark);
+    final cached = _paletteCache[cacheKey];
+    if (cached != null) return cached;
+
+    if (_paletteCache.length >= 16) {
+      _paletteCache.clear();
+    }
+
+    final palette = _buildPalette(
+      seedColor: seedColor,
+      isDark: isDark,
+      pureDark: pureDark,
+    );
+    _paletteCache[cacheKey] = palette;
+    return palette;
+  }
+
+  static AppSurfacePalette _buildPalette({
+    required Color seedColor,
+    required bool isDark,
+    required bool pureDark,
+  }) {
     final ColorScheme seedColorScheme = ColorScheme.fromSeed(
       seedColor: seedColor,
       brightness: isDark ? Brightness.dark : Brightness.light,
@@ -93,6 +139,10 @@ class const AppSurfacePalette({
       isDark: isDark,
       surface: seedColorScheme.surface,
     );
+
+    final machaColors = resolvePresetColors(AppThemeColor.macha, isDark: isDark);
+    final rubyColors = resolvePresetColors(AppThemeColor.ruby, isDark: isDark);
+    final seaColors = resolvePresetColors(AppThemeColor.sea, isDark: isDark);
 
     // 1 级背景色（页底与内嵌卡片）：对齐设置页主题染色深度，浅色基于 M3 secondaryContainer 柔和着染
     final Color canvas =
@@ -176,12 +226,12 @@ class const AppSurfacePalette({
       textTertiary: textTertiary,
       accent: accent,
       accentSoft: accentSoft,
-      machaSoft: isDark ? const Color(0xFF173024) : const Color(0xFFE6F5E9),
-      machaFg: isDark ? const Color(0xFF6EE7A0) : const Color(0xFF1E6B3A),
-      rubySoft: isDark ? const Color(0xFF361B25) : const Color(0xFFFDECEF),
-      rubyFg: isDark ? const Color(0xFFF48BA0) : const Color(0xFFC94860),
-      seaSoft: isDark ? const Color(0xFF183047) : const Color(0xFFE7F4FD),
-      seaFg: isDark ? const Color(0xFF7CC8F8) : const Color(0xFF2B8BD4),
+      machaSoft: machaColors.backgroundColor,
+      machaFg: machaColors.foregroundColor,
+      rubySoft: rubyColors.backgroundColor,
+      rubyFg: rubyColors.foregroundColor,
+      seaSoft: seaColors.backgroundColor,
+      seaFg: seaColors.foregroundColor,
       amberSoft: isDark ? const Color(0xFF362A14) : const Color(0xFFFEF3C7),
       amberFg: isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
       onAccent: isDark ? const Color(0xFF0E1924) : Colors.white,
@@ -318,28 +368,11 @@ class const AppSurfacePalette({
     required bool isDark,
     required Color surface,
   }) {
-    if (seedColor == AppThemeColor.sea.color) {
-      return isDark ?
-        (const Color(0xFF7CC8F8), const Color(0xFF183047)) :
-        (const Color(0xFF2B8BD4), const Color(0xFFE7F4FD));
-    }
-
-    if (seedColor == AppThemeColor.macha.color) {
-      return isDark ?
-        (const Color(0xFF6EE7A0), const Color(0xFF173324)) :
-        (const Color(0xFF2E8B57), const Color(0xFFE5F5EB));
-    }
-
-    if (seedColor == AppThemeColor.ruby.color) {
-      return isDark ?
-        (const Color(0xFFF48BA0), const Color(0xFF3B1C26)) :
-        (const Color(0xFFD64E67), const Color(0xFFFDECEF));
-    }
-
-    if (seedColor == AppThemeColor.ice.color) {
-      return isDark ?
-        (const Color(0xFF7CE6F5), const Color(0xFF14353D)) :
-        (const Color(0xFF0E8FA3), const Color(0xFFE3F9FC));
+    for (final preset in AppThemeColor.values) {
+      if (seedColor == preset.color) {
+        final pair = resolvePresetColors(preset, isDark: isDark);
+        return (pair.foregroundColor, pair.backgroundColor);
+      }
     }
 
     final hsl = HSLColor.fromColor(seedColor);
@@ -402,7 +435,6 @@ class const AppSurfaceCard({
   final Color? color,
   final Color? borderColor,
   final bool elevated = false,
-  final bool cardElevation = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -410,13 +442,10 @@ class const AppSurfaceCard({
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color ?? (cardElevation ? palette.cardSurface : palette.surface),
+        color: color ?? palette.surface,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: borderColor ?? palette.border),
-        boxShadow:
-          cardElevation ?
-          palette.cardShadow :
-          (elevated ? palette.sectionShadow : null),
+        boxShadow: elevated ? palette.sectionShadow : null,
       ),
       child: Padding(padding: padding, child: child),
     );

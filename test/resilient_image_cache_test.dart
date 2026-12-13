@@ -182,4 +182,17 @@ void main() {
     expect(response.statusCode, 404);
     expect(client.requests.length, 1);
   });
+
+  test('BangumiHostConfig recognizes lain.bgm.lat resource URL even when mirror mode is off', () {
+    BangumiHostConfig.applyConfig(isMirrorMode: false);
+
+    expect(
+      BangumiHostConfig.isBangumiResourceUrl('https://lain.bgm.lat/pic/cover/c/12/34/56.jpg'),
+      isTrue,
+    );
+    expect(
+      BangumiHostConfig.toOfficialResourceUrl('https://lain.bgm.lat/pic/cover/c/12/34/56.jpg'),
+      'https://lain.bgm.tv/pic/cover/c/12/34/56.jpg',
+    );
+  });
 }
