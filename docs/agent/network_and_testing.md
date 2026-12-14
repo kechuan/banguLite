@@ -41,5 +41,12 @@
    - `test/resilient_image_cache_test.dart`
 3. **实时调试与热重载 / 热重启注意**：
    - **优先拉取运行期现场（Turn 0）**：若独立 VS Code MCP 在线且可直接读取 Debug Console / VM Service URI，优先直连其 `ws://...`（跳过 DTD）；若仅挂载 `flutter_dart-mcp-server`，先执行 `dtd(listDtdUris)` → 匹配 `banguLite` 工作区的最新 VS Code 实例 `dtd(connect)`，再调用 `get_runtime_errors` / `widget_inspector` / `vm_service`。
+   - **进程内无感 UI 自动化（仅 `kDebugMode`，Windows / Android 通用）**：[lib/internal/debug_ui_automation.dart](../../lib/internal/debug_ui_automation.dart) 注册了以下 VM Service 扩展（先用 `vm_service(callMethod, method: "getVM")` 获取 `isolateId` 后调用），全部在 Flutter 进程内部注入事件，不抢焦点、不占物理鼠标：
+     - `ext.banguLite.routes`：返回当前 `Navigator` 完整路由栈（`index` / `name` / `routeType` / `isCurrent`），1 秒定位重复入栈或弹窗状态。
+     - `ext.banguLite.viewport`：返回逻辑视口宽高、`devicePixelRatio` 与安全区内边距。
+     - `ext.banguLite.findTargets`（参数：`query?`、`limit?`）：返回当前路由栈 + 视口 + 经 `hitTestInView` 过滤后的可见可点目标（覆盖 `text`/BBCode 局部 `TextSpan`、`tooltip`、`semantics`、`toggle` 开关与值、`input` 输入框与焦点/hint，以及无文字纯交互组件如头像/菜单按钮的组件名与中心坐标）。
+     - `ext.banguLite.tap`（参数：`x` & `y` 或 `query` & `index?`，可选 `holdMs` 默认 `40`，长按可传 `650`）：合成触控点击/长按。
+     - `ext.banguLite.drag`（参数：`fromX`、`fromY`、`toX`、`toY`，可选 `steps`、`durationMs`）：合成滑动/列表滚动。
+     - `ext.banguLite.enterText`（参数：`text`，可选 `query`/`x`&`y` 自动先聚焦，可选 `submit: "true"` 触发提交）：直接向聚焦的 `EditableText` 写入文本。
    - 普通 UI/方法体改动可用 `hot_reload`。
    - 一旦重命名 `State` 类、修改 `initState` / 顶层常量或调整 Provider 结构，必须执行 **`hot_restart`**（否则易触发旧 `State` 字段查找失败），并再次调用 `get_runtime_errors` 确认零新增异常。

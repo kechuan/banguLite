@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_mirror.dart';
+import 'package:bangu_lite/internal/debug_ui_automation.dart';
 import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/lifecycle.dart';
 import 'package:bangu_lite/internal/platforms/register_windows_applink.dart';
@@ -32,6 +33,10 @@ void main() async {
 
   // path_provider 初始化需要
   WidgetsFlutterBinding.ensureInitialized();
+
+  if (kDebugMode) {
+    DebugUiAutomation.registerExtensions();
+  }
 
   await listenAPPLink();
 
@@ -170,7 +175,10 @@ class MainApp extends StatelessWidget {
                 ),
               ];
             },
-            navigatorObservers: [Lifecycle.lifecycleRouteObserver],
+            navigatorObservers: [
+              Lifecycle.lifecycleRouteObserver,
+              if (kDebugMode) DebugUiAutomation.routeTracker,
+            ],
             onGenerateRoute: (RouteSettings settings) {
 
               // 深链接auth访问时 跳过默认路由匹配，直接跳转到目标页面
