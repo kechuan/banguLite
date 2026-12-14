@@ -23,6 +23,10 @@ jobs:
       - name: Create PUB_CACHE Directory
         run: mkdir "D:/flutter-pub"
 
+      # 安装unzip
+      - name: install unzip for windows prevent cached issue
+        run: choco install -y unzip
+
       - name: Setup Flutter
         #v2.x
         uses: subosito/flutter-action@fd55f4c5af5b953cc57a2be44cb082c8f6635e8e
