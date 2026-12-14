@@ -418,6 +418,7 @@ class const TimelineCompactFilterBar({
                   activeForegroundColor: palette.seaFg,
                   items: BangumiSurfGroupType.values,
                   selectedValue: isLoggedIn ? groupType : BangumiSurfGroupType.all,
+                  onTap: () => onSelectCategory(BangumiSurfTimelineType.group.index),
                   itemLabelBuilder: (item) => item.typeName,
                   isOptionDisabled: (item) => !isLoggedIn && item != BangumiSurfGroupType.all,
                   onSelected: onSelectGroupFilter,
@@ -442,11 +443,14 @@ class const TimelineCompactFilterBar({
                   items: BangumiTimelineSortType.values,
                   selectedValue: isLoggedIn ? sortType : BangumiTimelineSortType.all,
                   itemLabelBuilder: (item) => item.typeName,
+                  onTap: () => onSelectCategory(BangumiSurfTimelineType.timeline.index),
                   isOptionDisabled: (item) => !isLoggedIn && item != BangumiTimelineSortType.all,
                   onSelected: onSelectTimelineFilter,
                 );
               },
             ),
+          
+          
           ],
         );
       },
@@ -464,27 +468,15 @@ class const TimelineFilterTabPill({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final palette = AppSurfacePalette.of(context);
 
-    return Material(
-      color: active ? activeBackgroundColor : Colors.transparent,
-      borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: PaddingH12V6,
-          child: ScalableText(
-            label,
-            style: TextStyle(
-              fontSize: AppFontSize.s13,
-              fontWeight: active ? FontWeight.bold : null,
-              color: active ? activeForegroundColor : palette.textSecondary,
-            ),
-          ),
-        ),
-      ),
+    return TimelineFilterPopupPill(
+      label: label,
+      active: active,
+      activeBackgroundColor: activeBackgroundColor,
+      activeForegroundColor: activeForegroundColor,
+      onTap: onTap,
     );
+
   }
 }
 
@@ -494,10 +486,12 @@ class const TimelineFilterPopupPill<T>({
   required final bool active,
   required final Color activeBackgroundColor,
   required final Color activeForegroundColor,
-  required final List<T> items,
-  required final T selectedValue,
-  required final String Function(T) itemLabelBuilder,
-  required final ValueChanged<T> onSelected,
+  required final VoidCallback onTap,
+
+  final List<T>? items,
+  final T? selectedValue,
+  final String Function(T)? itemLabelBuilder,
+  final ValueChanged<T>? onSelected,
   final bool Function(T)? isOptionDisabled,
 }) extends StatelessWidget {
   @override
@@ -506,58 +500,66 @@ class const TimelineFilterPopupPill<T>({
     final Color foregroundColor = active ? activeForegroundColor : palette.textSecondary;
     final Color disabledTextColor = palette.textDisabled;
 
-    return PopupMenuButton<T>(
-      tooltip: label,
-      initialValue: selectedValue,
-      color: palette.surface,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kSocialHubRadiusMd),
-        side: BorderSide(color: palette.border),
-      ),
-      onSelected: onSelected,
-      itemBuilder: (_) => items.map((item) {
-        final bool disabled = isOptionDisabled?.call(item) ?? false;
-        final bool isCurrent = !disabled && item == selectedValue;
-        return PopupMenuItem<T>(
-          value: item,
-          enabled: !disabled,
-          child: ScalableText(
-            itemLabelBuilder(item),
-            style: TextStyle(
-              fontSize: AppFontSize.s14,
-              fontWeight: isCurrent ? FontWeight.bold : null,
-              color:
-                disabled ?
-                disabledTextColor :
-                (isCurrent ? activeForegroundColor : palette.textPrimary),
-            ),
-          ),
-        );
-      }).toList(),
-      child: Container(
-        padding: PaddingH12V6,
-        decoration: BoxDecoration(
-          color: active ? activeBackgroundColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 2,
-          children: [
-            ScalableText(
-              label,
-              style: TextStyle(
-                fontSize: AppFontSize.s13,
-                fontWeight: active ? FontWeight.bold : null,
-                color: foregroundColor,
+    return Material(
+      color: active ? activeBackgroundColor : Colors.transparent,
+      borderRadius: BorderRadius.circular(kSocialHubRadiusPill),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: PaddingH12V6,
+          
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 2,
+            children: [
+        
+              ScalableText(
+                label,
+                style: TextStyle(
+                  fontSize: AppFontSize.s13,
+                  fontWeight: active ? FontWeight.bold : null,
+                  color: foregroundColor,
+                ),
               ),
-            ),
 
-            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: foregroundColor),
-          ],
+              if(items != null)
+              PopupMenuButton<T>(
+                initialValue: selectedValue,
+                color: palette.surface,
+                surfaceTintColor: Colors.transparent,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(kSocialHubRadiusMd),
+                  side: BorderSide(color: palette.border),
+                ),
+                onSelected: onSelected,
+                itemBuilder: (_) => items!.map((item) {
+                  final bool disabled = isOptionDisabled?.call(item) ?? false;
+                  final bool isCurrent = !disabled && item == selectedValue;
+                  return PopupMenuItem<T>(
+                    value: item,
+                    enabled: !disabled,
+                    child: ScalableText(
+                      itemLabelBuilder!(item),
+                      style: TextStyle(
+                        fontSize: AppFontSize.s14,
+                        fontWeight: isCurrent ? FontWeight.bold : null,
+                        color:
+                          disabled ?
+                          disabledTextColor :
+                          (isCurrent ? activeForegroundColor : palette.textPrimary),
+                      ),
+                    ),
+                  );
+                }).toList(),
+                    
+                child: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: foregroundColor)
+              ),
+            ],
+          ),
         ),
       ),
     );
+
   }
 }
