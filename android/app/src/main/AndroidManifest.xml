@@ -44,6 +44,12 @@
                  while the Flutter UI initializes. After that, this theme continues
                  to determine the Window background behind the Flutter UI. -->
 
+            <!-- 由 app_links 统一接管深链，避免 Flutter 默认路由分发重复解析并抛出 onUnknownRoute 异常 -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+            />
+
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"

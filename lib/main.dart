@@ -152,6 +152,24 @@ class MainApp extends StatelessWidget {
             themeMode: currentRecord.$2,
 
             initialRoute: Routes.index,
+            onGenerateInitialRoutes: (String initialRouteName) {
+              final String resolvedInitialRoute =
+                (
+                  initialRouteName.isEmpty ||
+                  initialRouteName == Navigator.defaultRouteName ||
+                  initialRouteName.contains('bgm_login') ||
+                  initialRouteName.contains('turnstile')
+                ) ?
+                Routes.index :
+                initialRouteName;
+
+              return [
+                onGenerateRoute(
+                  settings: RouteSettings(name: resolvedInitialRoute),
+                  getRouteSettings: getRouteSettings,
+                ),
+              ];
+            },
             navigatorObservers: [Lifecycle.lifecycleRouteObserver],
             onGenerateRoute: (RouteSettings settings) {
 

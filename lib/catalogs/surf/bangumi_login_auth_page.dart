@@ -337,7 +337,14 @@ class const BangumiAuthActionSection({
         ),
         onPressed: () {
           if (loginStatus == LoginStatus.logined) {
-            Navigator.popAndPushNamed(context, Routes.index);
+            if (Navigator.canPop(context)) {
+              Navigator.popUntil(
+                context,
+                (route) => route.settings.name == Routes.index || route.isFirst,
+              );
+            } else {
+              Navigator.pushReplacementNamed(context, Routes.index);
+            }
           } else {
             accountModel.loginWebAuth();
           }

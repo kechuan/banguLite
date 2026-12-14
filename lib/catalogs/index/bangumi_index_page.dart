@@ -26,6 +26,7 @@ class BangumiIndexPage extends StatefulWidget{
 }
 
 class _BangumiIndexPageState extends State<BangumiIndexPage>{
+  static final List<_BangumiIndexPageState> activeStates = [];
 
   final ValueNotifier<int> selectedPageIndexNotifier = ValueNotifier<int>(0);
   StreamSubscription<AppRouteEvent>? appRouteSubscription;
@@ -36,6 +37,7 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
   @override
   void initState() {
     super.initState();
+    activeStates.add(this);
 
     // 全局账号会话在首帧构建完成后初始化，避免在 build 阶段同步触发 AccountModel.notifyListeners()
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -44,12 +46,12 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
     });
 
     appRouteSubscription = bus.onAppRoute((event) {
-      if (!mounted) return;
+      if (!mounted || activeStates.isEmpty || activeStates.last != this) return;
       appRouteMethodListener(context, event.link, data: event.data);
     });
 
     loginRouteSubscription = bus.onLoginRoute((link) {
-      if (!mounted) return;
+      if (!mounted || activeStates.isEmpty || activeStates.last != this) return;
       appLoginMethodListener(context, link);
     });
 
@@ -86,6 +88,7 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
 
   @override
   void dispose() {
+    activeStates.remove(this);
     appRouteSubscription?.cancel();
     loginRouteSubscription?.cancel();
     selectedPageIndexNotifier.dispose();
