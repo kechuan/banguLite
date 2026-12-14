@@ -669,7 +669,7 @@ class const SortControlRow({
                               }
                             },
                             child: Padding(
-                              padding: PaddingH12V6,
+                              padding: Padding6,
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 spacing: 6,
@@ -766,7 +766,7 @@ class const SortControlRow({
                       }).toList(),
                       child: Container(
                         height: 36,
-                        padding: PaddingH12,
+                        padding: PaddingH6,
                         decoration: BoxDecoration(
                           color: palette.subtle,
                           borderRadius: BorderRadius.circular(12),

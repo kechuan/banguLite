@@ -417,9 +417,10 @@ class const SearchFilterCompactDatePill({
         border: Border.all(color: palette.border),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Expanded(
+          Flexible(
+            flex: 2,
             child: TextField(
               controller: yearController,
               keyboardType: TextInputType.number,
@@ -449,53 +450,56 @@ class const SearchFilterCompactDatePill({
             style: TextStyle(fontSize: AppFontSize.s12, color: palette.textTertiary),
           ),
 
-          PopupMenuButton<int>(
-            tooltip: '',
-            initialValue: month,
-            color: palette.surface,
-            surfaceTintColor: Colors.transparent,
-            constraints: const BoxConstraints(maxHeight: 240, minWidth: 84),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: palette.border),
-            ),
-            onSelected: onMonthSelected,
-            itemBuilder: (_) => List.generate(12, (idx) {
-              final int m = idx + 1;
-              return PopupMenuItem<int>(
-                value: m,
-                height: 36,
-                child: Text(
-                  '${convertDigitNumString(m)} 月',
-                  style: TextStyle(
-                    fontSize: AppFontSize.s14,
-                    fontWeight: m == month ? FontWeight.bold : null,
-                    color: m == month ? palette.accent : palette.textPrimary,
-                    fontFamilyFallback: convertSystemFontFamily(),
-                  ),
-                ),
-              );
-            }),
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6, top: 6, bottom: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    convertDigitNumString(month),
+          Flexible(
+            flex: 3,
+            child: PopupMenuButton<int>(
+              tooltip: '',
+              initialValue: month,
+              color: palette.surface,
+              surfaceTintColor: Colors.transparent,
+              constraints: const BoxConstraints(maxHeight: 240, minWidth: 84),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: palette.border),
+              ),
+              onSelected: onMonthSelected,
+              itemBuilder: (_) => List.generate(12, (idx) {
+                final int m = idx + 1;
+                return PopupMenuItem<int>(
+                  value: m,
+                  height: 36,
+                  child: Text(
+                    '${convertDigitNumString(m)} 月',
                     style: TextStyle(
-                      fontSize: AppFontSize.s12,
-                      color: palette.accent,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontSize: AppFontSize.s14,
+                      fontWeight: m == month ? FontWeight.bold : null,
+                      color: m == month ? palette.accent : palette.textPrimary,
+                      fontFamilyFallback: convertSystemFontFamily(),
                     ),
                   ),
-
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 18,
-                    color: palette.accent,
-                  ),
-                ],
+                );
+              }),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 6, top: 6, bottom: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      convertDigitNumString(month),
+                      style: TextStyle(
+                        fontSize: AppFontSize.s12,
+                        color: palette.accent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+            
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 18,
+                      color: palette.accent,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

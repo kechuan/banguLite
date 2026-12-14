@@ -307,7 +307,7 @@ void showSeasonDialog(
   {Future? calendarLoadFuture}
 ) {
 
-  invokeAsyncToasterExec() => fadeToaster(color: getCurrentThemeColor(context), context: context, message: "正在切换季节番剧信息");
+  invokeAsyncToasterExec() => fadeToaster(color: getCurrentThemeColor(context), context: context, message: "切换季节番剧信息 此过程会略微耗时");
 
   final calendarModel = context.read<CalendarModel>();
 
