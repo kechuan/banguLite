@@ -37,7 +37,7 @@
 
 | 主界面                            | 番剧详情                        | (本地)收藏页面                |
 | --------------------------------- | ------------------------------- | ----------------------------- |
-| ![](./images/mainPage_mobile.png) | ![](./images/detail_mobile.png) | ![](./images/star_mobile.png) |
+| ![](./images/mainPage_mobile.jpg) | ![](./images/detail_mobile.png) | ![](./images/star_mobile.jpg) |
 
 
 
