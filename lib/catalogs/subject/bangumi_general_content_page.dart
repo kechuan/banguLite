@@ -88,6 +88,9 @@ class BangumiGeneralContentViewState<
 
   int? get targetContentID => widget.subContentID ?? widget.contentInfo.id;
 
+  int get replyStartFloor =>
+    widget.postCommentType == PostCommentType.replyEpComment ? 1 : 2;
+
   bool checkContentLoading(int? contentID) {
     if (widget.isContentLoading != null) {
       return widget.isContentLoading!(widget.contentModel, contentID);
@@ -136,6 +139,10 @@ class BangumiGeneralContentViewState<
   ) {
     final sourceComments = contentDetail?.contentRepliedComment;
     if (sourceComments != null) {
+      assignOriginalCommentFloors(
+        sourceComments,
+        startFloor: replyStartFloor,
+      );
       resultFilterCommentList = filterCommentList(
         filterType,
         sourceComments,
@@ -463,6 +470,10 @@ class BangumiGeneralContentViewState<
     );
 
     if (currentEpCommentDetails != null) {
+      assignOriginalCommentFloors(
+        currentEpCommentDetails,
+        startFloor: replyStartFloor,
+      );
       resultFilterCommentList = [...currentEpCommentDetails];
 
       HistoryRecorder.recordContentVisit(
@@ -509,15 +520,19 @@ class BangumiGeneralContentViewState<
     Color? displayReadableColor,
   ) {
     final currentEpCommentDetails = resultFilterCommentList[contentCommentIndex];
-    final int uiFloorIndex =
-      (contentCommentIndex + 1) +
-      (widget.postCommentType == PostCommentType.replyEpComment ? 0 : 1);
+    if (currentEpCommentDetails.epCommentIndex == null) {
+      final List<EpCommentDetails>? sourceComments = contentDetail?.contentRepliedComment;
+      final int sourceIndex =
+        sourceComments?.indexOf(currentEpCommentDetails) ?? contentCommentIndex;
+      final int resolvedIndex = sourceIndex >= 0 ? sourceIndex : contentCommentIndex;
+      currentEpCommentDetails.epCommentIndex = '${resolvedIndex + replyStartFloor}';
+    }
 
     return Column(
       children: [
         EpCommentView(
           key: ValueKey(currentEpCommentDetails.commentID),
-          commentData: currentEpCommentDetails..epCommentIndex = '$uiFloorIndex',
+          commentData: currentEpCommentDetails,
           viewConfig: EpCommentViewConfig(
             contentID: currentEpCommentDetails.contentID ?? widget.contentInfo.id ?? 0,
             postCommentType: widget.postCommentType,
@@ -555,16 +570,13 @@ class BangumiGeneralContentViewState<
   ) {
     final D? contentDetail = widget.contentModel.contentDetailData[targetContentID] as D?;
     final int commentListCount = contentDetail?.contentRepliedComment?.length ?? 0;
-    final bool isFiltered = resultFilterCommentList.length != commentListCount;
     final int localIndex = contentCommentIndex - resultFilterCommentList.length;
 
     if (localIndex < 0 || localIndex >= userCommentMap.length) {
       return const SizedBox.shrink();
     }
 
-    final int floorOffset = widget.postCommentType == PostCommentType.replyEpComment ? 0 : 1;
-    final int newFloor =
-      (isFiltered ? commentListCount + localIndex + 1 : contentCommentIndex + 1) + floorOffset;
+    final int newFloor = commentListCount + localIndex + replyStartFloor;
 
     final int newCommentID = userCommentMap.keys.elementAt(localIndex);
     final entry = userCommentMap[newCommentID]!;

@@ -66,6 +66,25 @@ class const CommentFilter({
   }
 }
 
+/// 根据原始正序回复列表写入稳定的原始楼层号与楼中楼编号，避免倒序或筛选后楼层号被重排覆盖。
+void assignOriginalCommentFloors(
+  List<EpCommentDetails> sourceComments, {
+  int startFloor = 2,
+}) {
+  for (int i = 0; i < sourceComments.length; i++) {
+    final int floor = i + startFloor;
+    final EpCommentDetails comment = sourceComments[i];
+    comment.epCommentIndex = '$floor';
+
+    final List<EpCommentDetails>? replies = comment.repliedComment;
+    if (replies != null) {
+      for (int j = 0; j < replies.length; j++) {
+        replies[j].epCommentIndex = '$floor-${j + 1}';
+      }
+    }
+  }
+}
+
 List<EpCommentDetails> filterCommentList(
   BangumiCommentRelatedType selectFilter,
   List<EpCommentDetails>? commentListData,

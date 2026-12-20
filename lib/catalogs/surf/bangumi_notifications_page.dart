@@ -181,7 +181,7 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const ScalableText('信息通知'),
+        title: const ScalableText('消息通知'),
         actions: [
           IconButton(
             icon: const Icon(Icons.notifications_off),

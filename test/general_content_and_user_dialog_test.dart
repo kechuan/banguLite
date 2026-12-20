@@ -370,11 +370,20 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
 
-    // 切换至「只看楼主」应过滤掉非楼主回复（探索党）
+    // 切换至「倒序浏览」应保留原楼层号（#3 排在 #2 之前，而非重排为 #2）
+    await tester.tap(find.text('倒序浏览'));
+    await tester.pumpAndSettle();
+    expect(find.text('当前：倒序浏览'), findsOneWidget);
+    final floor3Rect = tester.getRect(find.text('#3'));
+    final floor2Rect = tester.getRect(find.text('#2'));
+    expect(floor3Rect.top, lessThan(floor2Rect.top));
+
+    // 切换至「只看楼主」应过滤掉非楼主回复（探索党）并保留原楼层号 #2
     await tester.tap(find.text('只看楼主'));
     await tester.pumpAndSettle();
     expect(find.text('探索党'), findsNothing);
     expect(find.text('当前：只看楼主'), findsOneWidget);
+    expect(find.text('#2'), findsOneWidget);
 
     // 点击「查看 TA 的用户卡片 ›」弹出 UserInformationDialog
     await tester.tap(find.text('查看 TA 的用户卡片 ›'));

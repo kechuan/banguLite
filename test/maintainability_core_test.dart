@@ -6,6 +6,7 @@ import 'package:bangu_lite/catalogs/index/bangumi_star_page.dart';
 import 'package:bangu_lite/catalogs/surf/bangumi_notifications_page.dart';
 import 'package:bangu_lite/delegates/star_sort_strategy.dart';
 import 'package:bangu_lite/hive/hive_registrar.g.dart';
+import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
 import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/hive.dart';
@@ -13,6 +14,7 @@ import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/services/image_storage_service.dart';
 import 'package:bangu_lite/models/informations/local/sort_filter_query.dart';
 import 'package:bangu_lite/models/informations/local/star_details.dart';
+import 'package:bangu_lite/models/informations/subjects/comment_details.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_notification_details.dart';
@@ -20,6 +22,7 @@ import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
 import 'package:bangu_lite/widgets/components/history_page_panels.dart';
+import 'package:bangu_lite/widgets/fragments/comment_filter.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -399,6 +402,35 @@ void main() {
       ];
 
       expect(computeHistoryShowTimeFlags(items), [true, false, true]);
+    });
+
+    test('assignOriginalCommentFloors preserves floor and sub-reply numbers across reverse and author filters', () {
+      final subA = EpCommentDetails()..commentID = 101;
+      final subB = EpCommentDetails()..commentID = 102;
+      final c1 = EpCommentDetails()
+        ..commentID = 1
+        ..userInformation = (UserInformation()..userID = 10);
+      final c2 = EpCommentDetails()
+        ..commentID = 2
+        ..userInformation = (UserInformation()..userID = 20)
+        ..repliedComment = [subA, subB];
+      final c3 = EpCommentDetails()
+        ..commentID = 3
+        ..userInformation = (UserInformation()..userID = 10);
+
+      final List<EpCommentDetails> source = [c1, c2, c3];
+      assignOriginalCommentFloors(source, startFloor: 2);
+
+      final reversed = filterCommentList(BangumiCommentRelatedType.reversed, source);
+      expect(reversed.map((e) => e.epCommentIndex).toList(), ['4', '3', '2']);
+      expect(c2.repliedComment!.map((e) => e.epCommentIndex).toList(), ['3-1', '3-2']);
+
+      final authorOnly = filterCommentList(
+        BangumiCommentRelatedType.author,
+        source,
+        referID: 10,
+      );
+      expect(authorOnly.map((e) => e.epCommentIndex).toList(), ['2', '4']);
     });
   });
 }

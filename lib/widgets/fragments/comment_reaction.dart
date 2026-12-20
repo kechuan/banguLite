@@ -144,7 +144,10 @@ class CommentReactionState extends State<CommentReaction> {
       setState(() {});
     }
 
-    showFeedback('贴条成功', requestStatus: true);
+    showFeedback(
+      isReactedByMe ? '已取消贴条' : '贴条成功',
+      requestStatus: true,
+    );
   }
 
   @override
