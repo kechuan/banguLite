@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
@@ -11,34 +12,54 @@ class const BangumiRankBox({
   required final BangumiDetails bangumiDetails,
   required final BoxConstraints constraint,
 }) extends StatefulWidget {
-
   @override
   State<BangumiRankBox> createState() => _BangumiRankBoxState();
 }
 
 class _BangumiRankBoxState extends State<BangumiRankBox> {
+  final ValueNotifier<bool> scoreUpdateNotifier = ValueNotifier<bool>(false);
+  Timer? revealTimer;
 
-  final scoreUpdateNotifier = ValueNotifier(false);
-
-  //延迟输入 以观察到动画
+  // 延迟输入以观察到动画
   @override
   void initState() {
-    Future.delayed(const Duration(milliseconds: 300), () {
+    super.initState();
+    revealTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
       scoreUpdateNotifier.value = true;
     });
-    super.initState();
+  }
+
+  @override
+  void dispose() {
+    revealTimer?.cancel();
+    scoreUpdateNotifier.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final BangumiRating rating = widget.bangumiDetails.rating;
+    final double score = rating.score;
+    final int rank = rating.rank;
+    final int totalVotes = rating.total;
+    final List<int> countValues = [
+      for (int i = 1; i <= 10; i++) rating.count['$i'] ?? 0,
+    ];
+    final String stdText =
+      totalVotes > 0 ?
+      convertRankBoxStandardDiffusion(totalVotes, countValues, score) :
+      '0.000';
+    final bool isDark = judgeDarknessMode(context);
+    final int redChannel = (255 - (255 * (score / 10)).toInt()).clamp(0, 255);
+    final int greenChannel = (255 * (score / 10).toInt()).clamp(0, 255);
+
     return Container(
       height: 150,
       width: widget.constraint.maxWidth,
       decoration: BoxDecoration(
-
         borderRadius: BorderRadius.circular(12),
-        color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.4)
-
+        color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.4),
       ),
       child: Center(
         child: Theme(
@@ -61,60 +82,51 @@ class _BangumiRankBoxState extends State<BangumiRankBox> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-
                           Row(
                             spacing: 12,
-
                             children: [
-
                               ScalableText(
-                                "${widget.bangumiDetails.ratingList["score"]?.toDouble()}",
+                                "$score",
                                 style: TextStyle(
-                                  color: judgeDarknessMode(context) ? Colors.white : Color.fromRGBO(255 - (255 * ((widget.bangumiDetails.ratingList["score"] ?? 0) / 10)).toInt(), (255 * (((widget.bangumiDetails.ratingList["score"] as num)) / 10).toInt()), 0, 1),
+                                  color:
+                                    isDark ?
+                                    Colors.white :
+                                    Color.fromRGBO(redChannel, greenChannel, 0, 1),
                                   fontWeight: FontWeight.bold,
-                                  decoration: widget.bangumiDetails.ratingList["rank"] != 0 ? null : TextDecoration.lineThrough,
+                                  decoration: rank != 0 ? null : TextDecoration.lineThrough,
                                   decorationThickness: 5,
                                   decorationColor: Theme.of(context).scaffoldBackgroundColor,
-
-                                )
+                                ),
                               ),
 
-                              ScalableText(convertScoreRank(widget.bangumiDetails.ratingList["score"]?.toDouble()), style: const TextStyle()),
-
+                              ScalableText(
+                                convertScoreRank(score),
+                                style: const TextStyle(),
+                              ),
                             ],
                           ),
 
                           Padding(
                             padding: const EdgeInsets.only(left: 6),
-                            child: ScalableText(widget.bangumiDetails.ratingList["rank"] != 0 ? 'Rank ${convertSubjectType(widget.bangumiDetails.type)} #${widget.bangumiDetails.ratingList["rank"]}' : "Rank ${convertSubjectType(widget.bangumiDetails.type)} #-"),
+                            child: ScalableText(
+                              rank != 0 ?
+                                'Rank ${convertSubjectType(widget.bangumiDetails.type)} #$rank' :
+                                "Rank ${convertSubjectType(widget.bangumiDetails.type)} #-",
+                            ),
                           ),
-
                         ],
                       ),
 
-                      Builder(
-                        builder: (_) {
-                          final ratingList = widget.bangumiDetails.ratingList;
-                          final int totalVotes = (ratingList["total"] as num?)?.toInt() ?? 0;
-                          final Map? countMap = ratingList["count"] as Map?;
-                          final List<dynamic> countValues = countMap?.values.toList() ?? const [];
-                          final num score = (ratingList["score"] as num?) ?? 0;
-                          final String stdText =
-                            (totalVotes > 0 && countValues.isNotEmpty) ?
-                            convertRankBoxStandardDiffusion(totalVotes, countValues, score) :
-                            '0.000';
-
-                          return Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              ScalableText("标准差 $stdText"),
-
-                              ScalableText("$totalVotes vote(s)", style: const TextStyle(color: Colors.grey)),
-                            ],
-                          );
-                        }
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          ScalableText("标准差 $stdText"),
+                          ScalableText(
+                            "$totalVotes vote(s)",
+                            style: const TextStyle(color: Colors.grey),
+                          ),
+                        ],
                       ),
-
                     ],
                   ),
                 ),
@@ -125,12 +137,10 @@ class _BangumiRankBoxState extends State<BangumiRankBox> {
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: 10,
-                  itemExtent: (widget.constraint.maxWidth / 10),
-                  physics: const NeverScrollableScrollPhysics(), //禁止用户滑动进度条
+                  itemExtent: widget.constraint.maxWidth / 10,
+                  physics: const NeverScrollableScrollPhysics(),
                   itemBuilder: (_, index) {
-                    final num totalVotes = (widget.bangumiDetails.ratingList["total"] as num?) ?? 0;
-                    final Map? countMap = widget.bangumiDetails.ratingList["count"] as Map?;
-                    final num scoreVotes = (countMap?["${index + 1}"] as num?) ?? 0;
+                    final int scoreVotes = rating.count['${index + 1}'] ?? 0;
                     final double currentRankRatio =
                       totalVotes > 0 ? scoreVotes / totalVotes : 0;
 
@@ -142,32 +152,30 @@ class _BangumiRankBoxState extends State<BangumiRankBox> {
                         padding: PaddingH6,
                         child: Stack(
                           alignment: Alignment.bottomCenter,
-
                           children: [
-
-                            ValueListenableBuilder(
+                            ValueListenableBuilder<bool>(
                               valueListenable: scoreUpdateNotifier,
                               builder: (_, updateFlag, _) {
                                 return AnimatedContainer(
-                                  duration: const Duration(milliseconds: 300), 
-                                  //理论上最大值应该是200 毕竟极端值 1:1 但不想顶到上方的Score区域
-                                  height: updateFlag ? (150 * currentRankRatio).clamp(0, 90).toDouble() : 0, 
+                                  duration: const Duration(milliseconds: 300),
+                                  height: updateFlag ? (150 * currentRankRatio).clamp(0, 90).toDouble() : 0,
                                   color: Theme.of(context).scaffoldBackgroundColor,
                                 );
-                              }
+                              },
                             ),
 
                             ScalableText(
                               "${index + 1}",
-                              style: TextStyle(fontSize: 10, color: currentRankRatio > 0.2 ? Colors.white : Colors.black)
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: currentRankRatio > 0.2 ? Colors.white : Colors.black,
+                              ),
                             ),
-
                           ],
                         ),
                       ),
                     );
-
-                  }
+                  },
                 ),
               ),
             ],

@@ -31,20 +31,46 @@ class _CommentViewState extends LifecycleRouteState<CommentView> with SingleTick
 
   @override
   void initState() {
-
     super.initState();
 
     commentTabController = TabController(
       vsync: this,
-      length: widget.totalPageLength
+      length: widget.totalPageLength,
     );
-    
+
+    preloadInitialPages();
+  }
+
+  void preloadInitialPages() {
+    if (widget.totalPageLength <= 0 || widget.subjectID == 0) return;
+
+    final commentModel = context.read<CommentModel>();
+    unawaited(
+      Future.wait(
+        List.generate(
+          min(3, widget.totalPageLength),
+          (index) => commentModel.loadComments(pageIndex: index + 1),
+        ),
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant CommentView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.totalPageLength != widget.totalPageLength) {
+      commentTabController.dispose();
+      commentTabController = TabController(
+        vsync: this,
+        length: widget.totalPageLength,
+      );
+      preloadInitialPages();
+    }
   }
 
   @override
   void dispose() {
     commentTabController.dispose();
-    widget.commentPageController.dispose();
     super.dispose();
   }
 
@@ -54,18 +80,6 @@ class _CommentViewState extends LifecycleRouteState<CommentView> with SingleTick
     if(widget.totalPageLength == 0 || widget.subjectID == 0) return const CommentLoading();
 
     final commentModel = context.read<CommentModel>();
-
-    //数据预装载 最大期望3页
-    int loadPageCount = convertTotalCommentPage(widget.totalPageLength,10);
-
-    unawaited(
-      Future.wait(
-        List.generate(
-          min(3,loadPageCount),
-          (index) => commentModel.loadComments(pageIndex: index+1),
-        )
-      )
-    );
 
     return Theme(
       data: ThemeData(

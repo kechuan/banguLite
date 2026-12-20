@@ -43,6 +43,13 @@ class _EpSelectState extends State<EpSelect> with TickerProviderStateMixin {
   }
 
   @override
+  void dispose() {
+    epSegmentsIndexNotifier.dispose();
+    epTabController?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
 
     return NotificationListener<ScrollNotification>(
@@ -116,7 +123,10 @@ class _EpSelectState extends State<EpSelect> with TickerProviderStateMixin {
 
     //TabView
     return SizedBox(
-      height: widget.portialMode == true ? constraint.maxHeight - 80 : MediaQuery.sizeOf(context).width / 6,
+      height:
+        widget.portialMode == true ?
+        max(0.0, constraint.maxHeight - 80) :
+        MediaQuery.sizeOf(context).width / 6,
       child: ValueListenableBuilder(
         valueListenable: epSegmentsIndexNotifier,
         builder: (_, currentSegment, child) {

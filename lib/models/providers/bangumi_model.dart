@@ -15,6 +15,7 @@ class BangumiModel({
 
   Color? bangumiThemeColor;
   Color? imageColor;
+  bool isExtractingColor = false;
 
   bool isDisposed = false;
   final CancelToken requestCancelToken = CancelToken();

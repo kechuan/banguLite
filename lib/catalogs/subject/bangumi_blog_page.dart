@@ -27,6 +27,7 @@ class const BangumiBlogPage({
 
   @override
   Widget build(BuildContext context) {
+    final Color snackColor = getCurrentThemeColor(context);
 
     return BangumiGeneralContentView<ReviewModel, ReviewInfo, BlogDetails>(
       contentModel: reviewModel,
@@ -66,7 +67,7 @@ class const BangumiBlogPage({
           fallbackAction: (message) => showRequestSnackBar(
             message: message,
             requestStatus: false,
-            backgroundColor: getCurrentThemeColor(context),
+            backgroundColor: snackColor,
           ),
         );
       },

@@ -38,6 +38,23 @@ class EpModel({
 
   Color? bangumiThemeColor;
 
+  /// 根据当前缓存的剧集列表计算已放送集数。
+  int computeAiredEps({DateTime? now}) {
+    if (epsData.isEmpty || epsData[epsData.length]?.airDate == null) return 0;
+
+    final DateTime referenceTime = now ?? DateTime.now();
+    int airedCount = 0;
+
+    for (final EpsInfo currentEpInfo in epsData.values) {
+      final bool isFuture =
+        convertDateTime(currentEpInfo.airDate).difference(referenceTime) >= Duration.zero;
+      if (isFuture) break;
+      airedCount += 1;
+    }
+
+    return airedCount;
+  }
+
   @override
   void notifyListeners() {
     if (isDisposed) return;

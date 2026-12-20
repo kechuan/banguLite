@@ -168,23 +168,20 @@ class _BangumiDetailPageState extends LifecycleRouteState<BangumiDetailPage> {
 
                   final double offset = notification.metrics.pixels;
 
-                  if (offset >= 60) { 
-
+                  if (offset >= 60) {
                     if (appbarTitleNotifier.value.isNotEmpty) return false;
 
                     WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
                       appbarTitleNotifier.value = bangumiModel.bangumiDetails?.name ?? "";
                     });
-                  }
-
-                  else {
-
+                  } else {
                     if (appbarTitleNotifier.value.isEmpty) return false;
 
                     WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
                       appbarTitleNotifier.value = "";
                     });
-
                   }
 
                   return false;
@@ -256,9 +253,10 @@ class _BangumiDetailPageState extends LifecycleRouteState<BangumiDetailPage> {
                                               end: Alignment.bottomCenter,
                                               colors: [
                                                 judgeDarknessMode(context) ? Colors.black : Colors.white,
-                                                judgeDarknessMode(context) ? Colors.black.withValues(alpha: 0.6) : linearColor!.withValues(alpha: 0.8),
-
-                                              ]
+                                                judgeDarknessMode(context) ?
+                                                  Colors.black.withValues(alpha: 0.6) :
+                                                  (linearColor ?? getCurrentThemeColor(context)).withValues(alpha: 0.8),
+                                              ],
                                             )
                                           ),
                                           sliver: detailChild,

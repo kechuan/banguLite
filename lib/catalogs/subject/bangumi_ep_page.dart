@@ -1,4 +1,3 @@
-
 import 'dart:math';
 
 import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
@@ -31,6 +30,12 @@ import 'package:provider/provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 
+typedef EpScrollMetrics = ({
+  double offset,
+  double startOffset,
+  double opacityDegree,
+  double commentProgress,
+});
 
 @FFRoute(name: '/subjectEp')
 class const BangumiEpPage({
@@ -39,248 +44,288 @@ class const BangumiEpPage({
   final Color? bangumiThemeColor,
   final int? referPostContentID,
 }) extends StatefulWidget {
-
   @override
   State<BangumiEpPage> createState() => _BangumiEpPageState();
 }
 
 class _BangumiEpPageState extends LifecycleRouteState<BangumiEpPage> {
-
-  Future<void>? epsInformationFuture;
-  ValueNotifier<double> offsetNotifier = ValueNotifier<double>(0);
-
   final ScrollController scrollViewController = ScrollController();
-
-  //final GlobalKey sliverListKey = GlobalKey();
   final GlobalKey epInfoKey = GlobalKey();
+  final ValueNotifier<EpScrollMetrics> scrollMetricsNotifier =
+    ValueNotifier<EpScrollMetrics>((
+      offset: 0.0,
+      startOffset: 300.0 + (2 * kToolbarHeight),
+      opacityDegree: 0.0,
+      commentProgress: 0.0,
+    ));
 
-  final List<double> itemOffsets = [];
+  @override
+  void initState() {
+    super.initState();
+    widget.epModel.getEpsInformation(offset: widget.epModel.selectedEp ~/ 100);
+    scrollViewController.addListener(handleScroll);
+  }
 
   @override
   void dispose() {
+    scrollViewController.removeListener(handleScroll);
     scrollViewController.dispose();
-    offsetNotifier.dispose();
+    scrollMetricsNotifier.dispose();
     super.dispose();
+  }
+
+  double resolveStartOffset() {
+    final double infoHeight = epInfoKey.currentContext?.size?.height ?? 300.0;
+    return max(1.0, infoHeight + (2 * kToolbarHeight));
+  }
+
+  void handleScroll() {
+    if (!mounted || !scrollViewController.hasClients) return;
+
+    final double offset = scrollViewController.position.pixels;
+    final double maxScrollExtent = scrollViewController.position.maxScrollExtent;
+    final double startOffset = resolveStartOffset();
+    final double opacityDegree = (offset / startOffset).clamp(0.0, 0.6);
+    final double scrollableRange = maxScrollExtent - startOffset;
+    final double progress =
+      scrollableRange > 0 ?
+      ((offset - startOffset) / scrollableRange).clamp(0.0, 1.0) :
+      0.0;
+
+    final EpScrollMetrics previous = scrollMetricsNotifier.value;
+    if (
+      previous.offset == offset &&
+      previous.startOffset == startOffset &&
+      previous.opacityDegree == opacityDegree &&
+      previous.commentProgress == progress
+    ) {
+      return;
+    }
+
+    scrollMetricsNotifier.value = (
+      offset: offset,
+      startOffset: startOffset,
+      opacityDegree: opacityDegree,
+      commentProgress: progress,
+    );
+  }
+
+  void handleProgressSliderChanged(double progress) {
+    if (!scrollViewController.hasClients) return;
+
+    final double startOffset = scrollMetricsNotifier.value.startOffset;
+    final double maxScrollExtent = scrollViewController.position.maxScrollExtent;
+    final double scrollableRange = maxScrollExtent - startOffset;
+    if (scrollableRange <= 0) return;
+
+    final double clampedProgress = progress.clamp(0.0, 1.0);
+    final double targetOffset =
+      (clampedProgress * scrollableRange + startOffset).clamp(0.0, maxScrollExtent);
+    scrollViewController.jumpTo(targetOffset);
   }
 
   @override
   Widget build(BuildContext context) {
+    final EpModel epModel = widget.epModel;
 
     return ChangeNotifierProvider.value(
-      value: widget.epModel,
-      builder: (context, child) {
-
-        final epModel = widget.epModel;
-
-        epsInformationFuture ??= epModel.getEpsInformation(offset: epModel.selectedEp ~/ 100);
-
+      value: epModel,
+      builder: (context, _) {
         return EasyRefresh.builder(
           header: const TextHeader(),
-
           childBuilder: (_, physics) {
-
             return Theme(
               data: ThemeData(
                 brightness: Theme.brightnessOf(context),
                 colorSchemeSeed: getDetailRenderColor(context, widget.bangumiThemeColor),
                 fontFamilyFallback: convertSystemFontFamily(),
               ),
-              child: Scaffold( //Listview need materialDesign
-
-                body: NotificationListener<ScrollNotification>(
-                  onNotification: (notification) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) => offsetNotifier.value = notification.metrics.pixels);
-                    return false;
-                  },
-                  child: Selector<EpModel, num>(
-                    selector: (_, epModel) => epModel.selectedEp,
-                    shouldRebuild: (previous, next) => previous != next,
-                    builder: (_, selectedEp, commentDetailchild) {
-
-                      double sliverViewStartOffset = 0;
-                      double opacityDegree = 0;
-                      double commentProgress = 0.0;
-
-                      return Padding(
-                        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-                        child: Stack(
-                          alignment: Alignment.bottomCenter,
-                          children: [
-
-                            Positioned.fill(
-                              child: CustomScrollView(
-                                controller: scrollViewController,
-                                physics: physics,
-                                slivers: [
-
-                                  Selector<EpModel, EpsInfo?>(
-                                    selector: (_, epModel) => epModel.epsData[epModel.selectedEp],
-                                    shouldRebuild: (previous, next) => previous != next,
-                                    builder: (_, currentEpInfoData, child) {
-                                      return MultiSliver(
-                                        pushPinnedChildren: true,
-                                        children: [
-
-                                          SliverPinnedHeader(
-                                            child: SafeArea(
-                                              bottom: false,
-                                              child: buildEpAppBar(currentEpInfoData, selectedEp)
+              child: Scaffold(
+                body: Selector<EpModel, num>(
+                  selector: (_, model) => model.selectedEp,
+                  shouldRebuild: (previous, next) => previous != next,
+                  builder: (_, selectedEp, commentDetailChild) {
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                      child: Stack(
+                        alignment: Alignment.bottomCenter,
+                        children: [
+                          Positioned.fill(
+                            child: CustomScrollView(
+                              controller: scrollViewController,
+                              physics: physics,
+                              slivers: [
+                                Selector<EpModel, EpsInfo?>(
+                                  selector: (_, model) => model.epsData[model.selectedEp],
+                                  shouldRebuild: (previous, next) => previous != next,
+                                  builder: (_, currentEpInfoData, _) {
+                                    return MultiSliver(
+                                      pushPinnedChildren: true,
+                                      children: [
+                                        SliverPinnedHeader(
+                                          child: SafeArea(
+                                            bottom: false,
+                                            child: EpPageAppBar(
+                                              currentEpInfoData: currentEpInfoData,
+                                              selectedEp: selectedEp,
                                             ),
                                           ),
+                                        ),
 
-                                          EpInfo(
-                                            key: epInfoKey,
-                                            epsInfo: epModel.epsData, selectedEp: selectedEp
-                                          ),
+                                        EpInfo(
+                                          key: epInfoKey,
+                                          epsInfo: epModel.epsData,
+                                          selectedEp: selectedEp,
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
 
-                                        ],
-                                      );
-                                    }
-                                  ),
-
-                                  MultiSliver(
-                                    pushPinnedChildren: true,
-                                    children: [
-
-                                      SliverPinnedHeader(
-                                        child: ValueListenableBuilder(
-                                          valueListenable: offsetNotifier,
-                                          builder: (_, offset, child) {
-
-                                            WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-
-                                              //epInfo范围的总高度 => [120: Appbar+epPanel 高度]
-                                              sliverViewStartOffset = (epInfoKey.currentContext?.size?.height ?? 300) + (2 * kToolbarHeight); //120
-
-                                              //越过epInfo时开始激活
-                                              opacityDegree = min(0.6, offset / sliverViewStartOffset);
-
-                                              //剔除 sliverViewStartOffset 的高度进行计算 
-                                              commentProgress = ((offset - sliverViewStartOffset) / (scrollViewController.position.maxScrollExtent - sliverViewStartOffset)).clamp(0, 1);
-                                              //debugPrint("opacity: $offset / $sliverViewStartOffset");
-                                            });
-
-                                            return FutureBuilder(
-                                              future: epsInformationFuture,
-                                              builder: (_, snapshot) {
-
-                                                //final indexModel = context.read<IndexModel>();
-
-                                                return Padding(
-                                                  padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-                                                  child: AnimatedContainer(
-                                                    duration: const Duration(milliseconds: 300),
-                                                    //color: indexModel.userConfig.currentThemeColor!.color.withValues(alpha: opacityDegree),
-                                                    color: getCurrentThemeColor(context).withValues(alpha: opacityDegree),
-                                                    height: opacityDegree == 0.6 ? 120 : 60,
-                                                    child: Column(
-                                                      mainAxisAlignment: MainAxisAlignment.start,
-                                                      children: [
-
-                                                        Selector<EpModel, EpsInfo?>(
-                                                          selector: (_, epModel) => epModel.epsData[epModel.selectedEp],
-                                                          shouldRebuild: (previous, next) => previous != next,
-                                                          builder: (_, currentEpInfoData, child) {
-                                                            return SizedBox(
-                                                              height: 60,
-                                                              child: EpTogglePanel(currentEp: selectedEp, totalEps: epModel.epsData.length)
-                                                            );
-                                                          }
-                                                        ),
-
-                                                        AnimatedSize(
-                                                          duration: const Duration(milliseconds: 300),
-                                                          child: SizedBox(
-                                                            height: opacityDegree == 0.6 ? 60 : 0,
-                                                            child: EpCommentsProgressSlider(
-                                                              commnetProgress: commentProgress,
-                                                              offstage: opacityDegree == 0.6 ? false : true,
-                                                              onChanged: (progress) {
-                                                                scrollViewController.jumpTo(progress * (scrollViewController.position.maxScrollExtent - sliverViewStartOffset) + sliverViewStartOffset);
-                                                                commentProgress = progress;
-                                                                debugPrint("maxScrollExtent:${scrollViewController.position.maxScrollExtent}");
-                                                              }
-                                                            ),
-
-                                                          )
-                                                        ),
-
-                                                      ],
-                                                    )
-
-                                                  ),
-                                                );
-
-                                              }
-                                            );
-                                          }
-                                        )
-
+                                MultiSliver(
+                                  pushPinnedChildren: true,
+                                  children: [
+                                    SliverPinnedHeader(
+                                      child: EpStickyControlHeader(
+                                        selectedEp: selectedEp,
+                                        scrollMetricsNotifier: scrollMetricsNotifier,
+                                        onProgressChanged: handleProgressSliderChanged,
                                       ),
+                                    ),
 
-                                      commentDetailchild!
-                                    ],
-                                  ),
-
-                                ],	
-                              ),
+                                    commentDetailChild!,
+                                  ],
+                                ),
+                              ],
                             ),
+                          ),
 
-                            ValueListenableBuilder(
-                              valueListenable: offsetNotifier,
-                              builder: (_, offset, appbar) {
-                                return AnimatedPositioned(
-                                  duration: const Duration(milliseconds: 300),
-                                  bottom: offset <= sliverViewStartOffset ? -60 : 0,
-                                  height: 60,
-                                  width: MediaQuery.sizeOf(context).width,
-                                  child: appbar!
-                                );
-                              },
-                              child: Selector<EpModel, EpsInfo?>(
-                                selector: (_, epModel) => epModel.epsData[epModel.selectedEp],
-                                shouldRebuild: (previous, next) => previous != next,
-                                builder: (_, currentEpInfoData, child) {
-                                  return buildEpAppBar(currentEpInfoData, selectedEp);
-                                }
-                              ),
-
-                            ),
-
-                          ],
-                        ),
-                      );
-
-                    },
-
-                    child: EpCommentPageDetails(
-                      //sliverListKey: sliverListKey,
-                      bangumiThemeColor: widget.bangumiThemeColor,
-                    )
-
-                  )
-
-                )
+                          EpBottomFloatingAppBar(
+                            selectedEp: selectedEp,
+                            scrollMetricsNotifier: scrollMetricsNotifier,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  child: EpCommentPageDetails(
+                    bangumiThemeColor: widget.bangumiThemeColor,
+                  ),
+                ),
               ),
             );
-          }
-
+          },
         );
       },
     );
-
   }
+}
 
-  Widget buildEpAppBar(EpsInfo? currentEpInfoData, num selectedEp) {
+class const EpPageAppBar({
+  super.key,
+  required final EpsInfo? currentEpInfoData,
+  required final num selectedEp,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
     return BangumiContentAppbar(
       contentID: currentEpInfoData?.epID,
       titleText: convertCollectionName(currentEpInfoData, selectedEp),
       webUrl: BangumiWebUrls.ep(currentEpInfoData?.epID ?? 0),
       postCommentType: PostCommentType.replyEpComment,
-      surfaceColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.6)
+      surfaceColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.6),
     );
   }
+}
 
+class const EpStickyControlHeader({
+  super.key,
+  required final num selectedEp,
+  required final ValueNotifier<EpScrollMetrics> scrollMetricsNotifier,
+  required final ValueChanged<double> onProgressChanged,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final EpModel epModel = context.read<EpModel>();
+
+    return ValueListenableBuilder<EpScrollMetrics>(
+      valueListenable: scrollMetricsNotifier,
+      builder: (context, metrics, _) {
+        final bool isPinnedExpanded = metrics.opacityDegree >= 0.6;
+
+        return Padding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            color: getCurrentThemeColor(context).withValues(alpha: metrics.opacityDegree),
+            height: isPinnedExpanded ? 120 : 60,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                Selector<EpModel, int>(
+                  selector: (_, model) => model.epsData.length,
+                  shouldRebuild: (previous, next) => previous != next,
+                  builder: (_, totalEps, _) {
+                    return SizedBox(
+                      height: 60,
+                      child: EpTogglePanel(
+                        currentEp: selectedEp,
+                        totalEps: epModel.epsData.length,
+                      ),
+                    );
+                  },
+                ),
+
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 300),
+                  child: SizedBox(
+                    height: isPinnedExpanded ? 60 : 0,
+                    child: EpCommentsProgressSlider(
+                      commnetProgress: metrics.commentProgress,
+                      offstage: !isPinnedExpanded,
+                      onChanged: onProgressChanged,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class const EpBottomFloatingAppBar({
+  super.key,
+  required final num selectedEp,
+  required final ValueNotifier<EpScrollMetrics> scrollMetricsNotifier,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<EpScrollMetrics>(
+      valueListenable: scrollMetricsNotifier,
+      builder: (_, metrics, appbar) {
+        return AnimatedPositioned(
+          duration: const Duration(milliseconds: 300),
+          bottom: metrics.offset <= metrics.startOffset ? -60 : 0,
+          height: 60,
+          width: MediaQuery.sizeOf(context).width,
+          child: appbar!,
+        );
+      },
+      child: Selector<EpModel, EpsInfo?>(
+        selector: (_, model) => model.epsData[model.selectedEp],
+        shouldRebuild: (previous, next) => previous != next,
+        builder: (_, currentEpInfoData, _) {
+          return EpPageAppBar(
+            currentEpInfoData: currentEpInfoData,
+            selectedEp: selectedEp,
+          );
+        },
+      ),
+    );
+  }
 }
 
 class const EpInfo({
@@ -288,76 +333,69 @@ class const EpInfo({
   required final Map<num, EpsInfo> epsInfo,
   required final num selectedEp,
 }) extends StatelessWidget {
-
   @override
   Widget build(BuildContext context) {
-
     if (epsInfo.isEmpty) {
       return const Skeletonizer(
-        child: SkeletonListTileTemplate()
+        child: SkeletonListTileTemplate(),
       );
     }
+
+    final EpsInfo? selectedInfo = epsInfo[selectedEp];
+    final String titleText = selectedInfo?.nameCN ?? selectedInfo?.name ?? '';
+    final String airDateText = selectedInfo?.airDate ?? '';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-
         ListTile(
           title: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 12,
             children: [
-              ScalableText("${epsInfo[selectedEp]?.nameCN ?? epsInfo[selectedEp]?.name}"),
-              ScalableText("${epsInfo[selectedEp]?.airDate}", style: const TextStyle(fontSize: 14, color: Colors.grey)),
+              ScalableText(titleText),
+              ScalableText(
+                airDateText,
+                style: const TextStyle(fontSize: 14, color: Colors.grey),
+              ),
             ],
           ),
-
         ),
 
         Padding(
           padding: Padding12,
           child: AdapterBBCodeText(
-            data: epsInfo[selectedEp]?.description ?? "",
+            data: selectedInfo?.description ?? "",
             stylesheet: appDefaultBBStyleSheet(context, selectableText: true),
           ),
-        )
-
+        ),
       ],
     );
   }
 }
 
-class EpCommentPageDetails extends StatefulWidget {
-  const EpCommentPageDetails({
-    super.key,
-    //this.sliverListKey,
-    this.bangumiThemeColor
-
-  });
-
-  //final GlobalKey? sliverListKey;
-  final Color? bangumiThemeColor;
-
+class const EpCommentPageDetails({
+  super.key,
+  final Color? bangumiThemeColor,
+}) extends StatefulWidget {
   @override
   State<EpCommentPageDetails> createState() => _EpCommentPageDetailsState();
 }
 
 class _EpCommentPageDetailsState extends State<EpCommentPageDetails> {
+  final ValueNotifier<BangumiCommentRelatedType> commentSurfTypeNotifier =
+    ValueNotifier<BangumiCommentRelatedType>(BangumiCommentRelatedType.normal);
 
-  final ValueNotifier<BangumiCommentRelatedType> commentSurfTypeNotifier = ValueNotifier(BangumiCommentRelatedType.normal);
-
-  List<EpCommentDetails> resultFilterCommentList = [];
-  bool isInitialed = false;
-
-  Future? epCommentFuture;
+  Future<void>? epCommentFuture;
+  num? lastTrackedEp;
 
   @override
   void initState() {
-    final epModel = context.read<EpModel>();
-
-    epModel.bangumiThemeColor = widget.bangumiThemeColor;
-
     super.initState();
+    final epModel = context.read<EpModel>();
+    epModel.bangumiThemeColor = widget.bangumiThemeColor;
+    lastTrackedEp = epModel.selectedEp;
+    epCommentFuture = epModel.loadEpComment();
   }
 
   @override
@@ -368,101 +406,79 @@ class _EpCommentPageDetailsState extends State<EpCommentPageDetails> {
 
   @override
   Widget build(BuildContext context) {
-    return Selector<EpModel, List?>(
-      selector: (_, epModel) => epModel.epCommentData[epModel.selectedEp],
-      shouldRebuild: (previous, next) {
-        if (previous != next) {
-          isInitialed = false;
-          return true;
-        }
-
-        return false;
-
-      },
-
-      builder: (_, currentEpCommentData, child) {
-
+    return Selector<EpModel, (num, List<EpCommentDetails>?)>(
+      selector: (_, epModel) => (
+        epModel.selectedEp,
+        epModel.epCommentData[epModel.selectedEp],
+      ),
+      builder: (_, epSnapshot, _) {
+        final (currentEp, originalCommentList) = epSnapshot;
         final epModel = context.read<EpModel>();
 
-        epCommentFuture ??= epModel.loadEpComment();
+        if (lastTrackedEp != currentEp) {
+          lastTrackedEp = currentEp;
+          epCommentFuture = epModel.loadEpComment();
+        }
 
-        return FutureBuilder(
+        return FutureBuilder<void>(
           future: epCommentFuture,
           builder: (_, snapshot) {
-
             if (snapshot.hasError) {
-
-              return Center(
-                child: ErrorLoadPrompt(
-                  message: snapshot.error,
-                  onRetryAction: () {
-                    setState(() {
-                      epCommentFuture = epModel.loadEpComment();
-                    });
-                  },
+              return SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(
+                  child: ErrorLoadPrompt(
+                    message: snapshot.error,
+                    onRetryAction: () {
+                      setState(() {
+                        epCommentFuture = epModel.loadEpComment();
+                      });
+                    },
+                  ),
                 ),
               );
             }
 
-            num currentEp = epModel.selectedEp;
-            //debugPrint("currentEp:$currentEp");
-
-            bool isCommentLoading = epModel.epCommentData[currentEp] == null || epModel.epCommentData[currentEp]!.isEmpty;
+            final bool isCommentLoading =
+              originalCommentList == null || originalCommentList.isEmpty;
 
             return SliverPadding(
               padding: const EdgeInsets.only(bottom: 50),
               sliver: Skeletonizer.sliver(
                 enabled: isCommentLoading,
-                child: ValueListenableBuilder(
+                child: ValueListenableBuilder<BangumiCommentRelatedType>(
                   valueListenable: commentSurfTypeNotifier,
                   builder: (_, commentSurfType, _) {
+                    final bool isEmptySentinel =
+                      !isCommentLoading &&
+                      originalCommentList.first == EpCommentDetails.empty();
 
-                    final originalCommentList = epModel.epCommentData[currentEp];
+                    final List<EpCommentDetails> displayComments =
+                      (isCommentLoading || isEmptySentinel) ?
+                      const [] :
+                      filterCommentList(commentSurfType, originalCommentList);
 
-                    if (!isInitialed) {
-
-                      if (epModel.epCommentData[currentEp]?.isNotEmpty == true) {
-
-                        //empty
-                        if (epModel.epCommentData[currentEp]?.first == EpCommentDetails.empty()) {
-                          resultFilterCommentList = [EpCommentDetails.empty()];
-                        }
-
-                        if (epModel.epCommentData[currentEp]?.first.epCommentIndex == "1") {
-                          resultFilterCommentList = [...?originalCommentList];
-                        }
-
-                        isInitialed = true;
-                      }
-                    }
+                    final int itemCount =
+                      isCommentLoading ?
+                      3 :
+                      (isEmptySentinel ? 2 : displayComments.length + 1);
 
                     return SliverList.separated(
-                      itemCount: isCommentLoading ? 3 : resultFilterCommentList.length + 1,
+                      itemCount: itemCount,
                       itemBuilder: (_, epCommentIndex) {
-                        //Loading...
                         if (isCommentLoading) {
                           return const SkeletonListTileTemplate(scaleType: ScaleType.medium);
                         }
 
                         if (epCommentIndex == 0) {
-                          int commentCount = 0;
-
-                          if (epModel.epCommentData[epModel.selectedEp]![0].userInformation?.userID != 0) {
-                            commentCount = resultFilterCommentList.length;
-                          }
-
                           return GeneralRepliedLine(
-                            repliedCount: commentCount - 1,
+                            repliedCount: isEmptySentinel ? 0 : displayComments.length,
                             commentFilterTypeNotifier: commentSurfTypeNotifier,
-                            onCommentFilter: (selectFilter) {
-                              resultFilterCommentList = filterCommentList(selectFilter, originalCommentList!);
-                            },
+                            onCommentFilter: (_) {},
                           );
-
                         }
 
-                        //无评论的显示状态
-                        if (originalCommentList?.first == EpCommentDetails.empty()) {
+                        if (isEmptySentinel) {
                           return const Center(
                             child: Padding(
                               padding: EdgeInsets.only(top: 64),
@@ -473,30 +489,33 @@ class _EpCommentPageDetailsState extends State<EpCommentPageDetails> {
 
                         return MultiProvider(
                           providers: [
-                            Provider<EpCommentDetails>.value(value: resultFilterCommentList[epCommentIndex - 1]),
-                            Provider<EpCommentViewConfig>.value(value: EpCommentViewConfig(
-                              contentID: epModel.injectEpID != 0 ? epModel.injectEpID : (epModel.epsData[epModel.selectedEp]?.epID ?? 0),
-                              postCommentType: PostCommentType.replyEpComment,
-                              /// 这里不用传themeColor 由上面的 ThemeData 接管子内容的染色
-                            )),
+                            Provider<EpCommentDetails>.value(
+                              value: displayComments[epCommentIndex - 1],
+                            ),
+                            Provider<EpCommentViewConfig>.value(
+                              value: EpCommentViewConfig(
+                                contentID:
+                                  epModel.injectEpID != 0 ?
+                                  epModel.injectEpID :
+                                  (epModel.epsData[epModel.selectedEp]?.epID ?? 0),
+                                postCommentType: PostCommentType.replyEpComment,
+                              ),
+                            ),
                           ],
                           child: const EpCommentView(),
                         );
                       },
                       separatorBuilder: (_, _) => Divider(
-                        color: widget.bangumiThemeColor
-                      ), 
+                        color: widget.bangumiThemeColor,
+                      ),
                     );
-
-                  }
+                  },
                 ),
               ),
             );
-
-          }
+          },
         );
-      }
+      },
     );
   }
 }
-

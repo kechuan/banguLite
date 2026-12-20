@@ -1,5 +1,3 @@
-
-
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
@@ -20,39 +18,83 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-class BangumiDetailIntro extends StatelessWidget {
-  const BangumiDetailIntro({
-    super.key,
-  });
-
+class const BangumiDetailIntro({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    return Selector<BangumiModel, (BangumiDetails?, Color?)>(
+      selector: (_, bangumiModel) => (
+        bangumiModel.bangumiDetails,
+        bangumiModel.bangumiThemeColor,
+      ),
+      builder: (_, detailSnapshot, _) {
+        final (bangumiDetails, bangumiThemeColor) = detailSnapshot;
+        final BangumiDetails resolvedDetails = bangumiDetails ?? BangumiDetails();
 
-    return Selector<BangumiModel, BangumiDetails?>(
-      selector: (_, bangumiModel) => bangumiModel.bangumiDetails,
-      shouldRebuild: (previous, next) => previous != next,
-      builder: (_, bangumiDetails, _) {
         return MediaQuery.orientationOf(context) == Orientation.portrait ?
-        IntroPortrait(bangumiDetails: bangumiDetails ?? BangumiDetails()) :
-        IntroLandscape(bangumiDetails: bangumiDetails ?? BangumiDetails());
-      }, 
+          IntroPortrait(
+            bangumiDetails: resolvedDetails,
+            bangumiThemeColor: bangumiThemeColor,
+          ) :
+          IntroLandscape(
+            bangumiDetails: resolvedDetails,
+            bangumiThemeColor: bangumiThemeColor,
+          );
+      },
     );
+  }
+}
 
+/// 竖屏/横屏共用的条目标题与别称复制项。
+class const SubjectTitleTile({
+  super.key,
+  required final BangumiDetails bangumiDetails,
+  final Widget? trailing,
+  final int? subtitleMaxLines,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final String name = bangumiDetails.name ?? '';
+    final String alias = bangumiDetails.airInfo.alias ?? '';
+
+    return ListTile(
+      onTap: () {
+        Clipboard.setData(ClipboardData(text: name));
+        fadeToaster(
+          color: getCurrentThemeColor(context),
+          context: context,
+          message: "标题已复制,长按复制别称",
+        );
+      },
+      onLongPress: () {
+        Clipboard.setData(ClipboardData(text: alias));
+        fadeToaster(
+          color: getCurrentThemeColor(context),
+          context: context,
+          message: "别称已复制",
+        );
+      },
+      title: ScalableText(
+        name,
+        style: const TextStyle(fontSize: 18),
+      ),
+      subtitle: ScalableText(
+        alias,
+        maxLines: subtitleMaxLines,
+        overflow: subtitleMaxLines != null ? TextOverflow.ellipsis : null,
+      ),
+      trailing: trailing,
+    );
   }
 }
 
 class const IntroPortrait({
   super.key,
   required final BangumiDetails bangumiDetails,
-  //final Color? bangumiThemeColor,
+  final Color? bangumiThemeColor,
 }) extends StatelessWidget {
-
-
   @override
   Widget build(BuildContext context) {
-    debugPrint("Build IntroPortrait");
-
-    final bangumiThemeColor = context.read<BangumiModel>().bangumiThemeColor;
+    final BangumiAirInfo airInfo = bangumiDetails.airInfo;
 
     return Column(
       spacing: 12,
@@ -60,117 +102,82 @@ class const IntroPortrait({
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-
           children: [
-            //Pic
             Expanded(
               flex: 2,
               child: FittedBox(
                 child: BuildDetailImages(
-                    imageName: bangumiDetails.name,
-                    imageID: bangumiDetails.id,
-                    detailImageUrl: bangumiDetails.coverUrl,
-                  )
-              )
+                  imageName: bangumiDetails.name,
+                  imageID: bangumiDetails.id,
+                  detailImageUrl: bangumiDetails.coverUrl,
+                ),
+              ),
             ),
 
-            //Info
             Expanded(
               flex: 3,
               child: Padding(
                 padding: const EdgeInsets.only(left: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-
-                  //detail——rating
                   children: [
-
-                    Row(
-                      children: [
-
-                        Expanded(
-                          child: ListTile(
-                            onTap: () {
-                              Clipboard.setData(ClipboardData(text: '${bangumiDetails.name}'));
-
-                              fadeToaster(color: getCurrentThemeColor(context), context: context, message: "标题已复制,长按复制别称");
-
-                            },
-                            onLongPress: () {
-                              Clipboard.setData(ClipboardData(text: '${bangumiDetails.informationList["alias"] ?? ""}'));
-                              fadeToaster(color: getCurrentThemeColor(context), context: context, message: "别称已复制");
-                            },
-                            title: ScalableText(
-                              "${bangumiDetails.name}",
-                              style: const TextStyle(fontSize: 18),
-                            ),
-                            subtitle: ScalableText(
-                              bangumiDetails.informationList["alias"] ?? "",
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            )
-                          )
-                        ),
-
-                      ]
+                    SubjectTitleTile(
+                      bangumiDetails: bangumiDetails,
+                      subtitleMaxLines: 2,
                     ),
 
-                    BuildInfoBox(informationList: bangumiDetails.informationList, type: bangumiDetails.type)
-                  ]
-                )
-              )
-            )
-
-          ]
+                    BuildInfoBox(
+                      informationList: bangumiDetails.informationList,
+                      type: bangumiDetails.type,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
 
-        StarButton(bangumiDetails: bangumiDetails, bangumiThemeColor: bangumiThemeColor,),
+        StarButton(
+          bangumiDetails: bangumiDetails,
+          bangumiThemeColor: bangumiThemeColor,
+        ),
 
-        //RankBox
         LayoutBuilder(
           builder: (_, constraint) {
             return BangumiRankBox(
               constraint: constraint,
-              bangumiDetails: bangumiDetails
+              bangumiDetails: bangumiDetails,
             );
-          }
+          },
         ),
 
-        //Entry for Portial          
         InkResponse(
           onTap: () {
-
-            showModalBottomSheet(
+            showModalBottomSheet<void>(
               backgroundColor: getDetailRenderColor(context, bangumiThemeColor).withValues(alpha: 0.8),
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
-              context: context, //拥有model的有效context
-
+              context: context,
               builder: (_) {
-                //因为showDialog/showModalBottomSheet 使用的context是独立在整个体系之外的
-                //在 layout inspector 里能看到 此时它的层级关系是和 其他的Page一样直接属于materialApp的分支之下
-                //因此只能直接这样处理了
                 return MultiProvider(
                   providers: [
                     ChangeNotifierProvider.value(value: context.read<BangumiModel>()),
-                    ChangeNotifierProvider.value(value: context.read<EpModel>())
+                    ChangeNotifierProvider.value(value: context.read<EpModel>()),
                   ],
                   child: EasyRefresh(
                     child: Center(
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: BuildEps(
-                          subjectID: bangumiDetails.id!, 
+                          subjectID: bangumiDetails.id ?? 0,
                           subjectName: bangumiDetails.name,
                           informationList: bangumiDetails.informationList,
                           portialMode: true,
-                        )
-                      )
-                    )
-
+                        ),
+                      ),
+                    ),
                   ),
                 );
-
-              }
+              },
             );
           },
           child: SizedBox(
@@ -178,8 +185,7 @@ class const IntroPortrait({
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
-                color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.6)
-
+                color: Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.6),
               ),
               child: Padding(
                 padding: PaddingH12,
@@ -189,74 +195,58 @@ class const IntroPortrait({
                     const ScalableText("放送详情"),
 
                     Row(
-
                       children: [
-
-                        Selector<EpModel, num>(
+                        Selector<EpModel, int>(
                           selector: (_, epModel) => epModel.epsData.length,
                           shouldRebuild: (previous, next) => previous != next,
-                          builder: (_, epCount, child) {
-
+                          builder: (_, epCount, _) {
                             final epModel = context.read<EpModel>();
 
-                            int airedEps = 0;
+                            if (
+                              epModel.epsData.isEmpty ||
+                              epModel.epsData.values.first == EpsInfo.empty()
+                            ) {
+                              return ScalableText(
+                                "暂无数据",
+                                style: TextStyle(color: Colors.grey.withValues(alpha: 0.8)),
+                              );
+                            }
 
                             if (
-                            bangumiDetails.informationList["air_weekday"] == null || 
-                              convertAiredEps(bangumiDetails.informationList["air_date"]) >= (epCount) ||
-                              epCount > 500 //不确定长度
+                              airInfo.airWeekday == null ||
+                              convertAiredEps(airInfo.airDate) >= epCount ||
+                              epCount > 500
                             ) {
-
-                              if (epModel.epsData.values.first == EpsInfo.empty()) return ScalableText("暂无数据", style: TextStyle(color: Colors.grey.withValues(alpha: 0.8)));
                               return ScalableText("共$epCount集");
                             }
 
-                            if (epCount != 0) {
-
-                              if (epModel.epsData[epModel.epsData.length]?.airDate != null) {
-                                epModel.epsData.values.any((currentEpInfo) {
-
-                                  //debugPrint("airedEps:$airedEps");
-
-                                  bool overlapAirDate = convertDateTime(currentEpInfo.airDate).difference(DateTime.now()) >= Duration.zero;
-                                  overlapAirDate ? null : airedEps += 1;
-
-                                  return overlapAirDate;
-
-                                });
-
-                              }
-                            }
-
+                            final int airedEps = epModel.computeAiredEps();
                             return ScalableText("$airedEps/$epCount");
-                          }
+                          },
                         ),
 
                         const Padding(
                           padding: EdgeInsets.only(left: 6),
-                          child: Icon(Icons.arrow_forward_ios, size: 16)
-                        )
-                      ]
-                    )
-
-                  ]
-                )
-              )
-            )
-          )
+                          child: Icon(Icons.arrow_forward_ios, size: 16),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
 
         ConstrainedBox(
           constraints: const BoxConstraints.tightFor(width: double.infinity),
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: BuildTags(tagsList: bangumiDetails.tagsList)
-          )
-        )
-
-      ]
+            child: BuildTags(tagsList: bangumiDetails.tagsList),
+          ),
+        ),
+      ],
     );
-
   }
 }
 
@@ -265,10 +255,8 @@ class const IntroLandscape({
   required final BangumiDetails bangumiDetails,
   final Color? bangumiThemeColor,
 }) extends StatelessWidget {
-
   @override
   Widget build(BuildContext context) {
-
     return Column(
       spacing: 12,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,18 +265,16 @@ class const IntroLandscape({
           spacing: 6,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-
             Expanded(
               child: FittedBox(
                 child: BuildDetailImages(
                   detailImageUrl: bangumiDetails.coverUrl,
                   imageID: bangumiDetails.id,
                   imageName: bangumiDetails.name,
-                )
-              )
+                ),
+              ),
             ),
 
-            //Info
             Expanded(
               flex: 3,
               child: Padding(
@@ -296,71 +282,59 @@ class const IntroLandscape({
                 child: Column(
                   spacing: 12,
                   crossAxisAlignment: CrossAxisAlignment.start,
-
-                  //detail——rating
                   children: [
-
-                    ListTile(
-                      onTap: () {
-                        Clipboard.setData(ClipboardData(text: '${bangumiDetails.name}'));
-                        fadeToaster(color: getCurrentThemeColor(context), context: context, message: "标题已复制,长按复制alias");
-                      },
-                      onLongPress: () {
-                        Clipboard.setData(ClipboardData(text: '${bangumiDetails.informationList["alias"] ?? ""}'));
-                        fadeToaster(color: getCurrentThemeColor(context), context: context, message: "alias已复制");
-                      },
-                      title: ScalableText("${bangumiDetails.name}", style: const TextStyle(fontSize: 18)),
-                      subtitle: ScalableText(bangumiDetails.informationList["alias"] ?? ""),
+                    SubjectTitleTile(
+                      bangumiDetails: bangumiDetails,
                       trailing: SizedBox(
                         width: 120,
                         child: StarButton(
                           bangumiDetails: bangumiDetails,
-                          bangumiThemeColor: bangumiThemeColor
-
-                        )
-                      )
+                          bangumiThemeColor: bangumiThemeColor,
+                        ),
+                      ),
                     ),
 
-                    //RankBox
                     Row(
                       children: [
-                        BuildInfoBox(informationList: bangumiDetails.informationList, type: bangumiDetails.type),
+                        BuildInfoBox(
+                          informationList: bangumiDetails.informationList,
+                          type: bangumiDetails.type,
+                        ),
 
                         const Spacer(),
 
-                        BangumiRankBox(bangumiDetails: bangumiDetails, constraint: const BoxConstraints(minWidth: 300, maxWidth: 400))
-                      ]
+                        BangumiRankBox(
+                          bangumiDetails: bangumiDetails,
+                          constraint: const BoxConstraints(minWidth: 300, maxWidth: 400),
+                        ),
+                      ],
                     ),
 
                     BuildEps(
                       subjectID: bangumiDetails.id ?? 0,
                       subjectName: bangumiDetails.name,
-                      informationList: bangumiDetails.informationList
+                      informationList: bangumiDetails.informationList,
                     ),
-
-                  ]
-                )
-              )
-            )
-
-          ]
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
 
         const Padding(
           padding: PaddingH12,
-          child: ScalableText("标签", style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+          child: ScalableText(
+            "标签",
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
         ),
 
-        //tags
         Padding(
           padding: PaddingH12,
-          child: BuildTags(tagsList: bangumiDetails.tagsList)
-        )
+          child: BuildTags(tagsList: bangumiDetails.tagsList),
+        ),
       ],
-
     );
-
   }
 }
-
-

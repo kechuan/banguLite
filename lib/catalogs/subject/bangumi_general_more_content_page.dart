@@ -16,37 +16,81 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-abstract class BangumiGeneralMoreContentPageState<
-    T extends StatefulWidget,
-    M extends BaseModel,
-    I extends ContentInfo
-  > extends LifecycleRouteState<T> {
+/// 组合式「更多长评 / 更多讨论」通用列表页，替代原有抽象 State 继承体系。
+class const BangumiGeneralMoreContentView<
+  M extends BaseModel<int, I, dynamic>,
+  I extends ContentInfo
+>({
+  super.key,
+  required final M contentModel,
+  required final String title,
+  required final Future<void> Function({int? offset}) onLoadMore,
+  required final void Function(BuildContext context, int index) onTapItem,
+  final PostCommentType? postCommentType,
+  final Color? bangumiThemeColor,
+  final String? webUrl,
+  final void Function(BuildContext context, (String title, String message) postData)? onPostContent,
+}) extends StatefulWidget {
+  @override
+  State<BangumiGeneralMoreContentView<M, I>> createState() =>
+    _BangumiGeneralMoreContentViewState<M, I>();
+}
 
-  M getContentModel();
+class _BangumiGeneralMoreContentViewState<
+  M extends BaseModel<int, I, dynamic>,
+  I extends ContentInfo
+> extends LifecycleRouteState<BangumiGeneralMoreContentView<M, I>> {
+  final ScrollController scrollController = ScrollController();
+  final ValueNotifier<int> listRevisionNotifier = ValueNotifier<int>(0);
 
-  Future<void> loadSubjectTopics({int? offset});
+  @override
+  void dispose() {
+    scrollController.dispose();
+    listRevisionNotifier.dispose();
+    super.dispose();
+  }
 
-  String? title;
-  PostCommentType? postCommentType;
-  Color? bangumiThemeColor;
+  Future<void> handleLoadMore() async {
+    final int initialLength = widget.contentModel.contentListData.length;
+    await widget.onLoadMore(offset: initialLength);
 
-  String? webUrl;
+    if (!mounted) return;
 
-  GlobalKey<AnimatedListState> animatedListKey = GlobalKey();
-  ScrollController scrollController = ScrollController();
+    final int receiveLength = max(
+      0,
+      widget.contentModel.contentListData.length - initialLength,
+    );
 
-  Function(int index)? onTap;
-  Function((String title,String message))? onPostContent;
+    if (receiveLength == 0) {
+      fadeToaster(
+        color: getCurrentThemeColor(context),
+        context: context,
+        message: "没有更多内容了",
+      );
+      return;
+    }
+
+    listRevisionNotifier.value += 1;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !scrollController.hasClients) return;
+      scrollController.animateTo(
+        scrollController.offset + 3 * kToolbarHeight,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-
-    final contentModel = getContentModel();
+    final M contentModel = widget.contentModel;
+    final Color cardThemeColor = getDetailRenderColor(context, widget.bangumiThemeColor);
 
     return Theme(
       data: ThemeData(
         brightness: Theme.brightnessOf(context),
-        colorSchemeSeed: getDetailRenderColor(context, bangumiThemeColor),
+        colorSchemeSeed: cardThemeColor,
         fontFamilyFallback: convertSystemFontFamily(),
       ),
       child: Scaffold(
@@ -54,152 +98,112 @@ abstract class BangumiGeneralMoreContentPageState<
           leadingWidth: 0,
           leading: const SizedBox.shrink(),
           title: BangumiContentAppbar(
-            titleText: "$title",
+            titleText: widget.title,
             contentID: contentModel.subjectID,
-            postCommentType: postCommentType,
-            webUrl: webUrl,
+            postCommentType: widget.postCommentType,
+            webUrl: widget.webUrl,
             onSendMessage: (content) {
-              onPostContent?.call(content.$2 as (String,String));
+              if (content.$2 case final (String, String) postData) {
+                widget.onPostContent?.call(context, postData);
+                listRevisionNotifier.value += 1;
+              }
             },
           ),
         ),
-
         body: EasyRefresh(
           scrollController: scrollController,
           footer: const TextFooter(),
-          onLoad: () {
-
-            invokeToaster({String? message}) => fadeToaster(color: getCurrentThemeColor(context), context: context, message: message ?? "没有更多内容了");
-
-            final initialLength = getContentModel().contentListData.length;
-            loadSubjectTopics(offset: getContentModel().contentListData.length).then((_) {
-
-              final int receiveLength = max(0, getContentModel().contentListData.length - initialLength);
-
-              if (receiveLength == 0) {
-                invokeToaster();
-                return;
-
-              }
-
-              else {
-
-                animatedListKey.currentState?.insertAllItems(
-                  getContentModel().contentListData.isEmpty ? 0 : initialLength - 1, 
-                  receiveLength,
-                  duration: const Duration(milliseconds: 300),
-                );
-
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  scrollController.animateTo(
-                    scrollController.offset + 3 * kToolbarHeight,
-                    duration: const Duration(milliseconds: 500), 
-                    curve: Curves.easeOutCubic
-                  );
-                });
-
-                //height大约为 77 .
-
-              }
-
-            });
-
-          },
-          child: ChangeNotifierProvider.value(
+          onLoad: handleLoadMore,
+          child: ChangeNotifierProvider<M>.value(
             value: contentModel,
-            builder: (context, child) {
-              return Column(
-                children: [
-                  Expanded(
-                    child: Selector<M, int>(
-                      selector: (_, model) => contentModel.contentListData.length,
-                      shouldRebuild: (previous, next) => previous != next,
-                      builder: (_, contentListDataLength, child) {
+            builder: (innerContext, _) {
+              return ValueListenableBuilder<int>(
+                valueListenable: listRevisionNotifier,
+                builder: (_, _, _) {
+                  return Selector<M, int>(
+                    selector: (_, model) => model.contentListData.length,
+                    shouldRebuild: (previous, next) => previous != next,
+                    builder: (_, _, _) {
+                      final List<I> contentList = contentModel.contentListData;
 
-                        final List<ContentInfo> contentList = contentModel.contentListData as List<I>;
+                      return ListView.builder(
+                        controller: scrollController,
+                        itemCount: contentList.length,
+                        itemBuilder: (_, index) {
+                          if (contentList.isEmpty || contentList.first.id == 0) {
+                            return const SizedBox.shrink();
+                          }
 
-                        return AnimatedList(
-                          controller: scrollController,
-                          key: animatedListKey,
-                          shrinkWrap: true,
-                          initialItemCount: contentListDataLength,
-                          itemBuilder: (_, index, animation) {
+                          final I item = contentList[index];
+                          final int? createdSeconds = item.createdTime;
+                          final String timeText =
+                            createdSeconds != null ?
+                            convertDateTimeToString(
+                              DateTime.fromMillisecondsSinceEpoch(createdSeconds * 1000),
+                            ) :
+                            '';
+                          final bool isBrightCard = cardThemeColor.computeLuminance() >= 0.4;
 
-                            final cardThemeColor = getDetailRenderColor(context, bangumiThemeColor);
-
-                            if (contentList.first.id == 0) return const SizedBox.shrink();
-                            return Card(
-                              color: cardThemeColor,
-                              child: ListTile(
-                                onTap: ()  {onTap?.call(index);},
-                                title: ScalableText(
-                                  "${contentList[index].contentTitle}", 
-                                  maxLines: 2, 
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: 
-                                    cardThemeColor.computeLuminance() >= 0.4 ? 
-                                    cardThemeColor.darken(amount: 0.5) : 
-                                    null
-                                  ),
-                                ),
-                                subtitle: Padding(
-                                  padding: const EdgeInsets.only(top: 6),
-                                  child: Row(
-                                    children: [
-
-                                      ScalableText(
-                                        "${contentList[index].userInformation?.nickName}",
-                                        style: TextStyle(
-                                          color: 
-                                          cardThemeColor.computeLuminance() >= 0.4 ? 
-                                          cardThemeColor.darken(amount: 0.35) : 
-                                          null
-                                        ),
-                                      ),
-
-                                      const Spacer(),
-
-                                      DefaultTextStyle(
-                                        style: TextStyle(
-                                          color: 
-                                          cardThemeColor.computeLuminance() >= 0.4 ? 
-                                          cardThemeColor.darken(amount: 0.35) : 
-                                          null
-                                        ),
-                                        child: Wrap(
-                                          spacing: 6,
-                                          crossAxisAlignment: WrapCrossAlignment.center,
-                                          children: [
-                                            ScalableText(convertDateTimeToString(DateTime.fromMillisecondsSinceEpoch(contentList[index].createdTime! * 1000))),
-                                            Wrap(
-                                              crossAxisAlignment: WrapCrossAlignment.center,
-                                              spacing: 3,
-                                              children: [
-                                                const Icon(MdiExtendsionIcons.chat, size: 12),
-                                                ScalableText("${contentList[index].repliesCount}"),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    ],
-                                  ),
+                          return Card(
+                            color: cardThemeColor,
+                            child: ListTile(
+                              onTap: () => widget.onTapItem(innerContext, index),
+                              title: ScalableText(
+                                item.contentTitle ?? '',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isBrightCard ? cardThemeColor.darken(amount: 0.5) : null,
                                 ),
                               ),
-                            );
-                          }
-                        );
-                      }
-                    ),
-                  ),
-                ],
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  children: [
+                                    ScalableText(
+                                      item.userInformation?.nickName ?? '',
+                                      style: TextStyle(
+                                        color: isBrightCard ? cardThemeColor.darken(amount: 0.35) : null,
+                                      ),
+                                    ),
+
+                                    const Spacer(),
+
+                                    DefaultTextStyle(
+                                      style: TextStyle(
+                                        color: isBrightCard ? cardThemeColor.darken(amount: 0.35) : null,
+                                      ),
+                                      child: Wrap(
+                                        spacing: 6,
+                                        crossAxisAlignment: WrapCrossAlignment.center,
+                                        children: [
+                                          if (timeText.isNotEmpty) ScalableText(timeText),
+                                          Wrap(
+                                            crossAxisAlignment: WrapCrossAlignment.center,
+                                            spacing: 3,
+                                            children: [
+                                              const Icon(MdiExtendsionIcons.chat, size: 12),
+                                              ScalableText("${item.repliesCount ?? 0}"),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
               );
-            }
-          )
+            },
+          ),
         ),
       ),
     );
   }
-
 }

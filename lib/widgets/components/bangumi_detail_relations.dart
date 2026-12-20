@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:bangu_lite/catalogs/subject/bangumi_detail_page.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/models/providers/relation_model.dart';
@@ -8,23 +10,16 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class BangumiDetailRelations extends StatelessWidget {
-  const BangumiDetailRelations({
-    super.key,
-  });
-
+class const BangumiDetailRelations({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-
     return Padding(
       padding: Padding16,
       child: Consumer<RelationModel>(
-        builder: (_,relationModel,child) {
-
-          bool isRelationsEmpty =  
+        builder: (_, relationModel, _) {
+          final bool isRelationsEmpty =
             relationModel.contentListData.isEmpty ||
-            relationModel.contentListData.first.sourceID == 0
-          ;
+            relationModel.contentListData.first.sourceID == 0;
 
           return SizedBox(
             height: isRelationsEmpty ? 100 : 300,
@@ -32,45 +27,45 @@ class BangumiDetailRelations extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 16,
               children: [
-          
-                const ScalableText("相关条目",style: TextStyle(fontSize: 24,fontWeight: FontWeight.bold)),
-          
+                const ScalableText(
+                  "相关条目",
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_,constraint) {
-
-                      if(isRelationsEmpty){
+                    builder: (_, constraint) {
+                      if (isRelationsEmpty) {
                         return const Center(
                           child: ScalableText("该番剧暂无相关条目..."),
                         );
                       }
-      
+
+                      final double nameBoxHeight = max(0.0, constraint.maxHeight - 200);
+
                       return NotificationListener<ScrollNotification>(
                         onNotification: (_) => true,
-                        //避免被外界的全局 EasyRefresh 配置影响
                         child: EasyRefresh(
                           child: ListView.builder(
-                            //physics: const NeverScrollableScrollPhysics(),
                             shrinkWrap: true,
                             itemExtent: 200,
                             itemCount: relationModel.contentListData.length,
                             scrollDirection: Axis.horizontal,
-                            
-                            itemBuilder: (_,index){
-                                
+                            itemBuilder: (_, index) {
+                              final relation = relationModel.contentListData[index];
+
                               return Padding(
                                 padding: PaddingH6,
                                 child: Tooltip(
-                                  message: "${relationModel.contentListData[index].description}",
+                                  message: relation.description ?? '',
                                   child: TransitionContainer(
-                                    builder: (_,openAction){
+                                    builder: (_, openAction) {
                                       return ListTile(
-                                        //注意 CachedImageLoader 需要明确的约束 而ListTile的约束不明确
                                         onTap: openAction,
                                         title: SizedBox(
                                           height: 180,
                                           child: CachedImageLoader(
-                                            imageUrl: relationModel.contentListData[index].subjectDetail?.coverUrl,
+                                            imageUrl: relation.subjectDetail?.coverUrl,
                                           ),
                                         ),
                                         subtitle: Padding(
@@ -79,39 +74,40 @@ class BangumiDetailRelations extends StatelessWidget {
                                             spacing: 6,
                                             children: [
                                               SizedBox(
-                                                height: constraint.maxHeight - 200,
+                                                height: nameBoxHeight,
                                                 child: ScalableText(
-                                                  "${relationModel.contentListData[index].subjectDetail?.name}",
+                                                  relation.subjectDetail?.name ?? '',
                                                   maxLines: 2,
                                                   overflow: TextOverflow.ellipsis,
                                                 ),
                                               ),
-                                              ScalableText("${relationModel.contentListData[index].contentTitle}",style: const TextStyle(color: Colors.grey),),
+                                              ScalableText(
+                                                relation.contentTitle ?? '',
+                                                style: const TextStyle(color: Colors.grey),
+                                              ),
                                             ],
                                           ),
                                         ),
                                       );
                                     },
                                     next: BangumiDetailPage(
-                                      subjectID: relationModel.contentListData[index].subjectDetail?.id ?? 0,
-                                      injectBangumiInfoDetail: relationModel.contentListData[index].subjectDetail,
+                                      subjectID: relation.subjectDetail?.id ?? 0,
+                                      injectBangumiInfoDetail: relation.subjectDetail,
                                     ),
                                   ),
                                 ),
                               );
-                            }
+                            },
                           ),
                         ),
                       );
-                    
-                    }
+                    },
                   ),
                 ),
-              
               ],
             ),
           );
-        }
+        },
       ),
     );
   }

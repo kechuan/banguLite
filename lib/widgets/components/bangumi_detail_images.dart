@@ -28,24 +28,28 @@ class const BuildDetailImages({
       minWidth: MediaQuery.orientationOf(context) == Orientation.landscape ? 200 : 133,
     );
 
-    bool darkMode = judgeDarknessMode(context);
+    final bool darkMode = judgeDarknessMode(context);
+    final String? resolvedImageUrl = detailImageUrl;
 
-    return detailImageUrl != null ?
+    return resolvedImageUrl != null ?
 
     CachedNetworkImage(
-      imageUrl: detailImageUrl!,
+      imageUrl: resolvedImageUrl,
       httpHeaders: HttpApiClient.browserHeader,
       cacheManager: ProxyCacheManager.resolve(
         useProxy: judgeIsProxyMode(context),
         proxyAddress: HttpApiClient.currentProxyAddress,
       ),
       imageBuilder: (_, imageProvider) {
-
-        if (bangumiModel.imageColor == null) {
+        if (bangumiModel.imageColor == null && !bangumiModel.isExtractingColor) {
+          bangumiModel.isExtractingColor = true;
           ColorScheme.fromImageProvider(provider: imageProvider).then((coverScheme) {
-
             debugPrint("parse Picture:${coverScheme.primary}");
             bangumiModel.getThemeColor(coverScheme.primary, darkMode: darkMode);
+          }).catchError((Object error) {
+            debugPrint("[BuildDetailImages] extract color failed: $error");
+          }).whenComplete(() {
+            bangumiModel.isExtractingColor = false;
           });
         }
 

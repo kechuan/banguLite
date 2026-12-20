@@ -108,24 +108,22 @@ class _CommentCachePageState extends State<CommentCachePage> with AutomaticKeepA
           debugPrint("waiting ${widget.currentPageIndex + 1}");
           return WaitingBuilder(
             subjectID: widget.id,
-            currentIndex: widget.currentPageIndex,
+            currentIndex: widget.currentPageIndex + 1,
           );
         }
 
         //Status:done
         if (currentPageComments.isNotEmpty) {
           debugPrint("widget.currentPageIndex: ${widget.currentPageIndex + 1} loadData");
-          //isDataLoaded = true;
 
           //提前加载页码以保持浏览体验流畅
           WidgetsBinding.instance.addPostFrameCallback((timestamp) {
+            if (!mounted) return;
             context.read<CommentModel>().loadComments(
-              //widget.id,
               pageIndex: min(
                 widget.currentPageIndex + 2,
                 convertTotalCommentPage(commentModel.commentLength, 10)
               )
-
             );
           });
 
@@ -191,7 +189,7 @@ class const WaitingBuilder({
     return FutureBuilder(
       //通知等待时间——10s
       future: Future.delayed(const Duration(seconds: 10)).then((value) {
-        if (commentModel.commentsData[currentIndex]!.isEmpty) {
+        if (commentModel.commentsData[currentIndex]?.isEmpty == true) {
           commentModel.commentsData.remove(currentIndex);
         }
       }),

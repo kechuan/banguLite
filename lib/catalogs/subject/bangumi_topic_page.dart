@@ -28,6 +28,7 @@ class const BangumiTopicPage({
 
   @override
   Widget build(BuildContext context) {
+    final Color snackColor = getCurrentThemeColor(context);
 
     return BangumiGeneralContentView<TopicModel, TopicInfo, TopicDetails>(
       contentModel: topicModel,
@@ -65,7 +66,7 @@ class const BangumiTopicPage({
             showRequestSnackBar(
               message: message,
               requestStatus: false,
-              backgroundColor: getCurrentThemeColor(context),
+              backgroundColor: snackColor,
             );
           },
         );

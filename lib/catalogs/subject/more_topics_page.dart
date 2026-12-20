@@ -1,8 +1,8 @@
-
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/subject/bangumi_general_more_content_page.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/request_client.dart';
+import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/subjects/topic_details.dart';
 @FFAutoImport()
@@ -16,86 +16,61 @@ import 'package:flutter/material.dart';
 @FFRoute(name: '/moreTopics')
 class const MoreTopicsPage({
   super.key,
-
   required final TopicModel topicModel,
   final Color? bangumiThemeColor,
   final String? title,
-}) extends StatefulWidget {
-
+}) extends StatelessWidget {
   @override
-  State<MoreTopicsPage> createState() => MoreTopicsPageState();
-}
+  Widget build(BuildContext context) {
+    return BangumiGeneralMoreContentView<TopicModel, TopicInfo>(
+      contentModel: topicModel,
+      title: '讨论版块: ${title ?? ''}',
+      bangumiThemeColor: bangumiThemeColor,
+      postCommentType: PostCommentType.postTopic,
+      webUrl: BangumiWebUrls.subjectTopics(topicModel.subjectID),
+      onLoadMore: ({int? offset}) => topicModel.loadSubjectTopics(offset: offset),
+      onTapItem: (innerContext, index) {
+        Navigator.pushNamed(
+          innerContext,
+          Routes.subjectTopic,
+          arguments: {
+            "topicModel": topicModel,
+            "topicInfo": topicModel.contentListData[index],
+            "themeColor": bangumiThemeColor,
+            "sourceTitle": title,
+          },
+        );
+      },
+      onPostContent: (innerContext, message) {
+        final int nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final TopicInfo createdTopic = TopicInfo(
+          id: unExistID,
+          contentTitle: message.$1,
+        )
+          ..createdTime = nowSeconds
+          ..updatedTime = nowSeconds
+          ..repliesCount = 0
+          ..userInformation = AccountModel.loginedUserInformations.userInformation;
 
-class MoreTopicsPageState extends BangumiGeneralMoreContentPageState
-  <
-    MoreTopicsPage,
-    TopicModel,
-    TopicInfo
-  >{
+        topicModel.contentListData.add(createdTopic);
 
-  @override
-  TopicModel getContentModel() => widget.topicModel;
+        topicModel.contentDetailData[unExistID] = TopicDetails()
+          ..content = message.$2
+          ..createdTime = nowSeconds
+          ..updatedTime = nowSeconds
+          ..userInformation = AccountModel.loginedUserInformations.userInformation;
 
-  @override
-  Future<void> loadSubjectTopics({int? offset}) => getContentModel().loadSubjectTopics(offset: offset);
-
-  @override
-  String? get title => '讨论版块: ${widget.title}';
-
-  @override
-  Color? get bangumiThemeColor => widget.bangumiThemeColor;
-
-  @override
-  Function(int index)? get onTap => (index) {
-    Navigator.pushNamed(
-      context,
-      Routes.subjectTopic,
-      arguments: {
-        "topicModel":getContentModel(),
-        "topicInfo":getContentModel().contentListData[index],
-        "themeColor": bangumiThemeColor,
-        "sourceTitle":widget.title
-      }
+        Navigator.pushNamed(
+          innerContext,
+          Routes.subjectTopic,
+          arguments: {
+            "topicModel": topicModel,
+            "topicInfo": createdTopic,
+            "themeColor": getDetailRenderColor(innerContext, bangumiThemeColor),
+            "sourceTitle": title,
+          },
+        );
+      },
     );
-  };
-
-  @override
-  Function((String,String))? get onPostContent => (message) {
-
-    getContentModel().contentListData.add(
-      TopicInfo(
-        id: -1,
-        contentTitle: message.$1
-      )
-
-        ..updatedTime = DateTime.now().millisecondsSinceEpoch
-        ..userInformation = AccountModel.loginedUserInformations.userInformation
-    );
-
-    getContentModel().contentDetailData[-1] = 
-    TopicDetails()
-      ..content = message.$2
-      ..updatedTime = DateTime.now().millisecondsSinceEpoch
-      ..userInformation = AccountModel.loginedUserInformations.userInformation
-    ;
-
-    Navigator.pushNamed(
-      context, 
-      Routes.subjectTopic,
-      arguments: {
-        "topicModel":getContentModel(),
-        "topicInfo": getContentModel().contentListData.last,
-        "themeColor": getDetailRenderColor(context, bangumiThemeColor),
-        "sourceTitle":widget.title
-      }
-    );
-
-  };
-
-  @override
-  PostCommentType? get postCommentType => PostCommentType.postTopic;
-
-  @override
-  String? get webUrl => BangumiWebUrls.subjectTopics(getContentModel().subjectID);
-
+  }
 }
