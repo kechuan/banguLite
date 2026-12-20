@@ -81,16 +81,7 @@ class _CommentImagePanelState extends State<CommentImagePanel> {
               child: UnVisibleResponse(
                 onTap: () {
                   if (!isValid) {
-                    //Navigator.pushNamed(
-                    //  context,
-                    //  Routes.webview,
-                    //  arguments: {"url":widget.imageUrl},
-                    //);
-
-                    launchUrlString(
-                      //mode: LaunchMode.inAppWebView,
-                      targetImageUrl
-                    );
+                    launchUrlString(targetImageUrl);
                   }
 
                   else {
