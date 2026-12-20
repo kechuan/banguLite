@@ -26,6 +26,7 @@ class HistoryModel {
 
   /// 分页范围列表，按页码顺序排列
   final List<HistoryPageRange> historyPages = [];
+  List<int> cachedGroupCounts = const [];
 
   /// 兼容调试展示：key 为该页结束分组下标，value 为 `[startItemIndex, endItemIndex]`
   final Map<int, List<int>> localHistoryPageMap = {};
@@ -59,8 +60,8 @@ class HistoryModel {
       groupIndices[headerText] ??= starIndex;
     }
 
-    final List<int> groupCounts = calculateGroupCounts(groupIndices, dataSource.length);
-    final pages = buildHistoryPages(groupCounts, pageCount: pageCount);
+    cachedGroupCounts = calculateGroupCounts(groupIndices, dataSource.length);
+    final pages = buildHistoryPages(cachedGroupCounts, pageCount: pageCount);
 
     historyPages.addAll(pages);
     for (final page in pages) {
@@ -93,6 +94,19 @@ class HistoryModel {
     }
 
     multiSelectCountNotifier.value = selectedItems.length;
+  }
+
+  int resolveCurrentPageIndex() {
+    if (!historyPageController.hasClients) return 0;
+    return historyPageController.page?.round() ?? 0;
+  }
+
+  bool isPageFullySelected(int pageIndex) {
+    if (pageIndex < 0 || pageIndex >= historyPages.length) return false;
+    final page = historyPages[pageIndex];
+    final rangeData = dataSource.sublist(page.startItemIndex, page.endItemIndex + 1);
+    final pageIds = rangeData.map((item) => item.detailID).whereType<int>().toList();
+    return pageIds.isNotEmpty && pageIds.every(selectedItems.contains);
   }
 
   // 全选/取消全选当前页
@@ -129,6 +143,7 @@ class HistoryModel {
 
   void disposeData() {
     historyPages.clear();
+    cachedGroupCounts = const [];
     localHistoryPageMap.clear();
     groupIndices.clear();
   }

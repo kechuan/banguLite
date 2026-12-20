@@ -3,18 +3,23 @@ import 'dart:typed_data';
 
 import 'package:bangu_lite/catalogs/index/bangumi_sort_page.dart';
 import 'package:bangu_lite/catalogs/index/bangumi_star_page.dart';
+import 'package:bangu_lite/catalogs/surf/bangumi_notifications_page.dart';
 import 'package:bangu_lite/delegates/star_sort_strategy.dart';
 import 'package:bangu_lite/hive/hive_registrar.g.dart';
 import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/request_client.dart';
+import 'package:bangu_lite/internal/services/image_storage_service.dart';
 import 'package:bangu_lite/models/informations/local/sort_filter_query.dart';
 import 'package:bangu_lite/models/informations/local/star_details.dart';
+import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
+import 'package:bangu_lite/models/informations/surf/user_notification_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
+import 'package:bangu_lite/widgets/components/history_page_panels.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -348,6 +353,52 @@ void main() {
         ),
         '收藏时: 7.5\n现在时: 8.2',
       );
+    });
+  });
+
+  group('Surf auxiliary utilities hardening', () {
+    test('resolveNotificationTarget appends & instead of second ? for timeline replies', () {
+      final notification = UserNotification(id: 7)
+        ..notificationType = NotificationType.timelineReply
+        ..contentTitle = '吐槽'
+        ..sourceID = 12345
+        ..relatedID = 999;
+
+      final target = resolveNotificationTarget(notification);
+      final parsedUri = Uri.parse(target.link);
+
+      expect(parsedUri.queryParameters['timelineID'], '12345');
+      expect(parsedUri.queryParameters['sourceTitle'], isNotEmpty);
+      expect(parsedUri.fragment, 'post_999');
+      expect('?'.allMatches(target.link).length, 1);
+    });
+
+    test('sanitizeImageFileName strips illegal filename characters and falls back cleanly', () {
+      final fixedTime = DateTime(2026, 12, 20, 8, 5, 9);
+
+      expect(
+        sanitizeImageFileName('Re:Zero / Season 3?*', now: fixedTime),
+        'Re_Zero _ Season 3_.png',
+      );
+      expect(
+        sanitizeImageFileName('   ...  ', now: fixedTime),
+        'image-2026-12-20 08-05-09.png',
+      );
+      expect(
+        sanitizeImageFileName('cover.png', now: fixedTime),
+        'cover.png',
+      );
+    });
+
+    test('computeHistoryShowTimeFlags marks 15-minute buckets deterministically', () {
+      final baseMs = DateTime(2026, 12, 20, 12, 0).millisecondsSinceEpoch;
+      final items = [
+        SurfTimelineDetails(detailID: 1)..updatedAt = baseMs,
+        SurfTimelineDetails(detailID: 2)..updatedAt = baseMs - 5 * 60 * 1000,
+        SurfTimelineDetails(detailID: 3)..updatedAt = baseMs - 20 * 60 * 1000,
+      ];
+
+      expect(computeHistoryShowTimeFlags(items), [true, false, true]);
     });
   });
 }
