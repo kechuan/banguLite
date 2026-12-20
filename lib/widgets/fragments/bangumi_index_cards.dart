@@ -5,9 +5,11 @@ import 'package:bangu_lite/models/informations/subjects/bangumi_details.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
+import 'package:bangu_lite/widgets/fragments/bangumi_tile.dart';
 import 'package:bangu_lite/widgets/fragments/cached_image_loader.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 /// 番剧绿色等宽评分胶囊（供热番轮播、每日放送与筛选页共用）。
 class const BangumiScoreBadge({
@@ -225,6 +227,61 @@ class const BangumiSubjectGridCard({
             if (item.name != null) openAction();
           }),
         ),
+    );
+  }
+}
+
+/// 番剧列表卡片公共壳（供筛选页与收藏页共用）。
+class const BangumiSubjectListCard({
+  super.key,
+  required final BangumiDetails item,
+  final Widget? trailing,
+  final VoidCallback? onTap,
+  final bool useTransitionContainer = false,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
+    Widget buildSurface(VoidCallback? tapAction) {
+      return Material(
+        color: palette.cardSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: palette.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: MultiProvider(
+          providers: [
+            Provider<BangumiDetails?>.value(value: item),
+            Provider<BangumiListTileConfig?>.value(
+              value: BangumiListTileConfig(
+                trailing: trailing,
+                onTap: tapAction,
+              ),
+            ),
+          ],
+          child: const BangumiListTile(),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: palette.cardShadow,
+      ),
+      child:
+        useTransitionContainer ?
+        TransitionContainer(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          builder: (_, openAction) => buildSurface(openAction),
+          next: BangumiDetailPage(
+            subjectID: item.id ?? 0,
+            injectBangumiInfoDetail: item,
+          ),
+        ) :
+        buildSurface(onTap),
     );
   }
 }

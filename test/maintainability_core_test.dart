@@ -1,10 +1,16 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:bangu_lite/catalogs/index/bangumi_sort_page.dart';
+import 'package:bangu_lite/catalogs/index/bangumi_star_page.dart';
+import 'package:bangu_lite/delegates/star_sort_strategy.dart';
 import 'package:bangu_lite/hive/hive_registrar.g.dart';
+import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/request_client.dart';
+import 'package:bangu_lite/models/informations/local/sort_filter_query.dart';
+import 'package:bangu_lite/models/informations/local/star_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
@@ -235,6 +241,113 @@ void main() {
 
       expect(await pendingRefresh, isFalse);
       expect(AccountModel.loginedUserInformations.accessToken, isNull);
+    });
+  });
+
+  group('Sort and Star maintainability hardening', () {
+    testWidgets('BangumiSortPage paginates sequentially without skipping offsets and renders empty state', (tester) async {
+      final List<int> requestedOffsets = [];
+      final indexModel = _StubIndexModel();
+      final sortKey = GlobalKey<BangumiSortPageState>();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<IndexModel>.value(
+          value: indexModel,
+          child: MaterialApp(
+            home: BangumiSortPage(
+              key: sortKey,
+              searchFetcher: ({
+                required query,
+                required sortType,
+                required searchOffset,
+                cancelToken,
+              }) async {
+                requestedOffsets.add(searchOffset);
+                final List<Map<String, dynamic>> items =
+                  searchOffset >= 20 ?
+                  const [] :
+                  List.generate(
+                    10,
+                    (idx) => {
+                      'id': searchOffset + idx + 1,
+                      'name': 'Anime ${searchOffset + idx + 1}',
+                      'name_cn': '番剧 ${searchOffset + idx + 1}',
+                      'date': '2026-04-01',
+                      'eps': 12,
+                      'rating': {'total': 100, 'score': 8.0, 'rank': searchOffset + idx + 1, 'count': {}},
+                    },
+                  );
+
+                return Response<dynamic>(
+                  requestOptions: RequestOptions(path: '/v0/search/subjects'),
+                  statusCode: 200,
+                  data: {'data': items, 'total': 20},
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      const query = SortFilterQuery(
+        startYear: 2026,
+        startMonth: 1,
+        endYear: 2026,
+        endMonth: 12,
+      );
+
+      await sortKey.currentState!.loadNewData(query);
+      await tester.pump();
+      expect(requestedOffsets, [0]);
+      expect(sortKey.currentState!.messageList.length, 10);
+
+      await sortKey.currentState!.loadMoreData(query);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(requestedOffsets, [0, 10]);
+      expect(sortKey.currentState!.messageList.length, 20);
+    });
+
+    test('buildStarSections does not mutate original Hive items and formats rank/score diff safely', () {
+      final original = StarBangumiDetails()
+        ..bangumiID = 101
+        ..name = 'Original'
+        ..airDate = '2026-04-01'
+        ..joinDate = '2026-04-02'
+        ..rank = 120
+        ..score = 7.5;
+
+      final sections = buildStarSections(
+        rawItems: [original],
+        starsUpdateRating: {
+          101: {'rank': 88, 'score': 8.2},
+        },
+        sortStrategy: const RankSortStrategy(),
+        isReversed: false,
+      );
+
+      expect(original.rank, 120);
+      expect(original.score, 7.5);
+      expect(sections.length, 1);
+
+      final entry = sections.first.items.first;
+      expect(entry.display.rank, 88);
+      expect(
+        formatStarUpdateText(
+          original: entry.original,
+          display: entry.display,
+          sortType: SortType.rank,
+        ),
+        '收藏时: 120\n现在时: 88',
+      );
+      expect(
+        formatStarUpdateText(
+          original: entry.original,
+          display: entry.display,
+          sortType: SortType.score,
+        ),
+        '收藏时: 7.5\n现在时: 8.2',
+      );
     });
   });
 }

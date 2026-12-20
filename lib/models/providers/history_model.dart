@@ -3,6 +3,8 @@ import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/models/informations/surf/surf_timeline_details.dart';
 import 'package:flutter/material.dart';
 
+export 'package:bangu_lite/delegates/star_sort_strategy.dart' show calculateGroupCounts;
+
 /// 单个历史分页对应的分组与条目索引范围（闭区间）。
 class const HistoryPageRange({
   required final int startGroupIndex,
@@ -51,7 +53,7 @@ class HistoryModel {
     dataSource.sort((prev, next) => (next.updatedAt ?? 0).compareTo(prev.updatedAt ?? 0));
 
     for (int starIndex = 0; starIndex < dataSource.length; starIndex++) {
-      final String headerText = SurfTimeSortStrategy().generateHeaderText(
+      final String headerText = const SurfTimeSortStrategy().generateHeaderText(
         dataSource[starIndex].updatedAt ?? 0,
       );
       groupIndices[headerText] ??= starIndex;
@@ -157,13 +159,6 @@ class HistoryModel {
 
     return historyPages[pageIndex].endGroupIndex;
   }
-}
-
-// 分组数量计算逻辑
-List<int> calculateGroupCounts(Map<String, int> groups, int total) {
-  final indices = groups.values.toList()..add(total);
-
-  return List.generate(groups.length, (i) => indices[i + 1] - indices[i]);
 }
 
 /// 将按时间分组后的每组条数切分为页，单页不超过 [pageCount] 条；

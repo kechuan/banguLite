@@ -6,13 +6,23 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/local/star_details.dart';
 
 abstract class SortStrategy {
+  const SortStrategy();
+
   num getSort(StarBangumiDetails details);
   String generateHeaderText(num counter);
-  SortType currentSort = SortType.airDate;
+  SortType get currentSort;
+}
+
+/// 计算按有序分组起点下标切分后的每组条目数量。
+List<int> calculateGroupCounts(Map<String, int> groups, int total) {
+  final List<int> indices = groups.values.toList()..add(total);
+  return List.generate(groups.length, (i) => indices[i + 1] - indices[i]);
 }
 
 // 播出时间排序策略
-class AirDateSortStrategy implements SortStrategy {
+class AirDateSortStrategy extends SortStrategy {
+  const AirDateSortStrategy();
+
   @override
   int getSort(StarBangumiDetails details) => 
   convertDateTime(details.airDate).millisecondsSinceEpoch;
@@ -28,11 +38,13 @@ class AirDateSortStrategy implements SortStrategy {
   }
 
   @override
-  SortType currentSort = SortType.airDate;
+  SortType get currentSort => SortType.airDate;
 }
 
 // 更新时间排序策略
-class UpdateTimeSortStrategy implements SortStrategy {
+class UpdateTimeSortStrategy extends SortStrategy {
+  const UpdateTimeSortStrategy();
+
   @override
   int getSort(StarBangumiDetails details) {
 
@@ -78,11 +90,13 @@ class UpdateTimeSortStrategy implements SortStrategy {
   }
 
   @override
-  SortType currentSort = SortType.updateTime;
+  SortType get currentSort => SortType.updateTime;
 }
 
 // 收藏时间排序策略
-class JoinTimeSortStrategy implements SortStrategy {
+class JoinTimeSortStrategy extends SortStrategy {
+  const JoinTimeSortStrategy();
+
   @override
   int getSort(StarBangumiDetails details) => 
   convertDateTime(details.joinDate).millisecondsSinceEpoch;
@@ -97,14 +111,16 @@ class JoinTimeSortStrategy implements SortStrategy {
   }
 
   @override
-  SortType currentSort = SortType.joinTime;
+  SortType get currentSort => SortType.joinTime;
 }
 
 //评分信息排序 
-class ScoreSortStrategy implements SortStrategy {
+class ScoreSortStrategy extends SortStrategy {
+  const ScoreSortStrategy();
+
   @override
   num getSort(StarBangumiDetails details) {
-    return details.score!;
+    return details.score ?? 0.0;
   }
 
   @override
@@ -125,13 +141,15 @@ class ScoreSortStrategy implements SortStrategy {
   }
 
   @override
-  SortType currentSort = SortType.score;
+  SortType get currentSort => SortType.score;
 }
 
 //排名信息排序 
-class RankSortStrategy implements SortStrategy {
+class RankSortStrategy extends SortStrategy {
+  const RankSortStrategy();
+
   @override
-  int getSort(StarBangumiDetails details) => details.rank!;
+  int getSort(StarBangumiDetails details) => details.rank ?? 0;
 
   @override
   String generateHeaderText(num rank) {
@@ -140,11 +158,13 @@ class RankSortStrategy implements SortStrategy {
   }
 
   @override
-  SortType currentSort = SortType.rank;
+  SortType get currentSort => SortType.rank;
 }
 
 // 收藏时间排序策略
-class SurfTimeSortStrategy implements SortStrategy {
+class SurfTimeSortStrategy extends SortStrategy {
+  const SurfTimeSortStrategy();
+
   @override
   int getSort(StarBangumiDetails details) => 
   convertDateTime(details.joinDate).millisecondsSinceEpoch;
@@ -159,5 +179,5 @@ class SurfTimeSortStrategy implements SortStrategy {
   }
 
   @override
-  SortType currentSort = SortType.joinTime;
+  SortType get currentSort => SortType.joinTime;
 }
