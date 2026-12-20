@@ -42,10 +42,11 @@ import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
 import 'package:bangu_lite/models/providers/topic_model.dart';
 import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/models/state/async_state.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
+import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
 import 'package:bangu_lite/widgets/dialogs/network_setup_guide_dialog.dart';
 import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
-import 'package:bangu_lite/widgets/fragments/bangumi_content_appbar.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/star_button.dart';
 import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
@@ -54,6 +55,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:provider/provider.dart';
+
+bool testHiveBoxesInitialized = false;
+
+Future<void> ensureTestHiveBoxesOpen() async {
+  if (testHiveBoxesInitialized) {
+    await MyHive.historySurfDataBase.clear();
+    await MyHive.starBangumisDataBase.clear();
+    await MyHive.loginUserDataBase.clear();
+    return;
+  }
+
+  if (!Hive.isAdapterRegistered(0)) {
+    Hive.registerAdapters();
+  }
+
+  MyHive.historySurfDataBase = await Hive.openBox<SurfTimelineDetails>(
+    HiveBoxKey.historySurfDataBase,
+    bytes: Uint8List(0),
+  );
+  MyHive.starBangumisDataBase = await Hive.openBox<StarBangumiDetails>(
+    HiveBoxKey.starBangumisDataBase,
+    bytes: Uint8List(0),
+  );
+  MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
+    HiveBoxKey.loginUserDataBase,
+    bytes: Uint8List(0),
+  );
+  MyHive.downloadDir = null;
+  testHiveBoxesInitialized = true;
+}
+
+Future<void> closeTestHiveBoxes() async {
+  if (!testHiveBoxesInitialized) return;
+  await MyHive.historySurfDataBase.close();
+  await MyHive.starBangumisDataBase.close();
+  await MyHive.loginUserDataBase.close();
+}
 
 class TestIndexModel extends IndexModel {
   @override
@@ -144,6 +182,10 @@ class HangingCancelAdapter implements HttpClientAdapter {
 
 
 void main() {
+  tearDownAll(() async {
+    await closeTestHiveBoxes();
+  });
+
   group('AsyncState', () {
     test('reports flags and preserves previousData across loading and error', () {
       const AsyncState<int> idle = AsyncIdle();
@@ -307,7 +349,9 @@ void main() {
           ..rank = 100,
       );
       expect(starred.ratingList['count'], isA<Map>());
-      expect(starred.rating.count, isEmpty);
+      expect(starred.rating.count, {
+        for (int i = 1; i <= 10; i++) '$i': 0,
+      });
 
       expect(convertRankList({}), isEmpty);
       expect(convertRankList({'10': 5, '1': 1}).keys.first, '1');
@@ -686,26 +730,13 @@ void main() {
 
   group('UI regression checks', () {
     setUpAll(() async {
-      Hive.registerAdapters();
-      MyHive.historySurfDataBase = await Hive.openBox<SurfTimelineDetails>(
-        HiveBoxKey.historySurfDataBase,
-        bytes: Uint8List(0),
-      );
-      MyHive.starBangumisDataBase = await Hive.openBox<StarBangumiDetails>(
-        HiveBoxKey.starBangumisDataBase,
-        bytes: Uint8List(0),
-      );
-      MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
-        HiveBoxKey.loginUserDataBase,
-        bytes: Uint8List(0),
-      );
-      MyHive.downloadDir = null;
+      await ensureTestHiveBoxesOpen();
     });
 
-    tearDownAll(() async {
-      await MyHive.historySurfDataBase.close();
-      await MyHive.starBangumisDataBase.close();
-      await MyHive.loginUserDataBase.close();
+    tearDown(() async {
+      await MyHive.historySurfDataBase.clear();
+      await MyHive.starBangumisDataBase.clear();
+      await MyHive.loginUserDataBase.clear();
     });
 
     testWidgets('SettingsPage renders without ListTile hidden-background error', (tester) async {
@@ -970,8 +1001,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(tester.takeException(), isNull);
-      final scaffoldTheme = Theme.of(tester.element(find.byType(Scaffold)));
-      expect(scaffoldTheme.scaffoldBackgroundColor, const Color(0xFF2C2C2C));
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      final palette = AppSurfacePalette.of(tester.element(find.byType(Scaffold)));
+      expect(scaffold.backgroundColor, palette.canvas);
     });
 
     testWidgets('BangumiGeneralContentView resolves fallback and custom themeColor in light mode', (tester) async {
@@ -1010,17 +1042,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(tester.takeException(), isNull);
-      final scaffoldTheme = Theme.of(tester.element(find.byType(Scaffold)));
-      expect(
-        scaffoldTheme.scaffoldBackgroundColor,
-        scaffoldTheme.colorScheme.surface,
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      final palette = AppSurfacePalette.of(tester.element(find.byType(Scaffold)));
+      expect(scaffold.backgroundColor, palette.canvas);
+      final headerBar = tester.widget<GeneralContentHeaderBar>(
+        find.byType(GeneralContentHeaderBar),
       );
-      final contentAppbar = tester.widget<BangumiContentAppbar>(
-        find.byType(BangumiContentAppbar),
+      expect(headerBar.titleText, 'Light Topic');
+      final authorCard = tester.widget<GeneralContentAuthorContentCard>(
+        find.byType(GeneralContentAuthorContentCard),
       );
       expect(
-        contentAppbar.surfaceColor,
-        convertFineTuneColor(Colors.teal, lumiScaleType: ScaleType.min).withValues(alpha: 0.6),
+        authorCard.readableThemeColor,
+        convertFineTuneColor(Colors.teal, darkMode: false, readableMode: true),
       );
     });
 
@@ -1245,11 +1279,7 @@ void main() {
       bool webViewTriggered = false;
       String? capturedTokenUrl;
 
-      Hive.registerAdapters();
-      MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
-        HiveBoxKey.loginUserDataBase,
-        bytes: Uint8List(0),
-      );
+      await ensureTestHiveBoxesOpen();
 
       HttpApiClient.client.httpClientAdapter = OAuthSequenceAdapter(
         onFetch: (options) {
@@ -1286,7 +1316,7 @@ void main() {
       addTearDown(() async {
         HttpApiClient.client.httpClientAdapter = previousAdapter;
         AccountModel.loginedUserInformations = previousUserInfo;
-        await MyHive.loginUserDataBase.close();
+        await MyHive.loginUserDataBase.clear();
       });
 
       final accountModel = AccountModel();
@@ -1631,20 +1661,7 @@ void main() {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
 
-      Hive.registerAdapters();
-      MyHive.historySurfDataBase = await Hive.openBox<SurfTimelineDetails>(
-        HiveBoxKey.historySurfDataBase,
-        bytes: Uint8List(0),
-      );
-      MyHive.starBangumisDataBase = await Hive.openBox<StarBangumiDetails>(
-        HiveBoxKey.starBangumisDataBase,
-        bytes: Uint8List(0),
-      );
-      MyHive.loginUserDataBase = await Hive.openBox<LoginedUserInformations>(
-        HiveBoxKey.loginUserDataBase,
-        bytes: Uint8List(0),
-      );
-      MyHive.downloadDir = null;
+      await ensureTestHiveBoxesOpen();
 
       final indexModel = TestIndexModel()
         ..userConfig = (AppConfig()..isUpdateAlert = false);
@@ -1659,9 +1676,9 @@ void main() {
       addTearDown(() async {
         tester.view.resetPhysicalSize();
         tester.view.resetDevicePixelRatio();
-        await MyHive.historySurfDataBase.close();
-        await MyHive.starBangumisDataBase.close();
-        await MyHive.loginUserDataBase.close();
+        await MyHive.historySurfDataBase.clear();
+        await MyHive.starBangumisDataBase.clear();
+        await MyHive.loginUserDataBase.clear();
       });
 
       await tester.pumpWidget(
