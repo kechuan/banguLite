@@ -23,9 +23,12 @@ final pathRegExp = RegExp(r'^[^?]*');
 final anchorRegExp = RegExp(r'#post_(\d+)');
 
 void appRouteMethodListener(BuildContext context, String link, {dynamic data}) {
-
-  final routeLink = BangumiHostConfig.convertToActiveWebLink(link);
-  final appRouteUri = Uri.parse(routeLink);
+  final String routeLink = BangumiHostConfig.convertToActiveWebLink(link);
+  final Uri? appRouteUri = Uri.tryParse(routeLink);
+  if (appRouteUri == null) {
+    launchUrlString(link);
+    return;
+  }
 
   if (
     routeLink.startsWith(BangumiWebUrls.baseUrl) ||
@@ -49,9 +52,13 @@ void appRouteMethodListener(BuildContext context, String link, {dynamic data}) {
 
     final int? postReferID = int.tryParse(anchorRegExp.firstMatch(routeLink)?.group(1) ?? "");
 
+    final String normalizedPathLink = matchLink?.endsWith('/') == true ?
+      matchLink!.substring(0, matchLink.length - 1) :
+      (matchLink ?? '');
+
     if (
-      routeLink == BangumiWebUrls.subject(resID) ||
-      routeLink == BangumiWebUrls.relativeSubject(resID)
+      normalizedPathLink == BangumiWebUrls.subject(resID) ||
+      normalizedPathLink == BangumiWebUrls.relativeSubject(resID)
     ) {
       if (context.mounted) Navigator.pushNamed(context, Routes.subjectDetail, arguments: {"subjectID":resID});
     }
@@ -201,10 +208,8 @@ void appRouteMethodListener(BuildContext context, String link, {dynamic data}) {
           arguments: {
             "selectedGroupInfo": GroupInfo()
               ..groupName = parsedGroupName
-              ..groupTitle = parsedGroupTitle
-            ,
-            "referPostContentID": postReferID,
-          }
+              ..groupTitle = parsedGroupTitle,
+          },
         );
       }
     }

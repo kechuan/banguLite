@@ -2,9 +2,7 @@ import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';
 import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
-import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
-import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
@@ -13,7 +11,6 @@ import 'package:bangu_lite/widgets/fragments/cached_image_loader.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:ff_annotation_route_core/ff_annotation_route_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bbcode/flutter_bbcode.dart';
 import 'package:provider/provider.dart';
 
 @FFRoute(name: '/loginAuth')
@@ -109,14 +106,10 @@ class const BangumiAuthPage({
                     '[center][b]注意[/b] 镜像站可能会有[b]不一样[/b]的OAuth请求方式[/center]'
                     '[center]在通过其请求回到APP时可能会有额外的步骤[/center]'
                     ,
-                    stylesheet: BBStylesheet(
-                      tags: allEffectTag,
-                      defaultText: TextStyle(
-                        height: 2,
-                        fontFamilyFallback: convertSystemFontFamily(),
-                        fontSize: AppFontSize.s16,
-                        color: judgeDarknessMode(context) ? Colors.white : Colors.black,
-                      )
+                    stylesheet: appDefaultBBStyleSheet(
+                      context,
+                      lineHeight: 2,
+                      overflow: null,
                     ),
                   ),
                 ),

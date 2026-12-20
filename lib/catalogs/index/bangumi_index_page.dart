@@ -9,6 +9,7 @@ import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/dialogs/new_update_dialog.dart';
+import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:bangu_lite/widgets/views/index_shell.dart';
@@ -42,7 +43,24 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
     // 全局账号会话在首帧构建完成后初始化，避免在 build 阶段同步触发 AccountModel.notifyListeners()
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<AccountModel>().initModel(context);
+      context.read<AccountModel>().initModel(
+        onNeedWebViewVerify: (tokenUrl, requestBody) async {
+          if (!mounted) return null;
+          return showOAuthTokenVerifyDialog(
+            context,
+            tokenUrl: tokenUrl,
+            requestBody: requestBody,
+          );
+        },
+        onError: (message) {
+          if (!mounted) return;
+          showRequestSnackBar(
+            backgroundColor: getCurrentThemeColor(context),
+            message: message,
+            requestStatus: false,
+          );
+        },
+      );
     });
 
     appRouteSubscription = bus.onAppRoute((event) {

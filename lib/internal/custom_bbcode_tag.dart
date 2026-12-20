@@ -1,269 +1,117 @@
-
-import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
 import 'package:bangu_lite/internal/proxy_cache.dart';
 import 'package:bangu_lite/internal/request_client.dart';
-import 'package:bangu_lite/internal/utils/callback.dart';
-import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/fragments/bbcode_displays.dart';
 import 'package:bangu_lite/widgets/fragments/comment_image_panel.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
-import 'package:bangu_lite/widgets/fragments/unvisible_response.dart';
 import 'package:bbob_dart/bbob_dart.dart' as bbob;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bbcode/flutter_bbcode.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
+export 'package:bangu_lite/widgets/fragments/bbcode_displays.dart';
+
+String? firstBBAttributeKey(Map<String, String>? attributes) {
+  if (attributes == null || attributes.isEmpty) return null;
+  return attributes.entries.first.key;
+}
+
+String? firstBBAttributeValue(Map<String, String>? attributes) {
+  if (attributes == null || attributes.isEmpty) return null;
+  return attributes.entries.first.value;
+}
+
+List<AbstractTag> buildBBCodeTags({
+  bool richless = false,
+  bool showCodeHeader = true,
+  Color? linkColor,
+  bool underlineLinks = true,
+}) {
+  final List<AbstractTag> tags = [
+    BoldTag(),
+    PatchItalicTag(),
+    UnderlineTag(),
+    StrikeThroughTag(),
+    PatchColorTag(),
+    SizeTag(),
+    AdapterQuoteTag(),
+    LeftAlignTag(),
+    CenterAlignTag(),
+    RightAlignTag(),
+    MaskTag(),
+    BangumiStickerTag(),
+    BangumiNetStickerTag(),
+    AdapterUrlTag(
+      tagName: "URL",
+      linkColor: linkColor,
+      underline: underlineLinks,
+    ),
+    AdapterUrlTag(
+      tagName: "url",
+      linkColor: linkColor,
+      underline: underlineLinks,
+    ),
+  ];
+
+  if (!richless) {
+    tags.addAll([
+      LateLoadImgTag(),
+      LateLoadImgTag(tagName: "photo"),
+      LateLoadImgTag(tagName: "IMG"),
+      CodeTag(showHeader: showCodeHeader),
+      UserTag(),
+    ]);
+  }
+
+  return List<AbstractTag>.unmodifiable(tags);
+}
+
+final List<AbstractTag> richlessEffectTag = buildBBCodeTags(richless: true);
+final List<AbstractTag> allEffectTag = buildBBCodeTags(richless: false);
+
 BBStylesheet appDefaultBBStyleSheet(
   BuildContext context, {
-    bool selectableText = false,
-    bool richless = false,
-    double? fontSize,
-    Color? textColor,
-    FontWeight? fontWeight,
-    Color? linkColor,
-    bool underlineLinks = true,
-  }
-) {
-  final List<AbstractTag> baseTags = richless ? richlessEffectTag : allEffectTag;
+  bool selectableText = false,
+  bool richless = false,
+  bool showCodeHeader = true,
+  double? fontSize,
+  double? lineHeight,
+  Color? textColor,
+  FontWeight? fontWeight,
+  Color? linkColor,
+  bool underlineLinks = true,
+  TextOverflow? overflow = TextOverflow.ellipsis,
+}) {
   final List<AbstractTag> resolvedTags =
-    (linkColor == null && underlineLinks) ?
-    baseTags :
-    [
-      for (final tag in baseTags)
-        if (tag is AdapterUrlTag)
-          AdapterUrlTag(
-            tagName: tag.tagName,
-            onTap: tag.onTap,
-            linkColor: linkColor,
-            underline: underlineLinks,
-          )
-        else
-          tag,
-    ];
+    (
+      showCodeHeader &&
+      linkColor == null &&
+      underlineLinks
+    ) ?
+    (richless ? richlessEffectTag : allEffectTag) :
+    buildBBCodeTags(
+      richless: richless,
+      showCodeHeader: showCodeHeader,
+      linkColor: linkColor,
+      underlineLinks: underlineLinks,
+    );
 
   return BBStylesheet(
     tags: resolvedTags,
     selectableText: selectableText,
     defaultText: TextStyle(
-      overflow: TextOverflow.ellipsis,
+      overflow: overflow,
+      height: lineHeight,
       fontSize: fontSize ?? AppFontSize.s16,
       fontWeight: fontWeight,
       fontFamilyFallback: convertSystemFontFamily(),
       color: textColor ?? (judgeDarknessMode(context) ? Colors.white : Colors.black),
-    )
+    ),
   );
-}
-
-
-final List<AbstractTag> richlessEffectTag = [
-  BoldTag(),
-  //ItalicTag(),
-  PatchItalicTag(),
-  UnderlineTag(),
-  StrikeThroughTag(),
-  PatchColorTag(),
-  SizeTag(),
-
-  AdapterQuoteTag(),
-  LeftAlignTag(),
-  CenterAlignTag(),
-  RightAlignTag(),
-  MaskTag(),
-  BangumiStickerTag(),
-  BangumiNetStickerTag(),
-
-  AdapterUrlTag(tagName: "URL"),
-  AdapterUrlTag(tagName: "url"),
-];
-
-final List<AbstractTag> allEffectTag = [
-  ...richlessEffectTag,
-
-  //RichTag
-  LateLoadImgTag(),
-  LateLoadImgTag(tagName: "photo"),
-  LateLoadImgTag(tagName: "IMG"),
-
-  CodeTag(),
-  UserTag(),
-];
-
-class const MaskDisplay({
-  super.key,
-  required final String maskText,
-  required final List<InlineSpan> content,
-  final bool selectable = true,
-}) extends StatefulWidget {
-
-  @override
-  State<MaskDisplay> createState() => _MaskDisplayState();
-}
-
-class _MaskDisplayState extends State<MaskDisplay> {
-  final ValueNotifier<bool> activedNotifier = ValueNotifier<bool>(false);
-
-  @override
-  void dispose() {
-    activedNotifier.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-
-    bool isDarkMode = judgeDarknessMode(context);
-
-    return MouseRegion(
-      onEnter: (event) => activedNotifier.value = true,
-      onExit: (event) => activedNotifier.value = false,
-      child: Listener( //手势不知道和哪个组件冲突了 怀疑是BBCode内部也实现了空白的手势处理组件 那我干脆用Listener好了
-        //onTap: () => activedNotifier.value = true,
-        onPointerDown: (event) => activedNotifier.value = true,
-
-        child:
-        ValueListenableBuilder(
-          valueListenable: activedNotifier,
-          builder: (_, activedStatus, _) {
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                //color: isDarkMode ? AppThemeColor.macha.color : Colors.black,
-                color: isDarkMode ? getCurrentThemeColor(context) : Colors.black,
-                boxShadow: [
-                  BoxShadow(
-                    //color: isDarkMode ? AppThemeColor.macha.color : Colors.black,
-                    color: isDarkMode ? getCurrentThemeColor(context) : Colors.black,
-                    blurRadius: 2,
-                    spreadRadius: 1
-                  )
-                ]
-              ),
-              child: TweenAnimationBuilder<Color?>(
-                duration: const Duration(milliseconds: 300),
-                tween: ColorTween(
-                  //begin: isDarkMode ? AppThemeColor.macha.color : Colors.black,
-                  //end: isDarkMode ? (activedStatus ? Colors.black : AppThemeColor.macha.color) : (activedStatus ? Colors.white : Colors.black),
-
-                  begin: isDarkMode ? getCurrentThemeColor(context) : Colors.black,
-                  end: isDarkMode ? (activedStatus ? Colors.black : getCurrentThemeColor(context)) : (activedStatus ? Colors.white : Colors.black),
-                ),
-
-                builder: (_, color, _) {
-                  //MergeStyle
-                  List<InlineSpan> newInlineSpan = widget.content.map(
-                    (currentSpan) {
-                      return TextSpan(
-                        text: currentSpan.toPlainText(),
-                        style: currentSpan.style!.merge(TextStyle(color: color)),
-                      );
-                    }
-                  ).toList();
-
-                  return widget.selectable ? 
-                  SelectableText.rich(TextSpan(children: newInlineSpan)) :
-                  RichText(text: TextSpan(children: newInlineSpan));
-
-                }
-              ),
-            );
-          }
-        )
-
-      )
-    );
-
-  }
-}
-
-class const AdapterQuoteDisplay({
-  super.key,
-  required final List<InlineSpan> content,
-  final String? author,
-  final TextStyle headerTextStyle = const TextStyle(),
-}) extends StatelessWidget {
-
-  @override
-  Widget build(BuildContext context) {
-
-    bool isDarkMode = judgeDarknessMode(context);
-
-    return Theme(
-      data: ThemeData(
-        brightness: Theme.brightnessOf(context),
-      ),
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(
-          border: Border(left: BorderSide(color: Colors.grey, width: 2))),
-        child: Column(
-          children: [
-            if (author != null)
-            Container(
-              padding: const EdgeInsets.all(5),
-              width: double.infinity,
-              decoration: 
-              const BoxDecoration(
-                //color: Colors.white,
-                border: Border(bottom: BorderSide(color: Colors.grey, width: 1))
-              ),
-              child: ScalableText("$author 说:", style: headerTextStyle),
-
-            ),
-            Builder(
-              builder: (_) {
-
-                List<InlineSpan> newInlineSpan = content.map(
-                  (currentSpan) {
-
-                    //quote 无法 提取出 mask 的 text
-                    //或者说 mask 无法兼容 quote的渲染
-
-                    // 噢 直接抛出 WidgetSpan 就好了...
-                    if (currentSpan is WidgetSpan) return currentSpan;
-
-                    return TextSpan(
-                      text: currentSpan.toPlainText(),
-                      style: currentSpan.style?.merge(TextStyle(color: isDarkMode ? Colors.white : Colors.black)),
-                    );
-                  }
-                ).toList();
-
-                return UnVisibleResponse(
-                  onTap: () {
-                    if (content.isEmpty) return;
-                    Clipboard.setData(
-                      ClipboardData(
-                        text: content.last.toPlainText().split('说:').last.trim()
-                      )
-                    );
-
-                    fadeToaster(
-                      context: context,
-                      message: "引用内容已复制到剪切板",
-                      color: getCurrentThemeColor(context).withValues(alpha: 0.6)
-                    );
-                  },
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(5),
-                    child: RichText(text: TextSpan(children: newInlineSpan))
-                  ),
-                );
-              }
-            )
-          ],
-        ),
-      ),
-    );
-  }
-
-
-
 }
 
 class AdapterUrlTag({
@@ -274,29 +122,40 @@ class AdapterUrlTag({
 }) extends StyleTag {
   this : super(tagName ?? "url");
 
-  void handleUrlTap(String link) async {
+  Future<void> handleUrlTap(String link) async {
+    final String trimmedLink = link.trim();
+    if (trimmedLink.isEmpty) return;
+
     if (onTap != null) {
-      onTap!(link);
+      onTap!(trimmedLink);
       return;
     }
 
-    await canLaunchUrlString(link).then((launchable) {
-      if (launchable) bus.emitAppRoute(link);
-    });
+    try {
+      final bool launchable = await canLaunchUrlString(trimmedLink);
+      if (launchable) {
+        bus.emitAppRoute(trimmedLink);
+      }
+    } catch (e) {
+      debugPrint('[AdapterUrlTag] handleUrlTap error ($trimmedLink): $e');
+    }
   }
 
   @override
   void onTagStart(FlutterRenderer renderer) {
-    late String url;
-    if (renderer.currentTag?.attributes.isNotEmpty ?? false) {
-      url = renderer.currentTag!.attributes.keys.first;
-    } else if (renderer.currentTag?.children.isNotEmpty ?? false) {
-      url = renderer.currentTag!.children.first.textContent;
-    } else {
-      url = "URL is missing!";
-    }
+    final bbob.Element? currentTag = renderer.currentTag;
+    final String? attrUrl = firstBBAttributeKey(currentTag?.attributes)?.trim();
+    final String bodyUrl = currentTag?.textContent.trim() ?? '';
+    final String url =
+      (attrUrl != null && attrUrl.isNotEmpty) ?
+      attrUrl :
+      bodyUrl;
 
-    renderer.pushTapAction(() => handleUrlTap(url));
+    renderer.pushTapAction(() {
+      if (url.isNotEmpty) {
+        handleUrlTap(url);
+      }
+    });
     super.onTagStart(renderer);
   }
 
@@ -318,110 +177,60 @@ class AdapterUrlTag({
   }
 }
 
-class CodeTag extends AdvancedTag{
+class CodeTag extends AdvancedTag {
+  CodeTag({
+    this.showHeader = true,
+  }) : super("code");
 
-  //同种名称的 不同功能 or 不同名称 同种功能
-  /// CodeTag({this.tagName = 'code'}) : super("code");
-  /// CodeTag({this.tagName = 'code'}) : super(tagName ?? "code");
-  CodeTag({this.tagName = 'code'}) : super("code");
-
-  final String? tagName;
+  final bool showHeader;
 
   @override
   List<InlineSpan> parse(FlutterRenderer renderer, bbob.Element element) {
-
     if (element.children.isEmpty) return [TextSpan(text: "[$tag]")];
 
-    //String codeText = element.children.first.textContent;
-    String codeText = element.children.map((currentNode) => currentNode.textContent).join();
+    final String codeText = element.children.map((currentNode) => currentNode.textContent).join();
 
     return [
       WidgetSpan(
-        child: Padding(
-          padding: Padding16,
-          child: Builder(
-            builder: (context) {
-              return Container(
-                color: Colors.grey.withValues(alpha: 0.1),
-                child: Column(
-                  children: [
-
-                    if(tagName != 'codeExample')
-                    Padding(
-                      padding: PaddingH6,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-
-                          const ScalableText("Code", style: TextStyle(fontSize: 14, color: Colors.grey)),
-
-                          IconButton(
-                            onPressed: () => copyClipboardCallback(context, codeText),
-                            icon: const Icon(Icons.copy),
-                            iconSize: 18,
-                            color: Colors.grey,
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    ScalableText(codeText, selectable: true),
-                  ],
-                ),
-              );
-            }
-          ),
+        child: CodeBlockDisplay(
+          codeText: codeText,
+          showHeader: showHeader,
         ),
-
-      )
+      ),
     ];
   }
-
-
-
 }
 
 class UserTag extends WrappedStyleTag {
-
   UserTag() : super("user");
-
-  //同种名称的 不同功能 or 不同名称 同种功能
-  /// CodeTag({this.tagName = 'code'}) : super("code");
-  /// CodeTag({this.tagName = 'code'}) : super(tagName ?? "code");
 
   @override
   List<InlineSpan> wrap(FlutterRenderer renderer, bbob.Element element, List<InlineSpan> spans) {
+    if (spans.isEmpty) return const [];
 
-    return [ 
+    final String userText = spans.map((span) => span.toPlainText()).join();
+
+    return [
       WidgetSpan(
-        child: Builder(
-          builder: (context) {
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withValues(alpha: 0.5),
-                    spreadRadius: 1,
-                    blurRadius: 1,
-                    offset: const Offset(0, 1), // changes position of shadow
-                  ),
-
-                ]
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withValues(alpha: 0.5),
+                spreadRadius: 1,
+                blurRadius: 1,
+                offset: const Offset(0, 1),
               ),
-              child: ScalableText(
-                '@${spans.first.toPlainText()}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            );
-          }
+            ],
+          ),
+          child: ScalableText(
+            '@$userText',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
         ),
-
       ),
     ];
-
   }
-
-
 }
 
 class MaskTag extends WrappedStyleTag {
@@ -429,23 +238,16 @@ class MaskTag extends WrappedStyleTag {
 
   @override
   List<InlineSpan> wrap(
-    FlutterRenderer renderer, 
-    bbob.Element element, 
-    List<InlineSpan> spans
+    FlutterRenderer renderer,
+    bbob.Element element,
+    List<InlineSpan> spans,
   ) {
-
-    String? text = element.attributes.isNotEmpty ?
-    element.attributes.values.first :
-    null
-    ;
-
     return [
       WidgetSpan(
         child: MaskDisplay(
-          maskText: text ?? "mask",
           content: spans,
           selectable: renderer.stylesheet.selectableText,
-        )
+        ),
       ),
     ];
   }
@@ -456,91 +258,75 @@ class PatchItalicTag extends AdvancedTag {
 
   @override
   List<InlineSpan> parse(FlutterRenderer renderer, bbob.Element element) {
-
-    String textItalicContent = element.textContent;
+    final String textItalicContent = element.textContent;
 
     return [
       WidgetSpan(
         alignment: PlaceholderAlignment.baseline,
         baseline: TextBaseline.alphabetic,
         child: Transform(
-          // -0.1 是非常克制的倾斜，看起来既有斜体感，又不会像系统默认的那样“躺倒”
           transform: Matrix4.skewX(-0.2),
-          child: ScalableText(
-            textItalicContent,
-          ),
+          child: ScalableText(textItalicContent),
         ),
-      )
+      ),
     ];
   }
 }
 
-class BangumiStickerTag extends AdvancedTag{
-
+class BangumiStickerTag extends AdvancedTag {
   BangumiStickerTag() : super("sticker");
 
   @override
   List<InlineSpan> parse(FlutterRenderer renderer, bbob.Element element) {
-
     if (element.children.isEmpty) {
       return [TextSpan(text: "[$tag]")];
     }
 
-    String imageUrl = element.textContent;
+    final String imageUrl = element.textContent;
 
-    //scale的参数是指代 多少个图片的像素去渲染一个像素
-    //因此值越大反而让整体图片越小。。奇怪的描述方式
+    // scale 参数指代多少图片像素映射到一个逻辑像素
     final image = Image.asset(
       imageUrl,
       scale: (1 / AppFontSize.scale.fontScale) - 0.2,
-      errorBuilder: (context, error, stack) => ScalableText("[$tag]")
+      errorBuilder: (context, error, stack) => ScalableText("[$tag]"),
     );
 
     return [
-      WidgetSpan(
-        child: image,
-      )
+      WidgetSpan(child: image),
     ];
   }
-
 }
 
-class BangumiNetStickerTag extends AdvancedTag{
-
+class BangumiNetStickerTag extends AdvancedTag {
   BangumiNetStickerTag() : super("net_sticker");
 
   @override
   List<InlineSpan> parse(FlutterRenderer renderer, bbob.Element element) {
-
     if (element.children.isEmpty) return [TextSpan(text: "[$tag]")];
 
     final image = SizedBox(
       height: 65,
       width: 65,
-
       child: Builder(
         builder: (context) {
           return CachedNetworkImage(
             imageUrl: element.textContent,
             httpHeaders: HttpApiClient.browserHeader,
             scale: 3,
-            //这里没有context环境 只能自己Builder标一个了
             cacheManager: ProxyCacheManager.resolve(
               useProxy: judgeIsProxyMode(context),
               proxyAddress: HttpApiClient.currentProxyAddress,
             ),
+            errorWidget: (context, url, error) => ScalableText("[$tag]"),
           );
-        }
+        },
       ),
     );
 
     return [
-      WidgetSpan(
-        child: image,
-      )
+      WidgetSpan(child: image),
     ];
   }
-
 }
 
 class LateLoadImgTag extends AdvancedTag {
@@ -550,19 +336,18 @@ class LateLoadImgTag extends AdvancedTag {
 
   @override
   List<InlineSpan> parse(FlutterRenderer renderer, bbob.Element element) {
-
     if (element.children.isEmpty) {
       return [TextSpan(text: "[$tag]")];
     }
 
-    String imageUrl = element.children.first.textContent;
+    String imageUrl = element.textContent.trim();
+    if (imageUrl.isEmpty) {
+      return [TextSpan(text: "[$tag]")];
+    }
 
     if (tagName == "photo") {
       imageUrl = BangumiAPIUrls.imgurl(imageUrl);
     }
-
-    //debugPrint("lateLoad textContent:${imageUrl}");
-    //目标: 只获取图片大小 并显示成一个Widget 直到。。你再次点击 以获取真正的图片.
 
     if (renderer.peekTapAction() != null) {
       return [
@@ -570,8 +355,8 @@ class LateLoadImgTag extends AdvancedTag {
           child: GestureDetector(
             onTap: renderer.peekTapAction(),
             child: CommentImagePanel(imageUrl: imageUrl),
-          )
-        )
+          ),
+        ),
       ];
     }
 
@@ -579,16 +364,23 @@ class LateLoadImgTag extends AdvancedTag {
   }
 }
 
-class SizeTag extends StyleTag{
+class SizeTag extends StyleTag {
   SizeTag() : super('size');
+
+  static const double minFontSize = 8.0;
+  static const double maxFontSize = 64.0;
 
   @override
   TextStyle transformStyle(TextStyle oldStyle, Map<String, String>? attributes) {
-    if (attributes?.entries.isEmpty ?? true) return oldStyle;
+    final String? rawSize = firstBBAttributeKey(attributes);
+    if (rawSize == null || rawSize.isEmpty) return oldStyle;
 
-    double fontSize = double.tryParse(attributes?.entries.first.key ?? "0.0")!;
-    if (fontSize == 0.0) return oldStyle;
-    return oldStyle.copyWith(fontSize: fontSize);
+    final double? parsedSize = double.tryParse(rawSize);
+    if (parsedSize == null || parsedSize <= 0) return oldStyle;
+
+    return oldStyle.copyWith(
+      fontSize: parsedSize.clamp(minFontSize, maxFontSize).toDouble(),
+    );
   }
 }
 
@@ -601,9 +393,11 @@ class AdapterQuoteTag extends WrappedStyleTag {
 
   @override
   List<InlineSpan> wrap(
-    FlutterRenderer renderer, bbob.Element element, List<InlineSpan> spans) {
-    String? author =
-      element.attributes.isNotEmpty ? element.attributes.values.first : null;
+    FlutterRenderer renderer,
+    bbob.Element element,
+    List<InlineSpan> spans,
+  ) {
+    final String? author = firstBBAttributeValue(element.attributes);
 
     return [
       WidgetSpan(
@@ -611,7 +405,7 @@ class AdapterQuoteTag extends WrappedStyleTag {
           author: author,
           headerTextStyle: headerTextStyle,
           content: spans,
-        )
+        ),
       ),
     ];
   }
@@ -620,16 +414,17 @@ class AdapterQuoteTag extends WrappedStyleTag {
 class PatchColorTag extends StyleTag {
   PatchColorTag() : super('color');
 
+  static final RegExp hexColorRegExp = RegExp(r'^#?[0-9a-f]{6}$', caseSensitive: false);
+
   @override
   TextStyle transformStyle(
-    TextStyle oldStyle, Map<String, String>? attributes) {
-    final hexColorRegExp = RegExp(r'^#?[0-9a-f]{6}$', caseSensitive: false);
-
-    if (attributes?.entries.isEmpty ?? true) {
+    TextStyle oldStyle,
+    Map<String, String>? attributes,
+  ) {
+    final String? hexColor = firstBBAttributeKey(attributes);
+    if (hexColor == null || hexColor.isEmpty) {
       return oldStyle;
     }
-
-    String? hexColor = attributes?.entries.first.key ?? "";
 
     if (hexColorRegExp.hasMatch(hexColor)) {
       return oldStyle.copyWith(color: HexColor.fromHex(hexColor));
@@ -637,13 +432,9 @@ class PatchColorTag extends StyleTag {
 
     return oldStyle;
   }
-
 }
 
-
 extension HexColor on Color {
-  // Source: https://stackoverflow.com/questions/50081213/how-do-i-use-hexadecimal-color-strings-in-flutter
-
   /// String is in the format "aabbcc" or "ffaabbcc" with an optional leading "#".
   static Color fromHex(String hexString) {
     final buffer = StringBuffer();
@@ -654,8 +445,8 @@ extension HexColor on Color {
 
   /// Prefixes a hash sign if [leadingHashSign] is set to `true` (default is `true`).
   String toHex({bool leadingHashSign = true}) => '${leadingHashSign ? '#' : ''}'
-  '${(a * 256).round().toRadixString(16).padLeft(2, '0')}'
-  '${(r * 256).round().toRadixString(16).padLeft(2, '0')}'
-  '${(g * 256).round().toRadixString(16).padLeft(2, '0')}'
-  '${(b * 256).round().toRadixString(16).padLeft(2, '0')}';
+      '${(a * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
+      '${(r * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
+      '${(g * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}'
+      '${(b * 255).round().clamp(0, 255).toRadixString(16).padLeft(2, '0')}';
 }

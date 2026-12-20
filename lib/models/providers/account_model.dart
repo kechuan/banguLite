@@ -1,5 +1,4 @@
-
-
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,18 +6,26 @@ import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dar
 import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/services/bangumi_content_service.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/template.dart';
 import 'package:bangu_lite/models/informations/surf/user_details.dart';
 import 'package:bangu_lite/models/informations/surf/user_notification_details.dart';
-import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-class AccountModel extends ChangeNotifier {
+typedef OAuthWebViewVerifyCallback = Future<Map<String, dynamic>?> Function(
+  String tokenUrl,
+  Map<String, dynamic> requestBody,
+);
 
+typedef OAuthTokenRequestResult = ({
+  Map<String, dynamic>? tokenData,
+  String? errorMessage,
+  bool isStale,
+});
+
+class AccountModel extends ChangeNotifier {
   AccountModel();
 
   static LoginedUserInformations loginedUserInformations = getDefaultLoginedUserInformations();
@@ -26,25 +33,52 @@ class AccountModel extends ChangeNotifier {
   Set<UserNotification> currentUserNotifications = {};
   int unreadNotifications = 0;
 
-  //HeadlessInAppWebView? headlessWebView;
-
   LoginStatus accountLoginStatus = LoginStatus.logout;
   int authSessionToken = 0;
+  Future<void>? activeInitFuture;
 
   bool isLogined() => loginedUserInformations.accessToken != null;
 
+  int recountUnreadNotifications() {
+    return currentUserNotifications.where((item) => item.isUnRead == true).length;
+  }
+
   void restoreData() {
     accountLoginStatus = LoginStatus.logout;
-    loginedUserInformations = getDefaultLoginedUserInformations();
-    updateLoginInformation(getDefaultLoginedUserInformations());
+    final LoginedUserInformations defaultUserInfo = getDefaultLoginedUserInformations();
+    loginedUserInformations = defaultUserInfo;
+    updateLoginInformation(defaultUserInfo);
     currentUserNotifications.clear();
     unreadNotifications = 0;
-
   }
 
   /// 在 [BangumiIndexPage] 首帧渲染完成后初始化
-  /// 避免在首帧 build 阶段同步触发 [notifyListeners]，并确保可以正常激活 [showRequestSnackBar]
-  Future<void> initModel(BuildContext context) async {
+  /// 避免在 build 阶段同步触发 [notifyListeners]，并允许调用方按需注入 UI 验证与错误回调
+  Future<void> initModel({
+    OAuthWebViewVerifyCallback? onNeedWebViewVerify,
+    Function(String message)? onError,
+  }) {
+    final Future<void>? existing = activeInitFuture;
+    if (existing != null) return existing;
+
+    final Future<void> runFuture = _runInitModel(
+      onNeedWebViewVerify: onNeedWebViewVerify,
+      onError: onError,
+    );
+    activeInitFuture = runFuture;
+
+    return runFuture.whenComplete(() {
+      if (identical(activeInitFuture, runFuture)) {
+        activeInitFuture = null;
+      }
+    });
+  }
+
+  Future<void> _runInitModel({
+    OAuthWebViewVerifyCallback? onNeedWebViewVerify,
+    Function(String message)? onError,
+  }) async {
+    final int sessionTokenAtStart = authSessionToken;
     loadUserDetail();
 
     Duration overlapDuration = Duration.zero;
@@ -53,77 +87,81 @@ class AccountModel extends ChangeNotifier {
     if (expiredTime != null) {
       overlapDuration = DateTime.fromMillisecondsSinceEpoch(expiredTime * 1000).difference(DateTime.now());
 
-      //效果还剩3天时自动刷新令牌
-      if (overlapDuration < const Duration(days: 3) && overlapDuration > const Duration(minutes: 1)) {
-        await updateAccessToken(
-          loginedUserInformations.refreshToken,
-          onNeedWebViewVerify: (tokenUrl, requestBody) async {
-            if (!context.mounted) return null;
-            return showOAuthTokenVerifyDialog(
-              context,
-              tokenUrl: tokenUrl,
-              requestBody: requestBody,
-            );
-          },
-        );
+      if (overlapDuration <= Duration.zero) {
+        logout();
+        onError?.call("登录已过期");
+        return;
       }
 
-      else if (overlapDuration <= Duration.zero) {
-        logout();
-
-        if (context.mounted) {
-          showRequestSnackBar(
-            backgroundColor: getCurrentThemeColor(context),
-            message: "登录已过期",
-            requestStatus: false,
-          );
-        }
-
-        return;
+      // 有效期剩余不足 3 天时自动刷新令牌
+      if (overlapDuration < const Duration(days: 3)) {
+        await updateAccessToken(
+          loginedUserInformations.refreshToken,
+          onNeedWebViewVerify: onNeedWebViewVerify,
+        );
+        if (authSessionToken != sessionTokenAtStart) return;
       }
     }
 
     final bool status = await verifySessionValidity(
       loginedUserInformations.accessToken,
-      fallbackAction: (message) {
-        if (context.mounted) {
-          showRequestSnackBar(
-            backgroundColor: getCurrentThemeColor(context),
-            message: message,
-            requestStatus: false,
-          );
-        }
-      },
+      fallbackAction: onError,
     );
+    if (authSessionToken != sessionTokenAtStart) return;
 
     if (status) {
-      debugPrint("[Session Expired countDown] :${overlapDuration.inDays} Days ${(((overlapDuration.inHours / 24) % 1) * 24).toStringAsFixed(1)} Hours");
-      getNotifications();
+      debugPrint(
+        "[Session Expired countDown] :${overlapDuration.inDays} Days ${overlapDuration.inHours % 24} Hours",
+      );
+      unawaited(getNotifications());
     }
 
     notifyListeners();
   }
 
   void logout() {
+    authSessionToken += 1;
     restoreData();
-
     notifyListeners();
   }
 
   void loginWebAuth({
     Future<bool> Function(String url)? launchAuthUrl,
   }) {
-    authSessionToken += 1;
+    final int currentSessionToken = ++authSessionToken;
     accountLoginStatus = LoginStatus.logining;
     final String authUrl = BangumiWebUrls.webAuthPage();
-    if (launchAuthUrl != null) {
-      launchAuthUrl(authUrl);
-    } else {
+
+    final Future<bool> launchFuture =
+      launchAuthUrl != null ?
+      launchAuthUrl(authUrl) :
       launchUrlString(
         authUrl,
         mode: LaunchMode.externalApplication,
       );
-    }
+
+    unawaited(
+      launchFuture.then((launched) {
+        if (
+          !launched &&
+          authSessionToken == currentSessionToken &&
+          accountLoginStatus == LoginStatus.logining
+        ) {
+          accountLoginStatus = LoginStatus.failed;
+          notifyListeners();
+        }
+      }).catchError((Object error) {
+        debugPrint('[loginWebAuth] launch error: $error');
+        if (
+          authSessionToken == currentSessionToken &&
+          accountLoginStatus == LoginStatus.logining
+        ) {
+          accountLoginStatus = LoginStatus.failed;
+          notifyListeners();
+        }
+      }),
+    );
+
     notifyListeners();
   }
 
@@ -136,7 +174,9 @@ class AccountModel extends ChangeNotifier {
   }
 
   void loadUserDetail() {
-    loginedUserInformations = MyHive.loginUserDataBase.get('loginUserInformations') ?? getDefaultLoginedUserInformations();
+    loginedUserInformations =
+      MyHive.loginUserDataBase.get('loginUserInformations') ??
+      getDefaultLoginedUserInformations();
   }
 
   void updateLoginInformation(LoginedUserInformations loginedUserInformations) {
@@ -144,23 +184,30 @@ class AccountModel extends ChangeNotifier {
   }
 
   Future<bool> verifySessionValidity(
-    String? accessToken,
-    {Function(String)? fallbackAction}
-  ) async {
-
+    String? accessToken, {
+    Function(String)? fallbackAction,
+  }) async {
     if (accessToken == null) {
       debugPrint("账号未登录");
       return false;
     }
 
+    final int sessionTokenAtStart = authSessionToken;
+
     return generalRequest<bool>(
       BangumiAPIUrls.me,
       options: Options(
-        headers: BangumiQuerys.bearerTokenAccessQuery(accessToken)
+        headers: BangumiQuerys.bearerTokenAccessQuery(accessToken),
       ),
       onSuccess: (response) {
-        debugPrint("accessToken: Valid, ${DateTime.now().millisecondsSinceEpoch ~/ 1000} / ${loginedUserInformations.expiredTime}");
+        if (authSessionToken != sessionTokenAtStart) return false;
+        debugPrint(
+          "accessToken: Valid, ${DateTime.now().millisecondsSinceEpoch ~/ 1000} / ${loginedUserInformations.expiredTime}",
+        );
         loginedUserInformations.userInformation = loadUserInformations(response.data);
+        if (loginedUserInformations.accessToken == accessToken) {
+          updateLoginInformation(loginedUserInformations);
+        }
         accountLoginStatus = LoginStatus.logined;
         return true;
       },
@@ -175,16 +222,13 @@ class AccountModel extends ChangeNotifier {
             message: summary,
             detailText: detail,
           );
-        }
-
-        else {
+        } else {
           fallbackAction?.call(summary);
         }
 
         return false;
       },
     );
-
   }
 
   static Map<String, dynamic>? parseOAuthJsonMap(dynamic rawData) {
@@ -225,33 +269,187 @@ class AccountModel extends ChangeNotifier {
     return data['error']?.toString() ?? 'OAuth 验证失败';
   }
 
+  static int parseExpiresInSeconds(Map<String, dynamic> tokenData) {
+    final dynamic rawValue = tokenData['expires_in'];
+    return rawValue is int ? rawValue : int.tryParse('$rawValue') ?? 0;
+  }
+
+  static bool isHtmlChallengeError(DioException exception) {
+    final int? statusCode = exception.response?.statusCode;
+    return
+      exception.response?.data is String &&
+      parseOAuthJsonMap(exception.response?.data) == null &&
+      statusCode != null &&
+      (
+        statusCode == HttpStatus.forbidden ||
+        statusCode == HttpStatus.serviceUnavailable ||
+        statusCode == HttpStatus.tooManyRequests
+      );
+  }
+
+  void persistTokenFields(
+    Map<String, dynamic> tokenData, {
+    required String accessToken,
+    bool preserveExistingRefreshToken = false,
+  }) {
+    final int expiresIn = parseExpiresInSeconds(tokenData);
+    final String? incomingRefreshToken = tokenData['refresh_token']?.toString();
+
+    loginedUserInformations
+      ..accessToken = accessToken
+      ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
+      ..refreshToken =
+        preserveExistingRefreshToken ?
+        (incomingRefreshToken ?? loginedUserInformations.refreshToken) :
+        incomingRefreshToken;
+
+    updateLoginInformation(loginedUserInformations);
+  }
+
+  Future<OAuthTokenRequestResult> requestOAuthToken({
+    required Map<String, dynamic> requestBody,
+    required int sessionTokenAtStart,
+    Options? options,
+    OAuthWebViewVerifyCallback? onNeedWebViewVerify,
+    required String errorPrefix,
+  }) async {
+    final String tokenUrl = BangumiWebUrls.oAuthToken;
+    bool isSessionStale() => authSessionToken != sessionTokenAtStart;
+    bool needWebViewFallback = false;
+
+    try {
+      final response = await HttpApiClient.client.post(
+        tokenUrl,
+        data: requestBody,
+        options: options,
+      );
+
+      if (isSessionStale()) {
+        return (tokenData: null, errorMessage: null, isStale: true);
+      }
+
+      final parsedJson = parseOAuthJsonMap(response.data);
+
+      if (response.statusCode == HttpStatus.ok && isValidOAuthTokenMap(parsedJson)) {
+        return (tokenData: parsedJson, errorMessage: null, isStale: false);
+      }
+
+      if (isOfficialOAuthErrorMap(parsedJson)) {
+        return (
+          tokenData: null,
+          errorMessage: '$errorPrefix ${extractOAuthErrorMessage(parsedJson!)}',
+          isStale: false,
+        );
+      }
+
+      // 返回 2xx 但并非官方 OAuth JSON（例如镜像站返回 HTML 验证页）
+      needWebViewFallback = true;
+    } on DioException catch (e) {
+      if (isSessionStale()) {
+        return (tokenData: null, errorMessage: null, isStale: true);
+      }
+
+      final errorJson = parseOAuthJsonMap(e.response?.data);
+      if (isOfficialOAuthErrorMap(errorJson)) {
+        return (
+          tokenData: null,
+          errorMessage: '$errorPrefix ${extractOAuthErrorMessage(errorJson!)}',
+          isStale: false,
+        );
+      }
+
+      if (isHtmlChallengeError(e)) {
+        needWebViewFallback = true;
+      } else {
+        return (
+          tokenData: null,
+          errorMessage: '$errorPrefix ${e.response?.statusCode ?? ''} ${extractDioException(e)}'.trim(),
+          isStale: false,
+        );
+      }
+    } catch (e) {
+      if (isSessionStale()) {
+        return (tokenData: null, errorMessage: null, isStale: true);
+      }
+
+      return (
+        tokenData: null,
+        errorMessage: '$errorPrefix 请求处理异常: $e',
+        isStale: false,
+      );
+    }
+
+    if (needWebViewFallback && onNeedWebViewVerify != null) {
+      final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
+      if (isSessionStale()) {
+        return (tokenData: null, errorMessage: null, isStale: true);
+      }
+
+      if (isValidOAuthTokenMap(webViewResult)) {
+        return (tokenData: webViewResult, errorMessage: null, isStale: false);
+      }
+
+      if (isOfficialOAuthErrorMap(webViewResult)) {
+        return (
+          tokenData: null,
+          errorMessage: '$errorPrefix ${extractOAuthErrorMessage(webViewResult!)}',
+          isStale: false,
+        );
+      }
+
+      return (
+        tokenData: null,
+        errorMessage: '$errorPrefix 已取消站点验证或未获取到官方 OAuth 令牌',
+        isStale: false,
+      );
+    }
+
+    if (isSessionStale()) {
+      return (tokenData: null, errorMessage: null, isStale: true);
+    }
+
+    return (
+      tokenData: null,
+      errorMessage: '$errorPrefix 返回内容非有效 JSON（可能被站点验证页拦截，请检查网络或代理设置）',
+      isStale: false,
+    );
+  }
+
+  bool failAccessTokenAuth(String message, Function(String)? fallbackAction) {
+    fallbackAction?.call(message);
+    accountLoginStatus = LoginStatus.failed;
+    notifyListeners();
+    return false;
+  }
+
   Future<bool> applyOAuthTokenData(
     Map<String, dynamic> tokenData, {
     Function(String)? fallbackAction,
+    int? expectedSessionToken,
   }) async {
-    final String accessToken = tokenData['access_token'] as String;
-    final int expiresIn = tokenData['expires_in'] is int
-      ? tokenData['expires_in'] as int
-      : int.tryParse('${tokenData['expires_in']}') ?? 0;
-    final String? refreshToken = tokenData['refresh_token']?.toString();
+    final Object? rawAccessToken = tokenData['access_token'];
+    if (rawAccessToken is! String || rawAccessToken.isEmpty) {
+      logout();
+      return false;
+    }
 
-    final isValid = await verifySessionValidity(
-      accessToken,
+    final int sessionTokenAtStart = expectedSessionToken ?? authSessionToken;
+    final bool isValid = await verifySessionValidity(
+      rawAccessToken,
       fallbackAction: (message) {
         fallbackAction?.call('[verifySessionValidity] $message');
       },
     );
 
-    if (isValid) {
-      loginedUserInformations
-        ..accessToken = accessToken
-        ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
-        ..refreshToken = refreshToken
-      ;
+    if (authSessionToken != sessionTokenAtStart) return false;
 
-      updateLoginInformation(loginedUserInformations);
+    if (isValid) {
+      persistTokenFields(
+        tokenData,
+        accessToken: rawAccessToken,
+      );
       accountLoginStatus = LoginStatus.logined;
-      getNotifications();
+      unawaited(getNotifications());
     } else {
       logout();
     }
@@ -262,187 +460,70 @@ class AccountModel extends ChangeNotifier {
 
   Future<bool> getAccessToken(
     String code, {
-    Future<Map<String, dynamic>?> Function(
-      String tokenUrl,
-      Map<String, dynamic> requestBody,
-    )? onNeedWebViewVerify,
+    OAuthWebViewVerifyCallback? onNeedWebViewVerify,
     Function(String)? fallbackAction,
   }) async {
     final int sessionTokenAtStart = authSessionToken;
-    final String tokenUrl = BangumiWebUrls.oAuthToken;
-    final Map<String, dynamic> requestBody = BangumiQuerys.getAccessTokenQuery(code);
+    final OAuthTokenRequestResult result = await requestOAuthToken(
+      requestBody: BangumiQuerys.getAccessTokenQuery(code),
+      sessionTokenAtStart: sessionTokenAtStart,
+      options: BangumiAPIUrls.bangumiAccessOption(),
+      onNeedWebViewVerify: onNeedWebViewVerify,
+      errorPrefix: '[AccessToken]',
+    );
 
-    bool isSessionStale() => authSessionToken != sessionTokenAtStart;
+    if (result.isStale) return false;
 
-    bool needWebViewFallback = false;
-
-    try {
-      final response = await HttpApiClient.client.post(
-        tokenUrl,
-        data: requestBody,
-        options: BangumiAPIUrls.bangumiAccessOption(),
+    if (result.tokenData != null) {
+      return applyOAuthTokenData(
+        result.tokenData!,
+        fallbackAction: fallbackAction,
+        expectedSessionToken: sessionTokenAtStart,
       );
-
-      if (isSessionStale()) return false;
-
-      final parsedJson = parseOAuthJsonMap(response.data);
-
-      if (isValidOAuthTokenMap(parsedJson)) {
-        return await applyOAuthTokenData(parsedJson!, fallbackAction: fallbackAction);
-      }
-
-      if (isOfficialOAuthErrorMap(parsedJson)) {
-        fallbackAction?.call('[AccessToken] ${extractOAuthErrorMessage(parsedJson!)}');
-        accountLoginStatus = LoginStatus.failed;
-        notifyListeners();
-        return false;
-      }
-
-      // 返回 2xx 但并非官方 OAuth JSON（例如镜像站返回 HTML 验证页）
-      needWebViewFallback = true;
     }
 
-    on DioException catch (e) {
-      if (isSessionStale()) return false;
-
-      final errorJson = parseOAuthJsonMap(e.response?.data);
-
-      if (isOfficialOAuthErrorMap(errorJson)) {
-        fallbackAction?.call('[AccessToken] ${extractOAuthErrorMessage(errorJson!)}');
-        accountLoginStatus = LoginStatus.failed;
-        notifyListeners();
-        return false;
-      }
-
-      final int? statusCode = e.response?.statusCode;
-      final bool isHtmlChallenge = e.response?.data is String &&
-        statusCode != null &&
-        (statusCode == HttpStatus.forbidden || statusCode == HttpStatus.serviceUnavailable || statusCode == HttpStatus.tooManyRequests);
-
-      if (isHtmlChallenge) {
-        needWebViewFallback = true;
-      }
-
-      else {
-        fallbackAction?.call('[AccessToken] ${statusCode ?? ''} ${extractDioException(e)}'.trim());
-        accountLoginStatus = LoginStatus.failed;
-        notifyListeners();
-        return false;
-      }
-    }
-
-    catch (e) {
-      if (isSessionStale()) return false;
-
-      fallbackAction?.call('[AccessToken] 请求处理异常: $e');
-      accountLoginStatus = LoginStatus.failed;
-      notifyListeners();
-      return false;
-    }
-
-    if (needWebViewFallback && onNeedWebViewVerify != null) {
-      final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
-      if (isSessionStale()) return false;
-
-      if (isValidOAuthTokenMap(webViewResult)) {
-        return await applyOAuthTokenData(webViewResult!, fallbackAction: fallbackAction);
-      }
-
-      if (isOfficialOAuthErrorMap(webViewResult)) {
-        fallbackAction?.call('[AccessToken] ${extractOAuthErrorMessage(webViewResult!)}');
-        accountLoginStatus = LoginStatus.failed;
-        notifyListeners();
-        return false;
-      }
-
-      fallbackAction?.call('[AccessToken] 已取消站点验证或未获取到官方 OAuth 令牌');
-      accountLoginStatus = LoginStatus.failed;
-      notifyListeners();
-      return false;
-    }
-
-    if (isSessionStale()) return false;
-
-    fallbackAction?.call('[AccessToken] 返回内容非有效 JSON（可能被站点验证页拦截，请检查网络或代理设置）');
-    accountLoginStatus = LoginStatus.failed;
-    notifyListeners();
-    return false;
+    return failAccessTokenAuth(
+      result.errorMessage ?? '[AccessToken] OAuth 验证失败',
+      fallbackAction,
+    );
   }
 
-  Future<void> updateAccessToken(
+  Future<bool> updateAccessToken(
     String? refreshToken, {
-    Future<Map<String, dynamic>?> Function(
-      String tokenUrl,
-      Map<String, dynamic> requestBody,
-    )? onNeedWebViewVerify,
+    OAuthWebViewVerifyCallback? onNeedWebViewVerify,
   }) async {
-    if (refreshToken == null) return;
+    if (refreshToken == null || refreshToken.isEmpty) return false;
 
-    final String tokenUrl = BangumiWebUrls.oAuthToken;
-    final Map<String, dynamic> requestBody = BangumiQuerys.refreshTokenQuery(refreshToken);
+    final int sessionTokenAtStart = authSessionToken;
+    final OAuthTokenRequestResult result = await requestOAuthToken(
+      requestBody: BangumiQuerys.refreshTokenQuery(refreshToken),
+      sessionTokenAtStart: sessionTokenAtStart,
+      onNeedWebViewVerify: onNeedWebViewVerify,
+      errorPrefix: '[UpdateToken]',
+    );
 
-    void applyRefreshedToken(Map<String, dynamic> responseData) {
-      final int expiresIn = responseData['expires_in'] is int
-        ? responseData['expires_in'] as int
-        : int.tryParse('${responseData['expires_in']}') ?? 0;
+    if (result.isStale) return false;
 
-      debugPrint(
-        "[LoginSession] session update succ, ${DateTime.fromMillisecondsSinceEpoch((loginedUserInformations.expiredTime ?? 0) * 1000)} => "
-        "${DateTime.now().add(Duration(seconds: expiresIn))}"
-      );
-
-      loginedUserInformations
-        ..accessToken = responseData['access_token'] as String
-        ..expiredTime = DateTime.now().millisecondsSinceEpoch ~/ 1000 + expiresIn
-        ..refreshToken = responseData['refresh_token']?.toString()
-      ;
-      updateLoginInformation(loginedUserInformations);
+    final Map<String, dynamic>? responseData = result.tokenData;
+    if (responseData != null) {
+      final Object? rawAccessToken = responseData['access_token'];
+      if (rawAccessToken is String && rawAccessToken.isNotEmpty) {
+        final int expiresIn = parseExpiresInSeconds(responseData);
+        debugPrint(
+          "[LoginSession] session update succ, ${DateTime.fromMillisecondsSinceEpoch((loginedUserInformations.expiredTime ?? 0) * 1000)} => "
+          "${DateTime.now().add(Duration(seconds: expiresIn))}",
+        );
+        persistTokenFields(
+          responseData,
+          accessToken: rawAccessToken,
+          preserveExistingRefreshToken: true,
+        );
+        return true;
+      }
     }
 
-    try {
-      final response = await HttpApiClient.client.post(
-        tokenUrl,
-        data: requestBody,
-      );
-
-      final parsedJson = parseOAuthJsonMap(response.data);
-
-      if (response.statusCode == HttpStatus.ok && isValidOAuthTokenMap(parsedJson)) {
-        applyRefreshedToken(parsedJson!);
-        return;
-      }
-
-      if (!isOfficialOAuthErrorMap(parsedJson) && onNeedWebViewVerify != null) {
-        final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
-
-        if (isValidOAuthTokenMap(webViewResult)) {
-          applyRefreshedToken(webViewResult!);
-          return;
-        }
-      }
-
-      debugPrint("update fail. token may already expired or response invalid");
-      launchUrlString(BangumiWebUrls.webAuthPage());
-    }
-
-    on DioException catch (e) {
-      final int? statusCode = e.response?.statusCode;
-      final bool isHtmlChallenge = e.response?.data is String &&
-        parseOAuthJsonMap(e.response?.data) == null &&
-        statusCode != null &&
-        (statusCode == HttpStatus.forbidden || statusCode == HttpStatus.serviceUnavailable || statusCode == HttpStatus.tooManyRequests);
-
-      if (isHtmlChallenge && onNeedWebViewVerify != null) {
-        final webViewResult = await onNeedWebViewVerify(tokenUrl, requestBody);
-
-        if (isValidOAuthTokenMap(webViewResult)) {
-          applyRefreshedToken(webViewResult!);
-          return;
-        }
-      }
-
-      debugPrint("[UpdateToken] ${e.response?.statusCode} error:${e.message}");
-    }
+    debugPrint(result.errorMessage ?? '[UpdateToken] token refresh failed');
+    return false;
   }
 
   // 账户相关写操作委托给无状态的 BangumiContentService
@@ -511,16 +592,14 @@ class AccountModel extends ChangeNotifier {
   Future<bool> getNotifications({
     bool? unread,
     int? limit,
-    Function(String)? fallbackAction
+    Function(String)? fallbackAction,
   }) async {
-
     if (loginedUserInformations.accessToken == null) {
       fallbackAction?.call("401 - 账号未登录");
       return false;
     }
 
-    Map<String, dynamic> notificationsQuery = BangumiQuerys.notificationsQuery(limit: limit);
-
+    final Map<String, dynamic> notificationsQuery = BangumiQuerys.notificationsQuery(limit: limit);
     if (unread == true) notificationsQuery["unread"] = true;
 
     try {
@@ -531,45 +610,46 @@ class AccountModel extends ChangeNotifier {
       );
 
       if (response.statusCode == HttpStatus.ok) {
+        final dynamic responseBody = response.data;
+        if (responseBody is! Map || responseBody["data"] is! List) {
+          fallbackAction?.call("通知数据格式异常，请稍后重试");
+          return false;
+        }
+
+        final List<UserNotification> notificationsList = loadUserNotifications(
+          responseBody["data"] as List<dynamic>,
+        );
 
         if (unread == true) {
-
-          final notificationsList = loadUserNotifications(response.data["data"]);
-
-          currentUserNotifications.addAll(notificationsList);
-          unreadNotifications += notificationsList.length;
+          currentUserNotifications
+            ..removeAll(notificationsList)
+            ..addAll(notificationsList);
+        } else {
+          currentUserNotifications = notificationsList.toSet();
         }
 
-        else {
-
-          unreadNotifications = 0;
-          currentUserNotifications = loadUserNotifications(response.data["data"]).toSet();
-
-          for (final currentNotification in currentUserNotifications){
-            if (currentNotification.isUnRead == true) {
-              unreadNotifications += 1;
-            }
-          }
-
-        }
-
+        unreadNotifications = recountUnreadNotifications();
         notifyListeners();
         return true;
       }
 
-      fallbackAction?.call("${response.statusCode} ${response.data is Map ? response.data["message"] : response.statusMessage}");
+      fallbackAction?.call(
+        "${response.statusCode} ${response.data is Map ? response.data["message"] : response.statusMessage}",
+      );
       return false;
     } on DioException catch (e) {
       fallbackAction?.call("${e.response?.statusCode} ${extractDioException(e)}");
+      return false;
+    } catch (e) {
+      fallbackAction?.call("通知请求异常: $e");
       return false;
     }
   }
 
   Future<bool> clearNotifications({
     List<int>? notificationIDList,
-    Function(String)? fallbackAction
+    Function(String)? fallbackAction,
   }) async {
-
     if (loginedUserInformations.accessToken == null) {
       debugPrint("账号未登录");
       return false;
@@ -579,35 +659,38 @@ class AccountModel extends ChangeNotifier {
       final response = await HttpApiClient.client.post(
         BangumiAPIUrls.clearNotify,
         options: BangumiAPIUrls.bangumiAccessOption(),
-        data: BangumiQuerys.clearNotificationsQuery(notificationIDList: notificationIDList)
+        data: BangumiQuerys.clearNotificationsQuery(notificationIDList: notificationIDList),
       );
 
       if (response.statusCode == HttpStatus.ok) {
-
         if (notificationIDList == null) {
+          for (final currentNotification in currentUserNotifications) {
+            currentNotification.isUnRead = false;
+          }
           unreadNotifications = 0;
-        }
-
-        else {
-          currentUserNotifications = currentUserNotifications.map((currentNotification) {
-            if (notificationIDList.contains(currentNotification.notificationID)) {
-              if (currentNotification.isUnRead == true && unreadNotifications > 0) {
-                unreadNotifications -= 1;
-              }
+        } else {
+          final Set<int> clearedIDs = notificationIDList.toSet();
+          for (final currentNotification in currentUserNotifications) {
+            if (clearedIDs.contains(currentNotification.notificationID)) {
               currentNotification.isUnRead = false;
             }
-            return currentNotification;
-          }).toSet();
+          }
+          unreadNotifications = recountUnreadNotifications();
         }
 
         notifyListeners();
         return true;
       }
 
-      fallbackAction?.call("${response.data is Map ? response.data["message"] : response.statusMessage}");
+      fallbackAction?.call(
+        "${response.data is Map ? response.data["message"] : response.statusMessage}",
+      );
       return false;
     } on DioException catch (e) {
       fallbackAction?.call("${e.response?.statusCode} ${extractDioException(e)}");
+      return false;
+    } catch (e) {
+      fallbackAction?.call("清理通知异常: $e");
       return false;
     }
   }
@@ -626,6 +709,4 @@ class AccountModel extends ChangeNotifier {
         comment: comment,
         fallbackAction: fallbackAction,
       );
-
 }
-

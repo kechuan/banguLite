@@ -2,7 +2,6 @@ import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/max_number_input_formatter.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
-import 'package:bangu_lite/internal/utils/extension.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/widgets/components/color_palette.dart';
@@ -76,13 +75,11 @@ class _TextStyleSelectViewState extends State<TextStyleSelectView> {
                                   data: '[${BBCodeTag.values[index].name}]${BBCodeTag.values[index].tagName}[/${BBCodeTag.values[index].name}]',
 
                                   stylesheet: BBStylesheet(
-                                    tags: allEffectTag.getRange(0, allEffectTag.length - 1).toList().also(
-                                      (it) => it.add(CodeTag(tagName: 'codeExample'))
-                                    ),
+                                    tags: buildBBCodeTags(showCodeHeader: false),
                                     defaultText: TextStyle(
                                       fontFamilyFallback: convertSystemFontFamily(),
                                       color: judgeDarknessMode(context) ? Colors.white : Colors.black,
-                                    )
+                                    ),
                                   ),
                                 ),
                               ),
