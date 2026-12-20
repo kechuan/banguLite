@@ -23,7 +23,9 @@ import 'package:bangu_lite/models/providers/index_model.dart';
 import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
 import 'package:bangu_lite/widgets/components/history_page_panels.dart';
 import 'package:bangu_lite/widgets/fragments/comment_filter.dart';
+import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
 import 'package:dio/dio.dart';
+import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
@@ -431,6 +433,134 @@ void main() {
         referID: 10,
       );
       expect(authorOnly.map((e) => e.epCommentIndex).toList(), ['2', '4']);
+    });
+
+    testWidgets('TextFooter in compact 220px viewport with bottom SafeArea triggers onLoad within short drag', (tester) async {
+      expect(refreshIndicatorFrictionFactor(0.95), greaterThanOrEqualTo(0.42));
+
+      int loadCount = 0;
+      final EasyRefreshController refreshController = EasyRefreshController();
+      final ScrollController scrollController = ScrollController();
+      addTearDown(() {
+        refreshController.dispose();
+        scrollController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<IndexModel>.value(
+          value: _StubIndexModel(),
+          child: MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 780),
+                padding: EdgeInsets.only(top: 32, bottom: 48),
+              ),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 320,
+                    height: 220,
+                    child: EasyRefresh(
+                      controller: refreshController,
+                      scrollController: scrollController,
+                      footer: const TextFooter(),
+                      onLoad: () async {
+                        loadCount += 1;
+                      },
+                      child: ListView.builder(
+                        controller: scrollController,
+                        padding: EdgeInsets.zero,
+                        itemCount: 3,
+                        itemBuilder: (_, index) => SizedBox(
+                          height: 48,
+                          child: Text('Item $index'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.timedDrag(
+        find.byType(ListView),
+        const Offset(0, -140),
+        const Duration(milliseconds: 300),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(refreshController.footerState?.safeOffset, 0.0);
+      expect(refreshController.footerState?.actualTriggerOffset, kRefreshIndicatorTriggerOffset);
+      expect(loadCount, 1);
+    });
+
+    testWidgets('callRefresh(duration: null) still fires onRefresh while AnimatedSize resizes viewport', (tester) async {
+      int refreshCount = 0;
+      bool expanded = true;
+      late StateSetter setOuterState;
+      final EasyRefreshController refreshController = EasyRefreshController();
+      final ScrollController scrollController = ScrollController();
+      addTearDown(() {
+        refreshController.dispose();
+        scrollController.dispose();
+      });
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<IndexModel>.value(
+          value: _StubIndexModel(),
+          child: MaterialApp(
+            home: StatefulBuilder(
+              builder: (_, setState) {
+                setOuterState = setState;
+                return Scaffold(
+                  body: Column(
+                    children: [
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 240),
+                        child: expanded ? const SizedBox(height: 260) : const SizedBox.shrink(),
+                      ),
+                      Expanded(
+                        child: EasyRefresh(
+                          controller: refreshController,
+                          scrollController: scrollController,
+                          header: const TextHeader(),
+                          onRefresh: () async {
+                            refreshCount += 1;
+                          },
+                          child: ListView(
+                            controller: scrollController,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: const [SizedBox(height: 120)],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      setOuterState(() => expanded = false);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        refreshController.callRefresh(
+          scrollController: scrollController,
+          duration: null,
+          overOffset: 6,
+        );
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(refreshCount, 1);
     });
   });
 }

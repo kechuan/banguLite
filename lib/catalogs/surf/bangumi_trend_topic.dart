@@ -106,7 +106,11 @@ class BangumiTrendTopicState extends State<BangumiTrendTopic> {
       appBar: SocialHubAppBar(
         activeHub: BangumiSocialHubType.trend,
         title: '热点话题',
-        onRefresh: () => refreshController.callRefresh(),
+        onRefresh: () => refreshController.callRefresh(
+          scrollController: scrollController,
+          duration: null,
+          overOffset: 6,
+        ),
       ),
       body: SocialHubBodyLayout(
         viewportWidth: viewportWidth,

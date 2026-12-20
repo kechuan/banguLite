@@ -10,6 +10,15 @@ import 'package:flutter/material.dart';
 /// 刷新指示器胶囊基准高度（用于计算随下拉距离过渡的内边距）。
 const double kRefreshIndicatorBaseHeight = 48;
 
+/// 刷新/加载触发阈值（对齐 6px 网格，兼顾窄视口与常规视口的手势拉动距离）。
+const double kRefreshIndicatorTriggerOffset = 60;
+
+/// 刷新/加载越界阻尼：保留轻度橡皮筋阻尼，同时设定下限避免窄视口下阻力趋近 0 导致拉满半屏仍达不到触发阈值。
+double refreshIndicatorFrictionFactor(double overscrollFraction) {
+  final double clamped = overscrollFraction.clamp(0.0, 0.55);
+  return math.max(0.42, 0.72 * math.pow(1 - clamped, 2).toDouble());
+}
+
 class const TextIndicator({
   super.key,
 
@@ -254,6 +263,10 @@ class TextIndicatorState extends State<TextIndicator> {
 
 class const TextHeader({
   final bool? reverse,
+  super.triggerOffset = kRefreshIndicatorTriggerOffset,
+  super.safeArea = false,
+  super.triggerWhenRelease = true,
+  super.frictionFactor = refreshIndicatorFrictionFactor,
 }) extends MaterialHeader {
 
   @override
@@ -279,6 +292,10 @@ class const TextHeader({
 
 class const TextFooter({
   final bool? reverse = true,
+  super.triggerOffset = kRefreshIndicatorTriggerOffset,
+  super.safeArea = false,
+  super.triggerWhenRelease = true,
+  super.frictionFactor = refreshIndicatorFrictionFactor,
 }) extends MaterialFooter {
 
   @override

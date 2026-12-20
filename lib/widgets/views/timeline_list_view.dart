@@ -42,7 +42,11 @@ class BangumiTimelineContentViewState extends State<BangumiTimelineContentView>
   void handleSubFilterChanged() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      widget.timelineViewEasyRefreshController.callRefresh();
+      widget.timelineViewEasyRefreshController.callRefresh(
+        scrollController: scrollController,
+        duration: null,
+        overOffset: 6,
+      );
     });
   }
 

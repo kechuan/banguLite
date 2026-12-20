@@ -50,7 +50,7 @@ class BangumiTimelinePageState extends State<BangumiTimelinePage> {
 
   void triggerCurrentRefresh() {
     final currentType = BangumiSurfTimelineType.values[selectedIndexNotifier.value];
-    refreshControllers[currentType]?.callRefresh();
+    refreshControllers[currentType]?.callRefresh(duration: null, overOffset: 6);
   }
 
   void selectCategory(int newIndex) {
@@ -79,7 +79,10 @@ class BangumiTimelinePageState extends State<BangumiTimelinePage> {
     if (groupTypeNotifier.value != value) {
       groupTypeNotifier.value = value;
     } else {
-      refreshControllers[BangumiSurfTimelineType.group]?.callRefresh();
+      refreshControllers[BangumiSurfTimelineType.group]?.callRefresh(
+        duration: null,
+        overOffset: 6,
+      );
     }
   }
 
@@ -92,7 +95,10 @@ class BangumiTimelinePageState extends State<BangumiTimelinePage> {
     if (timelineSortTypeNotifier.value != value) {
       timelineSortTypeNotifier.value = value;
     } else {
-      refreshControllers[BangumiSurfTimelineType.timeline]?.callRefresh();
+      refreshControllers[BangumiSurfTimelineType.timeline]?.callRefresh(
+        duration: null,
+        overOffset: 6,
+      );
     }
   }
 

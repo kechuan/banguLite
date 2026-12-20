@@ -67,8 +67,18 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      refreshController.callRefresh(scrollController: topicScrollController);
+      if (!mounted || !context.mounted) return;
+      final int tokenBefore = activeTopicRequestToken;
+      // 使用 duration: null 避免在竖屏收起小组面板的 AnimatedSize 动画期间，
+      // 视口尺寸变化触发 goBallistic 把 userOffsetNotifier 提前置为 false，导致 callRefresh 闪退不触发 onRefresh。
+      refreshController.callRefresh(
+        scrollController: topicScrollController,
+        duration: null,
+        overOffset: 6,
+      );
+      if (activeTopicRequestToken == tokenBefore) {
+        loadUIGroupTopics(context, isRefresh: true);
+      }
     });
   }
 
@@ -223,30 +233,32 @@ class BangumiGroupsPageState extends State<BangumiGroupsPage> {
 
     final int initialLength = isRefresh ? 0 : currentItems.length;
 
-    bool result;
-    if (isAllGroupsMode) {
-      timelineFlowModel.requestTimelineFuture = null;
-      result = await timelineFlowModel.requestSelectedTimeLineType(
-        BangumiSurfTimelineType.group,
-        queryParameters:
-          isRefresh ?
-          null :
-          [BangumiQuerys.groupsTopicsQuery(offset: initialLength)],
-        fallbackAction: (message) => showRequestSnackBar(
-          requestStatus: false,
-          message: message,
-          backgroundColor: getCurrentThemeColor(context),
-        ),
-      );
-    } else {
-      result = await groupsModel.loadGroupTopics(offset: initialLength);
+    bool result = false;
+    try {
+      if (isAllGroupsMode) {
+        timelineFlowModel.requestTimelineFuture = null;
+        result = await timelineFlowModel.requestSelectedTimeLineType(
+          BangumiSurfTimelineType.group,
+          queryParameters:
+            isRefresh ?
+            null :
+            [BangumiQuerys.groupsTopicsQuery(offset: initialLength)],
+          fallbackAction: (message) => showRequestSnackBar(
+            requestStatus: false,
+            message: message,
+            backgroundColor: getCurrentThemeColor(context),
+          ),
+        );
+      } else {
+        result = await groupsModel.loadGroupTopics(offset: initialLength);
+      }
+    } finally {
+      if (mounted && requestToken == activeTopicRequestToken && isRefreshingTopics) {
+        setState(() => isRefreshingTopics = false);
+      }
     }
 
     if (!context.mounted || requestToken != activeTopicRequestToken) return;
-
-    if (isRefreshingTopics) {
-      setState(() => isRefreshingTopics = false);
-    }
 
     if (!result && !isRefresh) {
       fadeToaster(

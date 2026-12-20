@@ -281,6 +281,7 @@ class const GroupsDirectoryList({
   Widget build(BuildContext context) {
     return ListView.separated(
       controller: controller,
+      padding: EdgeInsets.zero,
       itemCount: groups.length,
       separatorBuilder: (_, _) => const SizedBox(height: 6),
       itemBuilder: (_, index) {
@@ -313,6 +314,7 @@ class const GroupsDirectoryGrid({
     return GridView.builder(
       controller: controller,
       primary: false,
+      padding: EdgeInsets.zero,
       itemCount: groups.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
