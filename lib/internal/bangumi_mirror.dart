@@ -187,6 +187,13 @@ class BangumiHostConfig {
   static String get webRelativeUrl =>
     activeMirror != null ? 'https://${activeMirror!.mainHost}' : officialRelativeUrl;
 
+  static BangumiMirrorOption? selectDefaultMirror(
+    List<BangumiMirrorOption> mirrors,
+  ) {
+    return mirrors.where((item) => item.isApiComplete && item.recommended).firstOrNull ??
+      mirrors.where((item) => item.isApiComplete).firstOrNull;
+  }
+
   static void applyConfig({
     bool? isMirrorMode,
     String? mirrorMode,
@@ -215,8 +222,7 @@ class BangumiHostConfig {
 
     else {
       final BangumiMirrorOption? firstComplete =
-        availableMirrors.where((item) => item.isApiComplete && item.recommended).firstOrNull ??
-        availableMirrors.where((item) => item.isApiComplete).firstOrNull;
+        BangumiHostConfig.selectDefaultMirror(availableMirrors);
       final String targetMode = mode.isNotEmpty ? mode : (firstComplete?.baseDomain ?? '');
 
       BangumiMirrorOption? matched;

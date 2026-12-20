@@ -374,3 +374,16 @@ void cleanInstalledPackageCache(String? tagName) {
   });
 
 }
+
+void showUpdateDialog(BuildContext context, Release? latestRelease) {
+  if (latestRelease == null) return;
+
+  showModalBottomSheet<void>(
+    context: context,
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width * 5 / 6,
+      maxHeight: MediaQuery.sizeOf(context).height * 3 / 5 + MediaQuery.paddingOf(context).bottom + 20,
+    ),
+    builder: (_) => NewUpdateDialog(latestRelease: latestRelease),
+  );
+}

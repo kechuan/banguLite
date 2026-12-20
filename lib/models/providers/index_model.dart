@@ -124,8 +124,7 @@ class IndexModel extends ChangeNotifier {
 
     if (mirrorEnabled && (userConfig.bangumiMirrorMode ?? '').isEmpty) {
       final BangumiMirrorOption? defaultChoice =
-        availableMirrors.where((item) => item.isApiComplete && item.recommended).firstOrNull ??
-        availableMirrors.where((item) => item.isApiComplete).firstOrNull;
+        BangumiHostConfig.selectDefaultMirror(availableMirrors);
       if (defaultChoice != null) {
         userConfig.bangumiMirrorMode = defaultChoice.baseDomain;
       }
