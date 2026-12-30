@@ -28,9 +28,10 @@ Future<dynamic> initialImageStorageDialog(BuildContext context) {
 
           if (selectedDir == null) {
             invokeToaster(message: "已取消目录选择");
+            return null;
           }
 
-          return selectedDir!.uri;
+          return selectedDir.uri;
 
         });
 

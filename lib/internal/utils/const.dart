@@ -70,7 +70,8 @@ enum AbiType(
 ){
   arm64("安卓64位"),
   armeabi("安卓32位"),
-  windows("windows");
+  windows("windows"),
+  ios("iOS");
 
 }
 

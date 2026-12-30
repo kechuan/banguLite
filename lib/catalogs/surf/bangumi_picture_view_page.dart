@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/hive.dart';
+import 'package:bangu_lite/internal/platforms/ios_photos.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/widgets/dialogs/initial_image_storage_dialog.dart';
@@ -13,6 +13,7 @@ import 'package:docman/docman.dart';
 import 'package:ff_annotation_route_library/ff_annotation_route_library.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:photo_view/photo_view.dart';
 
 @FFRoute(name: '/photoView')
@@ -45,9 +46,30 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
 
               invokeInitialStorageDialog() => initialImageStorageDialog(context);
 
+              final Uint8List? imageBytes = await getImageBytesFromImageProvider(widget.imageProvider);
+
+              if (Platform.isIOS) {
+                if (imageBytes == null) {
+                  invokeToaster(message: "图片读取失败");
+                  return;
+                }
+
+                final result = await saveImageToIosPhotos(
+                  imageBytes,
+                  fileName: buildSavedImageFileName(widget.name),
+                );
+
+                invokeToaster(
+                  message: result.saved ?
+                  "已保存图片至系统相册" :
+                  (result.message ?? "保存失败"),
+                );
+                return;
+              }
+
               saveImageFile(
                 targetWriteInPath: await getStoragePath(fallbackAction: invokeInitialStorageDialog),
-                selectedDocFileData: await getImageBytesFromImageProvider(widget.imageProvider),
+                selectedDocFileData: imageBytes,
                 name: widget.name
               ).then((result) {
                   result ? 
@@ -59,6 +81,10 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
           )
         ],
         backgroundColor: Colors.transparent,
+        systemOverlayStyle:
+          Theme.of(context).brightness == Brightness.dark ?
+          SystemUiOverlayStyle.light :
+          SystemUiOverlayStyle.dark,
       ),
       body: Listener(
         onPointerSignal: (event) {
@@ -168,18 +194,30 @@ Future<String?> getStoragePath({Future<dynamic> Function()? fallbackAction}) asy
 
 }
 
+String buildSavedImageFileName(String? name, {DateTime? now}) {
+  final createdTime = now ?? DateTime.now();
+  return "${name ?? "image-${convertDigitNumString(createdTime.year)}-${convertDigitNumString(createdTime.month)}-${convertDigitNumString(createdTime.day)} ${convertDigitNumString(createdTime.hour)}-${convertDigitNumString(createdTime.minute)}-${convertDigitNumString(createdTime.second)}"}.png";
+}
+
 Future<bool> saveImageFile({
   String? targetWriteInPath,
   Uint8List? selectedDocFileData,
   String? name
 }) async {
 
-  if (selectedDocFileData == null || targetWriteInPath == null) return false;
-  if (targetWriteInPath.isEmpty) return false;
+  if (selectedDocFileData == null) return false;
 
-  final createdTime = DateTime.now();
+  final resultName = buildSavedImageFileName(name);
 
-  final resultName = "${name ?? "image-${convertDigitNumString(createdTime.year)}-${convertDigitNumString(createdTime.month)}-${convertDigitNumString(createdTime.day)} ${convertDigitNumString(createdTime.hour)}-${convertDigitNumString(createdTime.minute)}-${convertDigitNumString(createdTime.second)}"}.png";
+  if (Platform.isIOS) {
+    final result = await saveImageToIosPhotos(
+      selectedDocFileData,
+      fileName: resultName,
+    );
+    return result.saved;
+  }
+
+  if (targetWriteInPath == null || targetWriteInPath.isEmpty) return false;
 
   if (Platform.isAndroid) {
 
@@ -200,7 +238,7 @@ Future<bool> saveImageFile({
   else {
     Directory targetWriteDirectory = Directory(targetWriteInPath);
 
-    targetWriteDirectory.createSync();
+    targetWriteDirectory.createSync(recursive: true);
 
     File targetWriteFile = File("${targetWriteDirectory.path}${Platform.pathSeparator}$resultName");
 

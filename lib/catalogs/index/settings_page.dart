@@ -4,6 +4,7 @@ import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/test_page.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
 import 'package:bangu_lite/internal/hive.dart';
+import 'package:bangu_lite/internal/platforms/ios_photos.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
@@ -727,12 +728,20 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              spacing: 12,
-              children: [
-                const Icon(Icons.folder),
-                ScalableText("手动保存的图片位置", style: TextStyle(fontSize: AppFontSize.s16)),
-              ],
+            Expanded(
+              child: Row(
+                spacing: 12,
+                children: [
+                  const Icon(Icons.folder),
+                  Flexible(
+                    child: ScalableText(
+                      "手动保存的图片位置",
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: AppFontSize.s16),
+                    ),
+                  ),
+                ],
+              ),
             ),
 
             Row(
@@ -751,6 +760,10 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                       });
                     }
 
+                    else if (Platform.isIOS) {
+                      openIosAppSettings();
+                    }
+
                     else {
                       final dirPath = MyHive.downloadImageDir?.path;
                       if (dirPath != null) {
@@ -763,7 +776,11 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                     }
 
                   }, 
-                  child: ScalableText(Platform.isAndroid ? "设置" : "打开目录")
+                  child: ScalableText(
+                    Platform.isAndroid ?
+                    "设置" :
+                    (Platform.isIOS ? "系统设置" : "打开目录")
+                  )
                 ),
 
               ],
@@ -804,7 +821,11 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                         }
                       }
 
-                      return ScalableText("存储目录: $resultText");
+                      return ScalableText(
+                        Platform.isIOS ?
+                        "存储位置: $resultText" :
+                        "存储目录: $resultText"
+                      );
                     }
                   );
                 }
@@ -829,6 +850,10 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
 
       androidPermissionsList.sort((a, b) => b.time.compareTo(a.time));
       resultPath = androidPermissionsList.first.uri;
+    }
+
+    else if (Platform.isIOS) {
+      resultPath = "系统相册（照片）";
     }
 
     else {
@@ -905,7 +930,13 @@ class _TestTileState extends State<TestTile> {
                 spacing: 12,
                 children: [
                   const Icon(Icons.developer_board),
-                  ScalableText("(Debug)测试触发工具 - 长按进入实验场", style: TextStyle(fontSize: AppFontSize.s16)),
+                  Expanded(
+                    child: ScalableText(
+                      "(Debug)测试触发工具 - 长按进入实验场",
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: AppFontSize.s16),
+                    ),
+                  ),
                 ],
               ),
               subtitle: Column(

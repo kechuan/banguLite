@@ -47,6 +47,20 @@ class MyHive {
       });
       
     }
+
+    else if(Platform.isIOS){
+
+      //指向 <AppSandbox>/Documents
+      filesDir = await getApplicationDocumentsDirectory();
+      downloadDir = Directory('${filesDir.path}${Platform.pathSeparator}downloads');
+      downloadImageDir = Directory('${downloadDir!.path}${Platform.pathSeparator}images');
+
+      //flutter_cache_manager 在 iOS 上使用 getTemporaryDirectory()/libCachedImageData
+      await getTemporaryDirectory().then((directory){
+        cachedImageDir = Directory('${directory.path}${Platform.pathSeparator}libCachedImageData');
+      });
+
+    }
     
     else{
 

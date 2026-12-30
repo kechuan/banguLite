@@ -153,12 +153,15 @@ Future<String?> extractFallbackToken(InAppWebViewController webViewController) a
 
     else {
       debugPrint('>>> Token input element not found or value is empty in DOM.');
+      tokenCompleter.complete(null);
     }
   } 
 
   catch (e) {
     debugPrint('>>> Error reading token from DOM: $e');
-    tokenCompleter.complete();
+    if (!tokenCompleter.isCompleted) {
+      tokenCompleter.complete(null);
+    }
 
   }
 

@@ -57,16 +57,27 @@ Future<void> listenAPPLink() async {
 bool handleLink(Uri uri) {
   debugPrint("listenAPPLink: $uri");
 
-  if (uri.host == APPInformationRepository.bangumiOAuthCallbackUri.host &&
-    uri.path == APPInformationRepository.bangumiOAuthCallbackUri.path) {
+  final String normalizedScheme = uri.scheme.toLowerCase();
+  final Uri oauthCallbackUri = APPInformationRepository.bangumiOAuthCallbackUri;
+  final Uri turnstileCallbackUri = APPInformationRepository.bangumiTurnstileCallbackUri;
+
+  if (
+    normalizedScheme == oauthCallbackUri.scheme.toLowerCase() &&
+    uri.host.toLowerCase() == oauthCallbackUri.host.toLowerCase() &&
+    uri.path.toLowerCase() == oauthCallbackUri.path.toLowerCase()
+  ) {
     if (uri.queryParameters["client_id"] == APPInformationRepository.bangumiAPPID) {
       bus.emitLoginRoute(uri.toString());
       return true;
     }
   }
 
-  if (uri.scheme == "bangulite" && uri.host.startsWith('turnstile')) {
+  if (
+    normalizedScheme == turnstileCallbackUri.scheme.toLowerCase() &&
+    uri.host.toLowerCase().startsWith('turnstile')
+  ) {
     AccountModel.loginedUserInformations.turnstileToken = uri.queryParameters["token"];
+    return true;
   }
 
   return false;

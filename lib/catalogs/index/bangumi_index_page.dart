@@ -1,5 +1,6 @@
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bangu_lite/catalogs/about_page.dart';
 import 'package:bangu_lite/internal/bus_register_method.dart';
@@ -102,6 +103,8 @@ class _BangumiIndexPageState extends State<BangumiIndexPage>{
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (_, _) async {
+
+        if (Platform.isIOS) return;
 
         if (!readyQuitFlag) {
           readyQuitFlag = true;

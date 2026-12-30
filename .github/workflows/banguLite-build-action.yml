@@ -1,15 +1,19 @@
 name: banguLite-build-action
 
-# 推送 Tag 时触发
-on: 
+# 推送 Tag、推送 ios-adapt 分支或手动触发
+on:
   push:
+    branches:
+      - 'ios-adapt'
     tags:
       - '*.*.*'
       - 'beta-*'
+  workflow_dispatch:
 
 jobs:
   # 1. Windows 构建 Job (基于您的现有逻辑)
   build-windows:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -65,9 +69,11 @@ jobs:
 
       # 3.5 上传打包文件
       - name: Upload Release Assets (Windows)
+        if: startsWith(github.ref, 'refs/tags/')
         #v2.x
         uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b
         with:
+          prerelease: ${{ contains(github.ref_name, 'beta') }}
           # 使用 ${{ github.ref }} 或 ${{ github.ref_name }} 都可以，推荐前者
           tag_name: ${{ github.ref_name }} 
           files: |
@@ -79,6 +85,7 @@ jobs:
 
   # 2. Android APK 构建 Job (新增，用于签名打包)
   build-android:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest 
     permissions:
       contents: write
@@ -133,6 +140,7 @@ jobs:
 
       # 4. 上传 APK 到 Release
       - name: Upload Release Asset (Android APK)
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ contains(github.ref_name, 'beta') }}
@@ -149,3 +157,58 @@ jobs:
           path: build/app/outputs/apk/production/release/*.apk
           
       - run: echo "Android build done."
+
+  # 3. iOS 无签名 IPA 构建 Job
+  build-ios:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.x"
+          cache: true
+
+      - name: Restore Packages
+        run: flutter pub get
+
+      - name: Install CocoaPods Dependencies
+        working-directory: ios
+        env:
+          LANG: en_US.UTF-8
+          LC_ALL: en_US.UTF-8
+        run: pod install
+
+      - name: Build iOS (No Codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package Unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -qry "banguLite-${{ github.ref_name }}-ios-unsigned.ipa" Payload
+
+      - name: Upload Release Asset (iOS Unsigned IPA)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, 'beta') }}
+          tag_name: ${{ github.ref_name }}
+          files: build/ios/ipa/banguLite-${{ github.ref_name }}-ios-unsigned.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-build-files-ios
+          path: build/ios/ipa/banguLite-${{ github.ref_name }}-ios-unsigned.ipa
+
+      - run: echo "iOS build done."

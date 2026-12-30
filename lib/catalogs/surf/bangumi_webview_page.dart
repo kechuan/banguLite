@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bangu_lite/internal/lifecycle.dart';
 import 'package:bangu_lite/internal/mdi_extendsion_icons.dart';
@@ -161,11 +162,31 @@ class _BangumiWebviewPageState extends LifecycleRouteState<BangumiWebviewPage>{
                 children: [
                   InAppWebView(
                     webViewEnvironment: webviewModel.webViewEnvironment,
-                    initialUrlRequest: URLRequest(url: WebUri(currentSurfingUrlNotifier.value)),
+                    initialData:
+                      (
+                        Platform.isIOS &&
+                        widget.injectHTML != null &&
+                        widget.injectHTML!.isNotEmpty
+                      ) ?
+                      InAppWebViewInitialData(
+                        data: widget.injectHTML!,
+                        baseUrl: WebUri(currentSurfingUrlNotifier.value),
+                      ) :
+                      null,
+                    initialUrlRequest:
+                      (
+                        Platform.isIOS &&
+                        widget.injectHTML != null &&
+                        widget.injectHTML!.isNotEmpty
+                      ) ?
+                      null :
+                      URLRequest(url: WebUri(currentSurfingUrlNotifier.value)),
                     initialSettings: InAppWebViewSettings(
                       isInspectable: kDebugMode,
                       userAgent: HttpApiClient.browserHeader["User-Agent"],
-                      useShouldInterceptRequest: true,
+                      useShouldInterceptRequest: Platform.isAndroid,
+                      allowsInlineMediaPlayback: true,
+                      sharedCookiesEnabled: true,
                     ),
                     pullToRefreshController: pullToRefreshController,
 
@@ -180,7 +201,10 @@ class _BangumiWebviewPageState extends LifecycleRouteState<BangumiWebviewPage>{
                     },
                     shouldInterceptRequest: (controller, request) {
 
-                      if (request.url.toString().contains(BangumiWebUrls.turnstileAuth())) {
+                      if (
+                        widget.injectHTML != null &&
+                        request.url.toString().contains(BangumiWebUrls.turnstileAuth())
+                      ) {
                         debugPrint("shouldInterceptRequest inject succ");
                         return Future.value(WebResourceResponse(data: utf8.encode(widget.injectHTML!)));
                       }
@@ -215,30 +239,27 @@ class _BangumiWebviewPageState extends LifecycleRouteState<BangumiWebviewPage>{
                       if (widget.url.contains(BangumiWebUrls.turnstileAuth())) {
                         debugPrint("error:${error.description}");
 
-                        invokePop() => Navigator.of(context).pop();
+                        final navigator = Navigator.of(context);
+                        Future.delayed(const Duration(seconds: 5), () async {
+                          if (!mounted) return;
 
-                        Future.delayed(const Duration(seconds: 5), () {
+                          final result = await extractFallbackToken(controller);
+                          if (!mounted) return;
 
-                          extractFallbackToken(controller).then((result) {
-                            if (result != null) {
-                              AccountModel.loginedUserInformations.turnstileToken = result;
-                              invokePop();
-                              controller.dispose();
+                          if (result != null) {
+                            AccountModel.loginedUserInformations.turnstileToken = result;
+                            navigator.pop();
+                          }
 
+                          else {
+                            if (wrongRedirectCount >= 3) {
+                              navigator.pop();
+                              return;
                             }
 
-                            else {
-                              if (wrongRedirectCount == 3) { 
-                                invokePop();
-                                controller.dispose();
-                              }
-
-                              controller.reload();
-                              wrongRedirectCount += 1;
-                            }
-
-                          });
-
+                            controller.reload();
+                            wrongRedirectCount += 1;
+                          }
                         });
                       }
 

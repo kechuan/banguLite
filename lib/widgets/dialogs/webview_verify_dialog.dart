@@ -413,8 +413,10 @@ return {
                   javaScriptEnabled: true,
                   userAgent: isTurnstileMode ? null : HttpApiClient.browserHeader['User-Agent'],
                   loadWithOverviewMode: !isTurnstileMode,
-                  useWideViewPort: isTurnstileMode ? !Platform.isAndroid : true,
+                  useWideViewPort: isTurnstileMode ? !(Platform.isAndroid || Platform.isIOS) : true,
                   displayZoomControls: false,
+                  allowsInlineMediaPlayback: true,
+                  sharedCookiesEnabled: true,
                 ),
                 onWebViewCreated: (controller) {
                   pageController = controller;
@@ -434,7 +436,9 @@ return {
 
                       if (
                         urlText != null &&
-                        urlText.startsWith(APPInformationRepository.bangumiTurnstileCallbackUri.toString())
+                        urlText.toLowerCase().startsWith(
+                          APPInformationRepository.bangumiTurnstileCallbackUri.toString().toLowerCase(),
+                        )
                       ) {
                         return NavigationActionPolicy.CANCEL;
                       }
@@ -461,7 +465,23 @@ return {
                       return;
                     }
 
-                    if (Platform.isAndroid) {
+                    if (Platform.isIOS) {
+                      await controller.evaluateJavascript(
+                        source: '''
+                          (function() {
+                            var meta = document.querySelector('meta[name="viewport"]');
+                            if (!meta) {
+                              meta = document.createElement('meta');
+                              meta.name = 'viewport';
+                              document.head.appendChild(meta);
+                            }
+                            meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+                          })();
+                        ''',
+                      );
+                    }
+
+                    if (Platform.isAndroid || Platform.isIOS) {
                       await controller.injectCSSCode(
                         source: '''
                           html, body {
@@ -496,7 +516,11 @@ return {
                   ? (controller, request, error) {
                       final String reqUrl = request.url.toString();
 
-                      if (reqUrl.contains(APPInformationRepository.bangumiTurnstileCallbackUri.toString())) {
+                      if (
+                        reqUrl.toLowerCase().contains(
+                          APPInformationRepository.bangumiTurnstileCallbackUri.toString().toLowerCase(),
+                        )
+                      ) {
                         final String? directToken = extractTurnstileTokenFromUrl(reqUrl);
 
                         if (directToken != null) {
