@@ -184,7 +184,7 @@ class _BangumiWebviewPageState extends LifecycleRouteState<BangumiWebviewPage>{
                     initialSettings: InAppWebViewSettings(
                       isInspectable: kDebugMode,
                       userAgent: HttpApiClient.browserHeader["User-Agent"],
-                      useShouldInterceptRequest: Platform.isAndroid,
+                      useShouldInterceptRequest: !Platform.isIOS,
                       allowsInlineMediaPlayback: true,
                       sharedCookiesEnabled: true,
                     ),

@@ -6,7 +6,6 @@ import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dar
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
-import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
@@ -70,11 +69,11 @@ class StickerSelectOverlay({
   OverlayEntry createOverlay(
     int commentID
   ) {
-    final palette = AppSurfacePalette.of(context);
-
     return currentEntry ??= OverlayEntry(
 
-      builder: (_) {
+      builder: (overlayContext) {
+
+        final palette = AppSurfacePalette.of(overlayContext);
 
         debugPrint("overlay rebuild");
 
@@ -127,9 +126,7 @@ class StickerSelectOverlay({
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: palette.surface,
-                        border: Border.all(
-                          color: judgeDarknessMode(context) ? Colors.white : palette.border,
-                        ),
+                        border: Border.all(color: palette.border),
                         borderRadius: BorderRadius.circular(18),
                         boxShadow: palette.sectionShadow,
                       ),

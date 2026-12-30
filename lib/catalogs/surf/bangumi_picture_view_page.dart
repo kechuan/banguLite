@@ -48,6 +48,8 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
 
               final Uint8List? imageBytes = await getImageBytesFromImageProvider(widget.imageProvider);
 
+              if (!mounted) return;
+
               if (Platform.isIOS) {
                 if (imageBytes == null) {
                   invokeToaster(message: "图片读取失败");
@@ -59,6 +61,8 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
                   fileName: buildSavedImageFileName(widget.name),
                 );
 
+                if (!mounted) return;
+
                 invokeToaster(
                   message: result.saved ?
                   "已保存图片至系统相册" :
@@ -67,15 +71,18 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
                 return;
               }
 
-              saveImageFile(
-                targetWriteInPath: await getStoragePath(fallbackAction: invokeInitialStorageDialog),
+              final targetWriteInPath = await getStoragePath(fallbackAction: invokeInitialStorageDialog);
+              final result = await saveImageFile(
+                targetWriteInPath: targetWriteInPath,
                 selectedDocFileData: imageBytes,
                 name: widget.name
-              ).then((result) {
-                  result ? 
-                  invokeToaster(message: "已保存内容至目录中") : 
-                  invokeToaster(message: "保存失败");
-                });
+              );
+
+              if (!mounted) return;
+
+              result ?
+              invokeToaster(message: "已保存内容至目录中") :
+              invokeToaster(message: "保存失败");
 
             },
           )
@@ -83,8 +90,16 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
         backgroundColor: Colors.transparent,
         systemOverlayStyle:
           Theme.of(context).brightness == Brightness.dark ?
-          SystemUiOverlayStyle.light :
-          SystemUiOverlayStyle.dark,
+          const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ) :
+          const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark,
+            statusBarBrightness: Brightness.light,
+          ),
       ),
       body: Listener(
         onPointerSignal: (event) {
