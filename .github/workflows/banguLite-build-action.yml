@@ -1,6 +1,6 @@
 name: banguLite-build-action
 
-# 推送 Tag、推送 ios-adapt 分支或手动触发
+# 推送 Tag（beta-windows-* / beta-android-* / beta-ios-* 仅构建对应单端）、推送 ios-adapt 分支或手动触发
 on:
   push:
     branches:
@@ -13,7 +13,7 @@ on:
 jobs:
   # 1. Windows 构建 Job (基于您的现有逻辑)
   build-windows:
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: (startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name, 'beta-android-') && !startsWith(github.ref_name, 'beta-ios-')) || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -88,7 +88,7 @@ jobs:
 
   # 2. Android APK 构建 Job (新增，用于签名打包)
   build-android:
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: (startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name, 'beta-windows-') && !startsWith(github.ref_name, 'beta-ios-')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest 
     permissions:
       contents: write
@@ -163,6 +163,7 @@ jobs:
 
   # 3. iOS 无签名 IPA 构建 Job
   build-ios:
+    if: (startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name, 'beta-windows-') && !startsWith(github.ref_name, 'beta-android-')) || github.ref == 'refs/heads/ios-adapt' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     permissions:
       contents: write
