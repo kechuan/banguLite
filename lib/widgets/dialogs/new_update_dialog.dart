@@ -21,13 +21,10 @@ import 'package:github/github.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-class NewUpdateDialog extends StatelessWidget {
-  const NewUpdateDialog({
-    super.key,
-    required this.latestRelease
-  });
-
-  final Release latestRelease;
+class const NewUpdateDialog({
+  super.key,
+  required final Release latestRelease,
+}) extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {

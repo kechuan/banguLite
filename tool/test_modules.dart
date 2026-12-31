@@ -72,6 +72,20 @@ Set<String> resolveModulesForPath(String rawPath) {
     return const {};
   }
 
+  // 平台特定桥接（iOS 相册 / 跨平台深链）
+  if (path == 'lib/internal/platforms/ios_photos.dart') {
+    return const {'core', 'surf'};
+  }
+
+  if (path == 'lib/internal/platforms/register_windows_applink.dart') {
+    return const {'core', 'auth'};
+  }
+
+  // 贴纸弹层（被评论与时间线贴条复用）
+  if (path == 'lib/widgets/components/sticker_select_overlay.dart') {
+    return const {'subject', 'surf'};
+  }
+
   // 调试自动化与窗口缩放器
   if (
     path == 'lib/internal/debug_ui_automation.dart' ||

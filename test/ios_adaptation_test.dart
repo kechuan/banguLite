@@ -16,7 +16,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('iOS deep link handling', () {
-    test('handles mixed-case OAuth callback scheme and emits login route', () async {
+    test(
+      'handles mixed-case OAuth callback scheme and emits login route',
+      tags: ['core', 'auth'],
+      () async {
       final completer = Completer<String>();
       final sub = bus.onLoginRoute((link) {
         if (!completer.isCompleted) completer.complete(link);
@@ -32,7 +35,10 @@ void main() {
       await sub.cancel();
     });
 
-    test('handles case-insensitive Turnstile callback scheme and stores token', () {
+    test(
+      'handles case-insensitive Turnstile callback scheme and stores token',
+      tags: ['core', 'auth'],
+      () {
       AccountModel.loginedUserInformations.turnstileToken = null;
 
       final uri = Uri.parse('banguLite://Turnstile/callback?token=cf_tok_ios');
@@ -42,7 +48,10 @@ void main() {
       AccountModel.loginedUserInformations.turnstileToken = null;
     });
 
-    test('ignores unrelated schemes and wrong client_id', () {
+    test(
+      'ignores unrelated schemes and wrong client_id',
+      tags: ['core', 'auth'],
+      () {
       final wrongClient = Uri.parse(
         'bangulite://oauth/bgm_login?client_id=wrong_id&code=abc',
       );
@@ -61,7 +70,10 @@ void main() {
       messenger.setMockMethodCallHandler(testChannel, null);
     });
 
-    test('returns saved=true and passes bytes and fileName to native channel', () async {
+    test(
+      'returns saved=true and passes bytes and fileName to native channel',
+      tags: ['core', 'surf'],
+      () async {
       MethodCall? capturedCall;
       messenger.setMockMethodCallHandler(testChannel, (call) async {
         capturedCall = call;
@@ -82,7 +94,10 @@ void main() {
       expect(args['bytes'], sampleBytes);
     });
 
-    test('surfaces permission_denied error payload from native channel', () async {
+    test(
+      'surfaces permission_denied error payload from native channel',
+      tags: ['core', 'surf'],
+      () async {
       messenger.setMockMethodCallHandler(testChannel, (call) async {
         return <String, dynamic>{
           'saved': false,
@@ -102,7 +117,10 @@ void main() {
       expect(result.message, contains('相册写入权限'));
     });
 
-    test('handles MissingPluginException cleanly without throwing', () async {
+    test(
+      'handles MissingPluginException cleanly without throwing',
+      tags: ['core', 'surf'],
+      () async {
       messenger.setMockMethodCallHandler(testChannel, null);
 
       final result = await saveImageToIosPhotos(
@@ -115,7 +133,10 @@ void main() {
       expect(result.errorCode, 'missing_plugin');
     });
 
-    test('openIosAppSettings invokes native openAppSettings method', () async {
+    test(
+      'openIosAppSettings invokes native openAppSettings method',
+      tags: ['core', 'surf'],
+      () async {
       messenger.setMockMethodCallHandler(testChannel, (call) async {
         if (call.method == 'openAppSettings') return true;
         return false;
@@ -126,15 +147,23 @@ void main() {
   });
 
   group('iOS image filename and release asset helpers', () {
-    test('sanitizeImageFileName formats custom and timestamped names', () {
-      expect(sanitizeImageFileName('bangumi_cover'), 'bangumi_cover.png');
-      expect(
-        sanitizeImageFileName(null, now: DateTime(2026, 12, 30, 8, 5, 9)),
-        'image-2026-12-30 08-05-09.png',
-      );
-    });
+    test(
+      'sanitizeImageFileName formats custom, sanitized, and timestamped names',
+      tags: ['core', 'settings'],
+      () {
+        expect(sanitizeImageFileName('bangumi_cover'), 'bangumi_cover.png');
+        expect(sanitizeImageFileName('cover:ep/01?'), 'cover_ep_01_.png');
+        expect(
+          sanitizeImageFileName(null, now: DateTime(2026, 12, 30, 8, 5, 9)),
+          'image-2026-12-30 08-05-09.png',
+        );
+      },
+    );
 
-    test('AbiType.ios matches unsigned iOS ipa release asset name', () {
+    test(
+      'AbiType.ios matches unsigned iOS ipa release asset name',
+      tags: ['core', 'settings'],
+      () {
       const assetName = 'banguLite-1.0.0-ios-unsigned.ipa';
       expect(assetName.contains(AbiType.ios.name), isTrue);
       expect(AbiType.ios.abiName, 'iOS');
@@ -178,7 +207,56 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('pops route on iPad left-zone swipe and ignores right-side drags', (tester) async {
+    testWidgets(
+      'resolves 6px-grid swipe-back trigger zones on iPhone and iPad',
+      tags: ['core'],
+      (tester) async {
+        late double iphoneEdgeWidth;
+        late double iphoneContentZoneWidth;
+        late double ipadEdgeWidth;
+        late double ipadContentZoneWidth;
+
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) {
+                iphoneEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+                iphoneContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(iphoneEdgeWidth, 30.0);
+        expect(iphoneContentZoneWidth, closeTo(136.5, 0.01));
+
+        tester.view.physicalSize = const Size(1024, 1366);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) {
+                ipadEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+                ipadContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(ipadEdgeWidth, 48.0);
+        expect(ipadContentZoneWidth, 240.0);
+      },
+    );
+
+    testWidgets(
+      'pops route on iPad left-zone swipe and ignores right-side drags',
+      tags: ['core'],
+      (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),
@@ -200,7 +278,10 @@ void main() {
       expect(find.text('OpenDetail'), findsOneWidget);
     });
 
-    testWidgets('pops route from 48pt iPad left edge even over PageView', (tester) async {
+    testWidgets(
+      'pops route from 48pt iPad left edge even over PageView',
+      tags: ['core'],
+      (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),
@@ -224,7 +305,10 @@ void main() {
       expect(find.text('OpenDetail'), findsOneWidget);
     });
 
-    testWidgets('preserves inner horizontal scroll and rejects leftward swipe', (tester) async {
+    testWidgets(
+      'preserves inner horizontal scroll and rejects leftward swipe',
+      tags: ['core'],
+      (tester) async {
       final scrollController = ScrollController();
       addTearDown(scrollController.dispose);
 
@@ -260,7 +344,10 @@ void main() {
       expect(scrollController.offset, lessThan(offsetAfterLeftSwipe));
     });
 
-    testWidgets('respects PopScope(canPop: false) and does not pop', (tester) async {
+    testWidgets(
+      'respects PopScope(canPop: false) and does not pop',
+      tags: ['core'],
+      (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),
@@ -276,7 +363,10 @@ void main() {
       expect(find.text('LockedDraft'), findsOneWidget);
     });
 
-    testWidgets('edge-only mode ignores content-zone swipe (PhotoView/WebView) but pops from 48pt edge', (tester) async {
+    testWidgets(
+      'edge-only mode ignores content-zone swipe (PhotoView/WebView) but pops from 48pt edge',
+      tags: ['core'],
+      (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),

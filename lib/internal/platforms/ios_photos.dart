@@ -9,7 +9,7 @@ class const IosPhotoSaveResult({
   required final bool saved,
   final String? errorCode,
   final String? message,
-}) {}
+});
 
 Future<IosPhotoSaveResult> saveImageToIosPhotos(
   Uint8List bytes, {

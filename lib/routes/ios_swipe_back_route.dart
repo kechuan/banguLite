@@ -4,23 +4,20 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 
 /// iOS / iPadOS 侧滑返回路由：
-/// - 左侧边缘保留适度加宽的强触发区（iPad 48pt / iPhone 32pt），避开 iPadOS 系统边缘手势并可穿透内部横向滚动组件；
+/// - 左侧边缘保留适度加宽的强触发区（iPad 48pt / iPhone 30pt），避开 iPadOS 系统边缘手势并可穿透内部横向滚动组件；
 /// - 常规页面在屏幕左侧舒适区（iPad 最宽 240pt / iPhone 约左 1/3）内支持向右滑动返回（落在横向滚动组件内时自动让位），右侧区域不误触；
 /// - 针对 iPad 宽屏使用合理的物理距离与速度阈值，避免必须拖过半个大屏才能触发返回。
-class IosSwipeBackPageRoute<T> extends CupertinoPageRoute<T> {
-  IosSwipeBackPageRoute({
-    required super.builder,
-    super.title,
-    super.settings,
-    super.requestFocus,
-    super.maintainState,
-    super.fullscreenDialog,
-    super.allowSnapshotting,
-    super.barrierDismissible,
-    this.enableFullScreenBackGesture = true,
-  });
-
-  final bool enableFullScreenBackGesture;
+class IosSwipeBackPageRoute<T>({
+  required super.builder,
+  super.title,
+  super.settings,
+  super.requestFocus,
+  super.maintainState,
+  super.fullscreenDialog,
+  super.allowSnapshotting,
+  super.barrierDismissible,
+  final bool enableFullScreenBackGesture = true,
+}) extends CupertinoPageRoute<T> {
 
   @override
   Widget buildTransitions(
@@ -58,14 +55,14 @@ class IosSwipeBackPageRoute<T> extends CupertinoPageRoute<T> {
   }
 }
 
-/// 计算 iOS / iPadOS 左侧边缘强触发宽度（iPad 48pt，iPhone 32pt，且不小于安全区起始边距）。
+/// 计算 iOS / iPadOS 左侧边缘强触发宽度（iPad 48pt，iPhone 30pt，且不小于安全区起始边距）。
 double resolveIosSwipeBackEdgeWidth(BuildContext context) {
   final double paddingStart = switch (Directionality.of(context)) {
     TextDirection.rtl => MediaQuery.paddingOf(context).right,
     TextDirection.ltr => MediaQuery.paddingOf(context).left,
   };
   final bool isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
-  final double baseEdgeWidth = isTablet ? 48.0 : 32.0;
+  final double baseEdgeWidth = isTablet ? 48.0 : 30.0;
   return max(paddingStart, baseEdgeWidth);
 }
 
@@ -84,16 +81,11 @@ double resolveIosSwipeBackContentZoneWidth(BuildContext context) {
 
 /// 仅响应正向返回方向（LTR 向右 / RTL 向左）的水平手势识别器；
 /// 若手势反向移动或以纵向滚动为主，在竞技场未胜出前立刻主动拒绝，避免干扰列表滚动与左侧切页。
-class IosBackDragGestureRecognizer extends HorizontalDragGestureRecognizer {
-  IosBackDragGestureRecognizer({
-    super.debugOwner,
-    required this.isRtl,
-    this.shouldAcceptPointer,
-  });
-
-  final bool isRtl;
-  final bool Function(Offset globalPosition)? shouldAcceptPointer;
-
+class IosBackDragGestureRecognizer({
+  super.debugOwner,
+  required final bool isRtl,
+  final bool Function(Offset globalPosition)? shouldAcceptPointer,
+}) extends HorizontalDragGestureRecognizer {
   final Map<int, Offset> initialPositions = <int, Offset>{};
   bool isGestureAccepted = false;
 
@@ -179,15 +171,15 @@ class const IosSwipeBackGestureDetector<T>({
 }) extends StatefulWidget {
   @override
   State<IosSwipeBackGestureDetector<T>> createState() =>
-    _IosSwipeBackGestureDetectorState<T>();
+    IosSwipeBackGestureDetectorState<T>();
 }
 
-class _IosSwipeBackGestureDetectorState<T>
+class IosSwipeBackGestureDetectorState<T>
     extends State<IosSwipeBackGestureDetector<T>> {
   IosSwipeBackController<T>? backGestureController;
   IosBackDragGestureRecognizer? edgeRecognizer;
 
-  double currentEdgeWidth = 32.0;
+  double currentEdgeWidth = 30.0;
   double currentContentZoneWidth = 144.0;
   TextDirection currentDirection = TextDirection.ltr;
 
@@ -352,24 +344,19 @@ class _IosSwipeBackGestureDetectorState<T>
   }
 }
 
-class IosSwipeBackController<T> {
-  IosSwipeBackController({
-    required this.navigator,
-    required this.controller,
-    required this.getIsActive,
-    required this.getIsCurrent,
-  }) {
-    navigator.didStartUserGesture();
-  }
-
+class IosSwipeBackController<T>({
+  required final NavigatorState navigator,
+  required final AnimationController controller,
+  required final ValueGetter<bool> getIsActive,
+  required final ValueGetter<bool> getIsCurrent,
+}) {
   static const double minFlingVelocityPx = 350.0;
   static const double maxPopDragDistancePx = 220.0;
   static const Duration dropAnimationDuration = Duration(milliseconds: 300);
 
-  final AnimationController controller;
-  final NavigatorState navigator;
-  final ValueGetter<bool> getIsActive;
-  final ValueGetter<bool> getIsCurrent;
+  this {
+    navigator.didStartUserGesture();
+  }
 
   void dragUpdate(double delta) {
     controller.value -= delta;
