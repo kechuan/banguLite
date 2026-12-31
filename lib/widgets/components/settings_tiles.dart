@@ -2,13 +2,17 @@ import 'dart:io';
 
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/test_page.dart';
+import 'package:bangu_lite/hive/config_model.dart';
+import 'package:bangu_lite/internal/bangumi_mirror.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
 import 'package:bangu_lite/internal/hive.dart';
+import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
-import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/color_palette.dart';
+import 'package:bangu_lite/widgets/components/social_hub_scaffold.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
 import 'package:bangu_lite/widgets/dialogs/initial_image_storage_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
@@ -18,152 +22,288 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
-/// 设置页圆角分组容器，统一标题行与分割线列表。
+/// 设置页切换宽屏左导航右内容布局的断点宽度。
+const double kSettingsLandscapeBreakpoint = 860;
+
+/// 桌面端设置中心左侧导航栏固定宽度。
+const double kSettingsSidebarWidth = 264;
+
+/// 桌面端设置中心左侧导航分栏枚举。
+enum SettingsSectionTab(
+  final String label,
+  final String? subtitle,
+  final IconData icon,
+) {
+  general('常规设置', '外观、缓存与行为', Icons.settings),
+  network('网络与镜像', '代理、镜像与测速', Icons.wifi),
+  about('关于 BanguLite', null, Icons.info_outline);
+}
+
+/// 移动端网络入口状态徽章类型。
+enum SettingsNetworkBadge(
+  final String label,
+) {
+  proxy('代理'),
+  mirror('镜像'),
+  direct('直连');
+}
+
+/// 根据当前配置解析移动端「代理配置与连通性测试」入口尾部展示的状态徽章列表。
+List<SettingsNetworkBadge> resolveSettingsNetworkBadges(AppConfig config) {
+  final List<SettingsNetworkBadge> badges = [];
+
+  if (config.isProxyMode == true) {
+    badges.add(SettingsNetworkBadge.proxy);
+  }
+
+  if (config.isMirrorMode == true) {
+    badges.add(SettingsNetworkBadge.mirror);
+  }
+
+  if (badges.isEmpty) {
+    badges.add(SettingsNetworkBadge.direct);
+  }
+
+  return badges;
+}
+
+/// 解析桌面端侧栏底部摘要展示的当前镜像站状态文本。
+String resolveMirrorStatusText(AppConfig config) {
+  if (config.isMirrorMode != true) return '官方源';
+
+  final String mode = (config.bangumiMirrorMode ?? '').trim();
+  if (mode == BangumiHostConfig.customMode) {
+    final String custom = (config.customMirrorDomain ?? '').trim();
+    return custom.isNotEmpty ? custom : '自定义镜像';
+  }
+
+  if (mode.isNotEmpty) return mode;
+  return BangumiHostConfig.activeMirror?.baseDomain ?? '已开启';
+}
+
+/// 解析桌面端侧栏底部摘要展示的当前代理状态文本。
+String resolveProxyStatusText(AppConfig config) {
+  if (config.isProxyMode != true) return '未开启';
+
+  final String stored = (config.currentProxyAddress ?? '').trim();
+  final String active =
+    stored.isNotEmpty ? stored : HttpApiClient.currentProxyAddress.trim();
+
+  return active.isNotEmpty ? active : '已开启';
+}
+
+bool resolveSettingsLandscape(BuildContext context, bool? override) {
+  return override ?? (MediaQuery.sizeOf(context).width >= kSettingsLandscapeBreakpoint);
+}
+
+/// 设置页圆角分组卡片，统一头部标题行与内部分割线。
 class const SettingsSectionCard({
   super.key,
   required final IconData icon,
   required final String title,
   required final List<Widget> children,
+  final bool? isLandscape,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Material(
-      borderRadius: BorderRadius.circular(24),
-      clipBehavior: Clip.antiAlias,
-      color: getCurrentThemeColor(context).withValues(alpha: 0.2),
+    final palette = AppSurfacePalette.of(context);
+    final bool wide = resolveSettingsLandscape(context, isLandscape);
+
+    return AppSurfaceCard(
+      radius: 18,
+      padding: wide ? const EdgeInsets.all(18) : Padding12,
+      elevated: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: PaddingH16V12,
+            padding: const EdgeInsets.only(bottom: 12),
             child: Row(
-              spacing: 12,
+              spacing: 6,
               children: [
-                Icon(icon),
+                Icon(icon, size: 18, color: palette.accent),
                 ScalableText(
                   title,
-                  style: TextStyle(color: Colors.grey.withValues(alpha: 0.8)),
+                  style: TextStyle(
+                    fontSize: AppFontSize.s14,
+                    color: palette.textSecondary,
+                  ),
                 ),
               ],
             ),
           ),
 
-          ListView.separated(
-            physics: const NeverScrollableScrollPhysics(),
-            shrinkWrap: true,
-            itemCount: children.length,
-            itemBuilder: (_, index) => children[index],
-            separatorBuilder: (_, _) => const Divider(height: 1),
-          ),
+          const SocialHubDivider(),
+
+          for (int index = 0; index < children.length; index++) ...[
+            if (index > 0) const SocialHubDivider(),
+            children[index],
+          ],
         ],
       ),
     );
   }
 }
 
-/// 设置项通用分段 Tab 选择器。
-class const SettingsSegmentedTabBar({
+/// 设置页统一分段胶囊选择器（用于文字大小与明亮模式切换）。
+class const SettingsSegmentedControl({
   super.key,
-  required final double maxWidth,
-  required final Object tabKey,
-  required final int initialIndex,
+  required final int selectedIndex,
   required final List<String> labels,
-  required final ValueChanged<int> onTap,
+  required final ValueChanged<int> onSelected,
+  final bool expand = false,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Flexible(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: maxWidth,
-          maxHeight: 60,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: Colors.grey.withValues(alpha: 0.2),
-          ),
-          child: DefaultTabController(
-            key: ValueKey(tabKey),
-            initialIndex: initialIndex,
-            length: labels.length,
-            child: TabBar(
-              labelPadding: EdgeInsets.zero,
-              onTap: onTap,
-              dividerColor: Colors.transparent,
-              indicatorSize: TabBarIndicatorSize.label,
-              tabs: labels.map((label) => Center(child: Text(label))).toList(),
+    final palette = AppSurfacePalette.of(context);
+
+    Widget buildSegment(int index) {
+      final bool active = index == selectedIndex;
+
+      final Widget segment = Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => onSelected(index),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            height: 36,
+            padding: expand ? EdgeInsets.zero : PaddingH12,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: active ? palette.surface : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: active ? palette.buttonShadow : null,
+            ),
+            child: ScalableText(
+              labels[index],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFontSize.s13,
+                fontWeight: active ? FontWeight.bold : null,
+                color: active ? palette.accent : palette.textSecondary,
+              ),
             ),
           ),
         ),
+      );
+
+      return expand ? Expanded(child: segment) : segment;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: palette.subtle,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border.withValues(alpha: 0.65)),
+      ),
+      child: Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        spacing: 2,
+        children: List.generate(labels.length, buildSegment),
       ),
     );
   }
 }
 
-/// 80px 固定高度的布尔开关设置行。
-class const SettingsSwitchTile({
+/// 桌面端设置中心左侧导航面板（含 3 个分类项 + 底部代理/镜像双行状态摘要）。
+class const SettingsLeftNavigation({
   super.key,
-  required final IconData icon,
-  required final String title,
-  required final bool? Function(IndexModel model) selector,
-  required final void Function(IndexModel model, bool value) onChanged,
-  final bool defaultValue = true,
+  required final SettingsSectionTab activeTab,
+  required final ValueChanged<SettingsSectionTab> onSelectTab,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final indexModel = context.read<IndexModel>();
+    return AppSurfaceCard(
+      radius: 18,
+      padding: Padding12,
+      elevated: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          for (final tab in SettingsSectionTab.values)
+            SettingsLeftNavigationItem(
+              tab: tab,
+              selected: tab == activeTab,
+              onTap: () => onSelectTab(tab),
+            ),
 
-    return SizedBox(
-      height: 80,
-      child: Center(
-        child: Selector<IndexModel, bool?>(
-          selector: (_, model) => selector(model),
-          builder: (_, enabled, _) {
-            return ListTile(
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    spacing: 12,
-                    children: [
-                      Icon(icon),
-                      ScalableText(title),
-                    ],
-                  ),
-                  Switch(
-                    value: enabled ?? defaultValue,
-                    onChanged: (value) => onChanged(indexModel, value),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+          const Padding(
+            padding: PaddingV6,
+            child: SocialHubDivider(),
+          ),
+
+          const SettingsNetworkStatusSummary(),
+        ],
       ),
     );
   }
 }
 
-/// 80px 固定高度的页面跳转设置行。
-class const SettingsNavigationTile({
+/// 桌面端左侧导航单项（关于页不显示副标题，网络与镜像不显示尾部胶囊）。
+class const SettingsLeftNavigationItem({
   super.key,
-  required final IconData icon,
-  required final String title,
+  required final SettingsSectionTab tab,
+  required final bool selected,
   required final VoidCallback onTap,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 80,
-      child: Center(
-        child: ListTile(
-          onTap: onTap,
-          title: Row(
+    final palette = AppSurfacePalette.of(context);
+
+    return Material(
+      color: selected ? palette.accentSoft : Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: palette.subtle.withValues(alpha: 0.65),
+        child: Padding(
+          padding: Padding12,
+          child: Row(
             spacing: 12,
             children: [
-              Icon(icon),
-              ScalableText(title, style: TextStyle(fontSize: AppFontSize.s16)),
+              Icon(
+                tab.icon,
+                size: 18,
+                color: selected ? palette.accent : palette.textSecondary,
+              ),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    ScalableText(
+                      tab.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFontSize.s14,
+                        fontWeight: selected ? FontWeight.bold : null,
+                        color: selected ? palette.accent : palette.textPrimary,
+                      ),
+                    ),
+
+                    if (tab.subtitle != null)
+                      ScalableText(
+                        tab.subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color:
+                            selected ? palette.textSecondary : palette.textTertiary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -172,35 +312,90 @@ class const SettingsNavigationTile({
   }
 }
 
-class const FontSizeTile({super.key}) extends StatelessWidget {
+/// 桌面端侧栏底部网络状态摘要卡（仅展示代理状态与镜像站状态 2 行）。
+class const SettingsNetworkStatusSummary({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final indexModel = context.read<IndexModel>();
+    final palette = AppSurfacePalette.of(context);
 
-    return Selector<IndexModel, ScaleType>(
-      selector: (_, model) => model.userConfig.fontScale ?? ScaleType.medium,
-      builder: (_, fontScale, _) {
-        return ListTile(
-          title: Row(
-            spacing: 12,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                spacing: 6,
-                children: [
-                  const Icon(Icons.text_fields),
-                  ScalableText("文字大小", style: TextStyle(fontSize: AppFontSize.s16)),
-                ],
-              ),
+    return Selector<IndexModel, (bool, String, bool, String, String)>(
+      selector: (_, model) => (
+        model.userConfig.isProxyMode ?? false,
+        model.userConfig.currentProxyAddress ?? '',
+        model.userConfig.isMirrorMode ?? false,
+        model.userConfig.bangumiMirrorMode ?? '',
+        model.userConfig.customMirrorDomain ?? '',
+      ),
+      builder: (context, _, _) {
+        final config = context.read<IndexModel>().userConfig;
+        final bool proxyEnabled = config.isProxyMode == true;
+        final bool mirrorEnabled = config.isMirrorMode == true;
+        final String proxyLabel = resolveProxyStatusText(config);
+        final String mirrorLabel = resolveMirrorStatusText(config);
 
-              SettingsSegmentedTabBar(
-                maxWidth: 50 * ScaleType.values.length.toDouble(),
-                tabKey: fontScale,
-                initialIndex: fontScale.index,
-                labels: ScaleType.values.map((scale) => scale.sacleName).toList(),
-                onTap: (value) => indexModel.updateFontSize(ScaleType.values[value]),
-              ),
-            ],
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.postInset,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: palette.border),
+          ),
+          child: Padding(
+            padding: Padding12,
+            child: Column(
+              spacing: 6,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 6,
+                  children: [
+                    ScalableText(
+                      '代理状态',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s12,
+                        color: palette.textTertiary,
+                      ),
+                    ),
+                    Flexible(
+                      child: ScalableText(
+                        proxyLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: proxyEnabled ? palette.machaFg : palette.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  spacing: 6,
+                  children: [
+                    ScalableText(
+                      '镜像站状态',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s12,
+                        color: palette.textTertiary,
+                      ),
+                    ),
+                    Flexible(
+                      child: ScalableText(
+                        mirrorLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color:
+                            mirrorEnabled ? palette.accent : palette.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -208,147 +403,63 @@ class const FontSizeTile({super.key}) extends StatelessWidget {
   }
 }
 
-class const ColorThemeTile({super.key}) extends StatelessWidget {
+/// 布尔开关设置行。
+class const SettingsSwitchTile({
+  super.key,
+  required final IconData icon,
+  required final String title,
+  required final bool? Function(IndexModel model) selector,
+  required final void Function(IndexModel model, bool value) onChanged,
+  final String? subtitle,
+  final bool defaultValue = true,
+  final bool? isLandscape,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
     final indexModel = context.read<IndexModel>();
+    final bool wide = resolveSettingsLandscape(context, isLandscape);
 
-    return ListTile(
-      title: Selector<IndexModel, (AppThemeColor?, bool, Color)>(
-        selector: (_, model) => (
-          model.userConfig.currentThemeColor,
-          model.userConfig.isSelectedCustomColor == true,
-          getCurrentThemeColor(context),
-        ),
-        builder: (context, themeSnapshot, _) {
-          final (currentThemeColor, isCustomColor, activeColor) = themeSnapshot;
-
+    return Padding(
+      padding: PaddingV12,
+      child: Selector<IndexModel, bool?>(
+        selector: (_, model) => selector(model),
+        builder: (_, enabled, _) {
           return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            spacing: 12,
             children: [
-              Row(
-                spacing: 12,
-                children: [
-                  const Icon(Icons.border_color),
-                  ScalableText(
-                    "主题色设置",
-                    style: TextStyle(color: activeColor.withValues(alpha: 0.8)),
-                  ),
-                ],
+              Icon(icon, size: 18, color: palette.textSecondary),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    ScalableText(
+                      title,
+                      style: TextStyle(
+                        fontSize: AppFontSize.s15,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+
+                    if (wide && subtitle != null)
+                      ScalableText(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: palette.textTertiary,
+                        ),
+                      ),
+                  ],
+                ),
               ),
 
-              Flexible(
-                child: SizedBox(
-                  width: 45 * (AppThemeColor.values.length + 1),
-                  height: 45,
-                  child: ListView.builder(
-                    physics: const ClampingScrollPhysics(),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: AppThemeColor.values.length + 1,
-                    itemExtent: 45,
-                    itemBuilder: (_, index) {
-                      final bool isCustomSlot = index == AppThemeColor.values.length;
-                      final bool isChecked =
-                        isCustomSlot ?
-                        isCustomColor :
-                        (currentThemeColor == AppThemeColor.values[index] && !isCustomColor);
-
-                      return Stack(
-                        children: [
-                          SizedBox(
-                            width: 45,
-                            height: 45,
-                            child: Padding(
-                              padding: PaddingH6,
-                              child: UnVisibleResponse(
-                                onTap: () async {
-                                  if (!isCustomSlot) {
-                                    indexModel.updateThemeColor(AppThemeColor.values[index]);
-                                    return;
-                                  }
-
-                                  final Color? newColor = await showModalBottomSheet<Color>(
-                                    isScrollControlled: true,
-                                    enableDrag: false,
-                                    backgroundColor: Colors.transparent,
-                                    constraints: BoxConstraints(
-                                      maxWidth: MediaQuery.sizeOf(context).width * 5 / 6,
-                                      maxHeight: 450,
-                                    ),
-                                    context: context,
-                                    builder: (_) {
-                                      final Color fallbackColor =
-                                        (indexModel.userConfig.currentThemeColor ?? AppThemeColor.ruby).color;
-                                      final Color initialColor =
-                                        indexModel.userConfig.customColor ?? fallbackColor;
-                                      return HSLColorPicker(selectedColor: initialColor);
-                                    },
-                                  );
-
-                                  if (newColor != null) {
-                                    indexModel.updateCustomColor(newColor);
-                                  }
-                                },
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient:
-                                      isCustomSlot ?
-                                      LinearGradient(
-                                        begin: Alignment.bottomCenter,
-                                        end: Alignment.topCenter,
-                                        stops: const [0.2, 0.4, 0.5, 1],
-                                        colors: [
-                                          Colors.red.withValues(alpha: 0.6),
-                                          Colors.green.withValues(alpha: 0.6),
-                                          Colors.blue.withValues(alpha: 0.6),
-                                          Colors.yellow.withValues(alpha: 0.6),
-                                        ],
-                                      ) :
-                                      null,
-                                    color:
-                                      isCustomSlot ?
-                                      null :
-                                      AppThemeColor.values[index].color.withValues(alpha: 0.8),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          IgnorePointer(
-                            child: Center(
-                              child: Offstage(
-                                offstage: !isChecked,
-                                child: Icon(Icons.done, color: activeColor),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
+              Switch(
+                value: enabled ?? defaultValue,
+                onChanged: (value) => onChanged(indexModel, value),
               ),
             ],
-          );
-        },
-      ),
-      subtitle: Selector<IndexModel, bool?>(
-        selector: (_, model) => model.userConfig.isFollowThemeColor,
-        builder: (_, followStatus, _) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text("番剧详细页跟随主题色"),
-                Switch(
-                  value: followStatus ?? false,
-                  onChanged: indexModel.updateFollowThemeColor,
-                ),
-              ],
-            ),
           );
         },
       ),
@@ -356,102 +467,595 @@ class const ColorThemeTile({super.key}) extends StatelessWidget {
   }
 }
 
-class const ThemeModeTile({super.key}) extends StatelessWidget {
+/// 页面跳转设置行（用于移动端进入网络配置或关于二级页）。
+class const SettingsNavigationTile({
+  super.key,
+  required final IconData icon,
+  required final String title,
+  required final VoidCallback onTap,
+  final Widget? trailing,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final indexModel = context.read<IndexModel>();
+    final palette = AppSurfacePalette.of(context);
 
-    return ListTile(
-      title: Row(
-        spacing: 12,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            spacing: 6,
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: PaddingV12,
+          child: Row(
+            spacing: 12,
             children: [
-              const Icon(Icons.brightness_4),
-              ScalableText("明亮模式", style: TextStyle(fontSize: AppFontSize.s16)),
+              Icon(icon, size: 18, color: palette.textSecondary),
+
+              Expanded(
+                child: ScalableText(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: AppFontSize.s15,
+                    color: palette.textPrimary,
+                  ),
+                ),
+              ),
+
+              ?trailing,
+
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: palette.textTertiary,
+              ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
 
-          Selector<IndexModel, ThemeMode>(
-            selector: (_, model) => model.userConfig.themeMode ?? ThemeMode.system,
-            builder: (_, themeMode, _) {
-              return SettingsSegmentedTabBar(
-                maxWidth: 100 * ThemeMode.values.length.toDouble(),
-                tabKey: themeMode,
-                initialIndex: themeMode.index,
-                labels: const ["系统", "明亮", "黑暗"],
-                onTap: (value) => indexModel.updateThemeMode(
-                  ThemeMode.values[value],
-                  config: true,
+/// 文字大小设置项（宽屏同行右置分段，窄屏上标题+百分比下撑满分段）。
+class const FontSizeTile({
+  super.key,
+  final bool? isLandscape,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final indexModel = context.read<IndexModel>();
+    final bool wide = resolveSettingsLandscape(context, isLandscape);
+    final List<String> labels =
+      ScaleType.values.map((scale) => scale.sacleName).toList(growable: false);
+
+    return Padding(
+      padding: PaddingV12,
+      child: Selector<IndexModel, ScaleType>(
+        selector: (_, model) => model.userConfig.fontScale ?? ScaleType.medium,
+        builder: (_, fontScale, _) {
+          if (wide) {
+            return Row(
+              spacing: 12,
+              children: [
+                Icon(Icons.text_fields, size: 18, color: palette.textSecondary),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      ScalableText(
+                        '文字大小',
+                        style: TextStyle(
+                          fontSize: AppFontSize.s15,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                      ScalableText(
+                        '调节全局文字缩放比例 (${(fontScale.fontScale * 100).round()}%)',
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: palette.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                SettingsSegmentedControl(
+                  selectedIndex: fontScale.index,
+                  labels: labels,
+                  onSelected: (index) =>
+                    indexModel.updateFontSize(ScaleType.values[index]),
+                ),
+              ],
+            );
+          }
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Row(
+                spacing: 6,
+                children: [
+                  Icon(Icons.text_fields, size: 18, color: palette.textSecondary),
+                  Expanded(
+                    child: ScalableText(
+                      '文字大小',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s15,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                  ScalableText(
+                    '${fontScale.sacleName} (${(fontScale.fontScale * 100).round()}%)',
+                    style: TextStyle(
+                      fontSize: AppFontSize.s12,
+                      color: palette.accent,
+                    ),
+                  ),
+                ],
+              ),
+
+              SettingsSegmentedControl(
+                selectedIndex: fontScale.index,
+                labels: labels,
+                expand: true,
+                onSelected: (index) =>
+                  indexModel.updateFontSize(ScaleType.values[index]),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// 主题色设置项（桌面与移动端均同行右对齐 5 色圆点，不展示色名胶囊，下方内嵌跟随开关）。
+class const ColorThemeTile({
+  super.key,
+  final bool? isLandscape,
+}) extends StatelessWidget {
+  Future<void> openCustomColorPicker(
+    BuildContext context,
+    IndexModel indexModel,
+  ) async {
+    final Color? newColor = await showModalBottomSheet<Color>(
+      isScrollControlled: true,
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      constraints: BoxConstraints(
+        maxWidth: MediaQuery.sizeOf(context).width * 5 / 6,
+        maxHeight: 450,
+      ),
+      context: context,
+      builder: (_) {
+        final Color fallbackColor =
+          (indexModel.userConfig.currentThemeColor ?? AppThemeColor.ruby).color;
+        final Color initialColor =
+          indexModel.userConfig.customColor ?? fallbackColor;
+        return HSLColorPicker(selectedColor: initialColor);
+      },
+    );
+
+    if (newColor != null) {
+      indexModel.updateCustomColor(newColor);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final indexModel = context.read<IndexModel>();
+    final bool wide = resolveSettingsLandscape(context, isLandscape);
+
+    return Padding(
+      padding: PaddingV12,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Selector<IndexModel, (AppThemeColor?, bool, Color?)>(
+            selector: (_, model) => (
+              model.userConfig.currentThemeColor,
+              model.userConfig.isSelectedCustomColor == true,
+              model.userConfig.customColor,
+            ),
+            builder: (context, themeSnapshot, _) {
+              final (currentThemeColor, isCustomColor, customColor) = themeSnapshot;
+
+              return Row(
+                spacing: wide ? 12 : 6,
+                children: [
+                  Icon(Icons.border_color, size: 18, color: palette.textSecondary),
+
+                  Expanded(
+                    child: ScalableText(
+                      '主题色设置',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFontSize.s15,
+                        color: palette.textPrimary,
+                      ),
+                    ),
+                  ),
+
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: wide ? 12 : 6,
+                    children: [
+                      for (final preset in AppThemeColor.values)
+                        ThemeColorSwatchCircle(
+                          swatchColor: Color.lerp(
+                            preset.color,
+                            AppSurfacePalette.resolvePresetColors(
+                              preset,
+                              isDark: false,
+                            ).foregroundColor,
+                            0.42,
+                          )!,
+                          borderColor: AppSurfacePalette.resolvePresetColors(
+                            preset,
+                            isDark: palette.isDark,
+                          ).foregroundColor,
+                          selected: !isCustomColor && currentThemeColor == preset,
+                          onTap: () => indexModel.updateThemeColor(preset),
+                        ),
+
+                      ThemeCustomColorCircle(
+                        selected: isCustomColor,
+                        customColor: customColor,
+                        onTap: () => openCustomColorPicker(context, indexModel),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+
+          Selector<IndexModel, bool?>(
+            selector: (_, model) => model.userConfig.isFollowThemeColor,
+            builder: (_, followStatus, _) {
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.postInset,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Padding(
+                  padding: PaddingH12V6,
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: [
+                            ScalableText(
+                              '番剧详细页跟随主题色',
+                              style: TextStyle(
+                                fontSize: AppFontSize.s14,
+                                color: palette.textPrimary,
+                              ),
+                            ),
+                            if (wide)
+                              ScalableText(
+                                '关闭时条目详情页沿用封面提取色',
+                                style: TextStyle(
+                                  fontSize: AppFontSize.s12,
+                                  color: palette.textTertiary,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      Switch(
+                        value: followStatus ?? false,
+                        onChanged: indexModel.updateFollowThemeColor,
+                      ),
+                    ],
+                  ),
                 ),
               );
             },
           ),
         ],
       ),
-      subtitle: AnimatedCrossFade(
-        sizeCurve: Curves.easeOut,
-        crossFadeState:
-          Theme.brightnessOf(context) == Brightness.dark ?
-          CrossFadeState.showFirst :
-          CrossFadeState.showSecond,
-        firstChild: Container(
-          padding: const EdgeInsets.only(top: 24),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text("纯黑的深色模式背景 (OLED屏幕省电)"),
-              Selector<IndexModel, bool>(
-                selector: (_, model) => model.userConfig.isPureDarkMode ?? true,
-                builder: (_, isPureDark, _) {
-                  return Switch(
-                    value: isPureDark,
-                    onChanged: indexModel.updatePureDarkMode,
-                  );
-                },
-              ),
-            ],
+    );
+  }
+}
+
+/// 预设主题色圆点按钮。
+class const ThemeColorSwatchCircle({
+  super.key,
+  required final Color swatchColor,
+  required final Color borderColor,
+  required final bool selected,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final Color checkColor =
+      swatchColor.computeLuminance() > 0.55 ? palette.textPrimary : Colors.white;
+
+    return UnVisibleResponse(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: swatchColor,
+          border: Border.all(
+            color: selected ? borderColor : palette.border,
+            width: selected ? 2 : 1,
           ),
         ),
-        secondChild: const SizedBox.shrink(),
-        duration: const Duration(milliseconds: 300),
+        alignment: Alignment.center,
+        child:
+          selected ?
+          Icon(Icons.done, size: 18, color: checkColor) :
+          null,
       ),
     );
   }
 }
 
-class const CommentImageLoadModeTile({super.key}) extends StatelessWidget {
+/// 自定义主题色选择圆点按钮。
+class const ThemeCustomColorCircle({
+  super.key,
+  required final bool selected,
+  required final Color? customColor,
+  required final VoidCallback onTap,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final Color? activeFill = selected ? customColor : null;
+    final Color checkColor =
+      (activeFill != null && activeFill.computeLuminance() > 0.55) ?
+      palette.textPrimary :
+      Colors.white;
+
+    return UnVisibleResponse(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: activeFill,
+          gradient:
+            activeFill == null ?
+            LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              stops: const [0.2, 0.45, 0.7, 1],
+              colors: [
+                Colors.red.withValues(alpha: 0.65),
+                Colors.green.withValues(alpha: 0.65),
+                Colors.blue.withValues(alpha: 0.65),
+                Colors.amber.withValues(alpha: 0.70),
+              ],
+            ) :
+            null,
+          border: Border.all(
+            color: selected ? palette.accent : palette.border,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        alignment: Alignment.center,
+        child:
+          selected ?
+          Icon(Icons.done, size: 18, color: checkColor) :
+          null,
+      ),
+    );
+  }
+}
+
+/// 明亮模式设置项（深色模式下平滑展开 OLED 纯黑开关）。
+class const ThemeModeTile({
+  super.key,
+  final bool? isLandscape,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final indexModel = context.read<IndexModel>();
+    final bool wide = resolveSettingsLandscape(context, isLandscape);
+    final bool isDarkBrightness = Theme.brightnessOf(context) == Brightness.dark;
+
+    return Padding(
+      padding: PaddingV12,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Selector<IndexModel, ThemeMode>(
+            selector: (_, model) => model.userConfig.themeMode ?? ThemeMode.system,
+            builder: (_, themeMode, _) {
+              if (wide) {
+                return Row(
+                  spacing: 12,
+                  children: [
+                    Icon(Icons.brightness_4, size: 18, color: palette.textSecondary),
+
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          ScalableText(
+                            '明亮模式',
+                            style: TextStyle(
+                              fontSize: AppFontSize.s15,
+                              color: palette.textPrimary,
+                            ),
+                          ),
+                          ScalableText(
+                            '切换浅色、深色或跟随系统外观',
+                            style: TextStyle(
+                              fontSize: AppFontSize.s12,
+                              color: palette.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    SettingsSegmentedControl(
+                      selectedIndex: themeMode.index,
+                      labels: const ['系统', '明亮', '黑暗'],
+                      onSelected: (index) => indexModel.updateThemeMode(
+                        ThemeMode.values[index],
+                        config: true,
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  Row(
+                    spacing: 6,
+                    children: [
+                      Icon(Icons.brightness_4, size: 18, color: palette.textSecondary),
+                      ScalableText(
+                        '明亮模式',
+                        style: TextStyle(
+                          fontSize: AppFontSize.s15,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  SettingsSegmentedControl(
+                    selectedIndex: themeMode.index,
+                    labels: const ['系统', '明亮', '黑暗'],
+                    expand: true,
+                    onSelected: (index) => indexModel.updateThemeMode(
+                      ThemeMode.values[index],
+                      config: true,
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+
+          AnimatedCrossFade(
+            sizeCurve: Curves.easeOut,
+            duration: const Duration(milliseconds: 260),
+            crossFadeState:
+              isDarkBrightness ?
+              CrossFadeState.showFirst :
+              CrossFadeState.showSecond,
+            firstChild: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.postInset,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Padding(
+                  padding: PaddingH12V6,
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: ScalableText(
+                          '纯黑深色模式背景 (OLED 屏幕省电)',
+                          style: TextStyle(
+                            fontSize: AppFontSize.s14,
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                      ),
+
+                      Selector<IndexModel, bool>(
+                        selector: (_, model) => model.userConfig.isPureDarkMode ?? true,
+                        builder: (_, isPureDark, _) {
+                          return Switch(
+                            value: isPureDark,
+                            onChanged: indexModel.updatePureDarkMode,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            secondChild: const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class const CommentImageLoadModeTile({
+  super.key,
+  final bool? isLandscape,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsSwitchTile(
       icon: Icons.radio_button_checked,
-      title: "评论区手动加载图片",
+      title: '评论区手动加载图片',
+      subtitle: '仅在手动点击后加载评论区外链图片',
+      isLandscape: isLandscape,
       selector: (model) => model.userConfig.isManuallyImageLoad,
       onChanged: (model, value) => model.updateCommentImageLoadMode(value),
     );
   }
 }
 
-class const UpdateAlertToggleTile({super.key}) extends StatelessWidget {
+class const UpdateAlertToggleTile({
+  super.key,
+  final bool? isLandscape,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsSwitchTile(
       icon: Icons.upload,
-      title: "启动时检查更新",
+      title: '启动时检查更新',
+      subtitle: '启动应用时检查 GitHub 最新版本',
+      isLandscape: isLandscape,
       selector: (model) => model.userConfig.isUpdateAlert,
       onChanged: (model, value) => model.updateUpdateAlertMode(value),
     );
   }
 }
 
-class const ClearCacheTile({super.key}) extends StatefulWidget {
+class const ClearCacheTile({
+  super.key,
+  final bool? isLandscape,
+}) extends StatefulWidget {
   @override
-  State<ClearCacheTile> createState() => _ClearCacheTileState();
+  State<ClearCacheTile> createState() => ClearCacheTileState();
 }
 
-class _ClearCacheTileState extends State<ClearCacheTile> {
+class ClearCacheTileState extends State<ClearCacheTile> {
   final ValueNotifier<bool> computingStatusNotifier = ValueNotifier<bool>(false);
 
   @override
@@ -475,46 +1079,85 @@ class _ClearCacheTileState extends State<ClearCacheTile> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
     final indexModel = context.read<IndexModel>();
+    final bool wide = resolveSettingsLandscape(context, widget.isLandscape);
 
     return Selector<IndexModel, int>(
       selector: (_, model) => model.cachedImageSize,
       builder: (_, cachedImageSize, _) {
-        return SizedBox(
-          height: 80,
-          child: Center(
-            child: ListTile(
-              onTap: () => runCacheTask(indexModel.updateCachedSize),
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        return Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: () => runCacheTask(indexModel.updateCachedSize),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: PaddingV12,
+              child: Row(
+                spacing: 12,
                 children: [
-                  Row(
-                    spacing: 12,
-                    children: [
-                      const Icon(Icons.image_not_supported),
-                      ScalableText("清除图像缓存", style: TextStyle(fontSize: AppFontSize.s16)),
-                    ],
+                  Icon(Icons.image_not_supported, size: 18, color: palette.textSecondary),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        ScalableText(
+                          '清除图像缓存',
+                          style: TextStyle(
+                            fontSize: AppFontSize.s15,
+                            color: palette.textPrimary,
+                          ),
+                        ),
+                        if (wide)
+                          ScalableText(
+                            '点击行刷新统计，或点击右侧按钮立即清理',
+                            style: TextStyle(
+                              fontSize: AppFontSize.s12,
+                              color: palette.textTertiary,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                  Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => runCacheTask(() async {
-                          if (MyHive.cachedImageDir.existsSync()) {
-                            await MyHive.cachedImageDir.delete(recursive: true);
-                          }
-                          await indexModel.updateCachedSize();
-                        }),
-                        icon: const Icon(Icons.delete_sweep),
+
+                  ValueListenableBuilder<bool>(
+                    valueListenable: computingStatusNotifier,
+                    builder: (_, computingStatus, _) {
+                      return ScalableText(
+                        computingStatus ? '计算中...' : convertTypeSize(cachedImageSize),
+                        style: TextStyle(
+                          fontSize: AppFontSize.s14,
+                          fontWeight: FontWeight.bold,
+                          color: palette.accent,
+                        ),
+                      );
+                    },
+                  ),
+
+                  Material(
+                    color: palette.rubySoft,
+                    borderRadius: BorderRadius.circular(12),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => runCacheTask(() async {
+                        if (MyHive.cachedImageDir.existsSync()) {
+                          await MyHive.cachedImageDir.delete(recursive: true);
+                        }
+                        await indexModel.updateCachedSize();
+                      }),
+                      child: Padding(
+                        padding: PaddingH12V6,
+                        child: ScalableText(
+                          '清理',
+                          style: TextStyle(
+                            fontSize: AppFontSize.s13,
+                            color: palette.rubyFg,
+                          ),
+                        ),
                       ),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: computingStatusNotifier,
-                        builder: (_, computingStatus, _) {
-                          return computingStatus ?
-                            const ScalableText("Computing...") :
-                            ScalableText(convertTypeSize(cachedImageSize));
-                        },
-                      ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -529,9 +1172,18 @@ class _ClearCacheTileState extends State<ClearCacheTile> {
 class const AboutTile({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return SettingsNavigationTile(
       icon: Icons.info_outline,
-      title: "关于",
+      title: '关于 BanguLite',
+      trailing: ScalableText(
+        'v${APPInformationRepository.version}',
+        style: TextStyle(
+          fontSize: AppFontSize.s12,
+          color: palette.textTertiary,
+        ),
+      ),
       onTap: () async {
         await precacheImage(
           const AssetImage('assets/icons/icon.png'),
@@ -547,20 +1199,72 @@ class const AboutTile({super.key}) extends StatelessWidget {
 class const NetworkConfigTile({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return SettingsNavigationTile(
-      icon: Icons.wifi,
-      title: "代理配置与连通性测试",
-      onTap: () => Navigator.pushNamed(context, Routes.networkConfig),
+    final palette = AppSurfacePalette.of(context);
+
+    return Selector<IndexModel, (bool, bool)>(
+      selector: (_, model) => (
+        model.userConfig.isProxyMode ?? false,
+        model.userConfig.isMirrorMode ?? false,
+      ),
+      builder: (context, _, _) {
+        final List<SettingsNetworkBadge> badges = resolveSettingsNetworkBadges(
+          context.read<IndexModel>().userConfig,
+        );
+
+        return SettingsNavigationTile(
+          icon: Icons.wifi,
+          title: '代理配置与连通性测试',
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 6,
+            children: badges.map((badge) {
+              final ({Color backgroundColor, Color foregroundColor}) colors =
+                switch (badge) {
+                  SettingsNetworkBadge.proxy => (
+                    backgroundColor: palette.machaSoft,
+                    foregroundColor: palette.machaFg,
+                  ),
+                  SettingsNetworkBadge.mirror => (
+                    backgroundColor: palette.accentSoft,
+                    foregroundColor: palette.accent,
+                  ),
+                  SettingsNetworkBadge.direct => (
+                    backgroundColor: palette.subtle,
+                    foregroundColor: palette.textTertiary,
+                  ),
+                };
+
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.backgroundColor,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  child: ScalableText(
+                    badge.label,
+                    style: TextStyle(
+                      fontSize: AppFontSize.s12,
+                      color: colors.foregroundColor,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(growable: false),
+          ),
+          onTap: () => Navigator.pushNamed(context, Routes.networkConfig),
+        );
+      },
     );
   }
 }
 
 class const ImageStorageManageTile({super.key}) extends StatefulWidget {
   @override
-  State<ImageStorageManageTile> createState() => _ImageStorageManageTileState();
+  State<ImageStorageManageTile> createState() => ImageStorageManageTileState();
 }
 
-class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
+class ImageStorageManageTileState extends State<ImageStorageManageTile> {
   late final ValueNotifier<Future<String>> storagePathFutureNotifier =
     ValueNotifier<Future<String>>(getImageStoragePath());
 
@@ -573,13 +1277,13 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
   Future<String> getImageStoragePath() async {
     if (Platform.isAndroid) {
       final androidPermissionsList = await DocMan.perms.list();
-      if (androidPermissionsList.isEmpty) return "未设置";
+      if (androidPermissionsList.isEmpty) return '未设置';
 
       androidPermissionsList.sort((a, b) => b.time.compareTo(a.time));
       return androidPermissionsList.first.uri;
     }
 
-    return MyHive.downloadImageDir?.path ?? "未设置";
+    return MyHive.downloadImageDir?.path ?? '未设置';
   }
 
   Future<void> handleConfigureStorage() async {
@@ -606,34 +1310,58 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ListTile(
-        title: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              spacing: 12,
-              children: [
-                const Icon(Icons.folder),
-                ScalableText("手动保存的图片位置", style: TextStyle(fontSize: AppFontSize.s16)),
-              ],
-            ),
+    final palette = AppSurfacePalette.of(context);
 
-            TextButton(
-              onPressed: handleConfigureStorage,
-              child: ScalableText(Platform.isAndroid ? "设置" : "打开目录"),
-            ),
-          ],
-        ),
-        subtitle: Padding(
-          padding: PaddingV12,
-          child: DecoratedBox(
+    return Padding(
+      padding: PaddingV12,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 12,
+            children: [
+              Icon(Icons.folder, size: 18, color: palette.textSecondary),
+
+              Expanded(
+                child: ScalableText(
+                  '手动保存的图片位置',
+                  style: TextStyle(
+                    fontSize: AppFontSize.s15,
+                    color: palette.textPrimary,
+                  ),
+                ),
+              ),
+
+              Material(
+                color: palette.accentSoft,
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: handleConfigureStorage,
+                  child: Padding(
+                    padding: PaddingH12V6,
+                    child: ScalableText(
+                      Platform.isAndroid ? '设置' : '打开目录',
+                      style: TextStyle(
+                        fontSize: AppFontSize.s13,
+                        color: palette.accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              color: Theme.of(context).colorScheme.secondaryContainer.withValues(alpha: 0.6),
+              color: palette.postInset,
+              border: Border.all(color: palette.border),
             ),
             child: Padding(
-              padding: Padding6,
+              padding: PaddingH12V6,
               child: ValueListenableBuilder<Future<String>>(
                 valueListenable: storagePathFutureNotifier,
                 builder: (_, pathFuture, _) {
@@ -641,22 +1369,30 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                     future: pathFuture,
                     builder: (_, snapshot) {
                       final String resultText = switch (snapshot.connectionState) {
-                        ConnectionState.waiting => "正在检查...",
+                        ConnectionState.waiting => '正在检查...',
                         ConnectionState.done =>
                           snapshot.hasError ?
-                          "读取失败: ${snapshot.error}" :
-                          (snapshot.data ?? "未设置"),
-                        _ => "",
+                          '读取失败: ${snapshot.error}' :
+                          (snapshot.data ?? '未设置'),
+                        _ => '',
                       };
 
-                      return ScalableText("存储目录: $resultText");
+                      return ScalableText(
+                        '存储目录：$resultText',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: palette.textSecondary,
+                        ),
+                      );
                     },
                   );
                 },
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -664,10 +1400,10 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
 
 class const TestTile({super.key}) extends StatefulWidget {
   @override
-  State<TestTile> createState() => _TestTileState();
+  State<TestTile> createState() => TestTileState();
 }
 
-class _TestTileState extends State<TestTile> {
+class TestTileState extends State<TestTile> {
   final TextEditingController urlController = TextEditingController();
 
   @override
@@ -688,43 +1424,108 @@ class _TestTileState extends State<TestTile> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+
     return TransitionContainer(
       builder: (_, openAction) {
-        return SizedBox(
-          height: 110,
-          child: Center(
-            child: ListTile(
-              onLongPress: openAction,
-              title: Row(
+        return Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onLongPress: openAction,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: PaddingV12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 12,
                 children: [
-                  const Icon(Icons.developer_board),
-                  ScalableText("(Debug)测试触发工具 - 长按进入实验场", style: TextStyle(fontSize: AppFontSize.s16)),
-                ],
-              ),
-              subtitle: SizedBox(
-                height: 60,
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    const ScalableText("AppRoute 跳转:"),
-
-                    Flexible(
-                      child: TextField(
-                        controller: urlController,
-                        decoration: const InputDecoration(
-                          hintText: "请输入URL",
-                          border: UnderlineInputBorder(),
+                  Row(
+                    spacing: 12,
+                    children: [
+                      Icon(Icons.developer_board, size: 18, color: palette.textSecondary),
+                      Expanded(
+                        child: ScalableText(
+                          '(Debug)测试触发工具 - 长按进入实验场',
+                          style: TextStyle(
+                            fontSize: AppFontSize.s14,
+                            color: palette.textPrimary,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
+                  ),
 
-                    TextButton(
-                      onPressed: handleJumpRoute,
-                      child: const ScalableText("跳转"),
-                    ),
-                  ],
-                ),
+                  Row(
+                    spacing: 12,
+                    children: [
+                      ScalableText(
+                        'AppRoute:',
+                        style: TextStyle(
+                          fontSize: AppFontSize.s12,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+
+                      Expanded(
+                        child: SizedBox(
+                          height: 42,
+                          child: TextField(
+                            controller: urlController,
+                            style: TextStyle(
+                              fontSize: AppFontSize.s13,
+                              color: palette.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: palette.postInset,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 12,
+                              ),
+                              hintText: '请输入URL',
+                              hintStyle: TextStyle(
+                                color: palette.textTertiary,
+                                fontSize: AppFontSize.s12,
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: palette.border),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: palette.accent),
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: palette.border),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      Material(
+                        color: palette.accentSoft,
+                        borderRadius: BorderRadius.circular(12),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: handleJumpRoute,
+                          child: Padding(
+                            padding: PaddingH12V6,
+                            child: ScalableText(
+                              '跳转',
+                              style: TextStyle(
+                                fontSize: AppFontSize.s13,
+                                color: palette.accent,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),

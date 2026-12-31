@@ -3,12 +3,12 @@
 import 'package:bangu_lite/internal/bangumi_mirror.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/services/network_latency_service.dart';
-import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/providers/index_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
+import 'package:bangu_lite/widgets/components/lite_page_header.dart';
 import 'package:bangu_lite/widgets/components/network_config_panels.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
-import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:ff_annotation_route_library/ff_annotation_route_library.dart';
 import 'package:flutter/material.dart';
@@ -25,16 +25,63 @@ Map<String, String> buildConnectionTestUrlMap() => {
   'bgm内置图片源测试': '${BangumiAPIUrls.baseResourceUrl}/img/smiles/blake/blake_01.gif',
 };
 
+/// 独立路由入口：网络配置与检测页面（窄屏作为二级页，宽屏亦可直接打开）。
 @FFRoute(name: 'networkConfig')
 class const NetworkConfigPage({
   super.key,
   final Future<List<BangumiMirrorOption>> Function()? fetchMirrors,
-}) extends StatefulWidget {
+}) extends StatelessWidget {
   @override
-  State<NetworkConfigPage> createState() => NetworkConfigPageState();
+  Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
+    final double viewportWidth = MediaQuery.sizeOf(context).width;
+    final bool isLandscape = viewportWidth >= 860;
+    final double horizontalPadding =
+      isLandscape ? indexHorizontalPadding(viewportWidth) : 12;
+
+    return Scaffold(
+      backgroundColor: palette.canvas,
+      body: Column(
+        children: [
+          LitePageHeaderBar(
+            title: '网络配置与检测',
+            isLandscape: isLandscape,
+          ),
+
+          Expanded(
+            child: EasyRefresh(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  horizontalPadding,
+                  isLandscape ? 18 : 12,
+                  horizontalPadding,
+                  MediaQuery.paddingOf(context).bottom + 24,
+                ),
+                child: NetworkConfigContent(
+                  isLandscape: isLandscape,
+                  fetchMirrors: fetchMirrors,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class NetworkConfigPageState extends State<NetworkConfigPage> {
+/// 可嵌入桌面端设置右侧内容区或独立页的网络配置主体。
+class const NetworkConfigContent({
+  super.key,
+  final bool isLandscape = false,
+  final Future<List<BangumiMirrorOption>> Function()? fetchMirrors,
+}) extends StatefulWidget {
+  @override
+  State<NetworkConfigContent> createState() => NetworkConfigContentState();
+}
+
+class NetworkConfigContentState extends State<NetworkConfigContent> {
   final TextEditingController httpProxyAddressEditingController = TextEditingController();
   final TextEditingController customMirrorEditingController = TextEditingController();
   late final IndexModel indexModel = context.read<IndexModel>();
@@ -217,7 +264,7 @@ class NetworkConfigPageState extends State<NetworkConfigPage> {
         );
       }
     } catch (e) {
-      debugPrint('[NetworkConfigPage] refreshWikiMirrors error: $e');
+      debugPrint('[NetworkConfigContent] refreshWikiMirrors error: $e');
     } finally {
       if (mounted) {
         isLoadingMirrorsNotifier.value = false;
@@ -279,106 +326,99 @@ class NetworkConfigPageState extends State<NetworkConfigPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const ScalableText('网络配置与检测'),
-      ),
-      body: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 20),
-        child: EasyRefresh(
-          child: SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: Padding(
-              padding: Padding16,
-              child: Column(
-                children: [
-                  Selector<IndexModel, (bool, bool)>(
-                    selector: (_, model) => (
-                      model.userConfig.isProxyMode ?? false,
-                      model.userConfig.isImgTagProxy ?? true,
-                    ),
-                    builder: (_, proxyConfig, _) {
-                      final (isProxyMode, isImgTagProxy) = proxyConfig;
+    final double sectionSpacing = widget.isLandscape ? 18 : 12;
 
-                      return ProxyConfigSection(
-                        isProxyMode: isProxyMode,
-                        isImgTagProxy: isImgTagProxy,
-                        proxyAddressController: httpProxyAddressEditingController,
-                        onToggleProxyMode: toggleProxyMode,
-                        onSaveProxyAddress: saveProxyAddress,
-                        onToggleImgTagProxy: indexModel.updateImageTagProxyMode,
-                      );
-                    },
-                  ),
-
-                  Selector<IndexModel, (bool, String, String)>(
-                    selector: (_, model) => (
-                      model.userConfig.isMirrorMode ?? false,
-                      model.userConfig.bangumiMirrorMode ?? '',
-                      model.userConfig.customMirrorDomain ?? '',
-                    ),
-                    builder: (_, mirrorConfig, _) {
-                      final (isMirrorMode, currentMirrorMode, currentCustomDomain) = mirrorConfig;
-                      final List<MapEntry<String, String>> testEntries =
-                        buildConnectionTestUrlMap().entries.toList(growable: false);
-
-                      return Column(
-                        children: [
-                          MirrorConfigSection(
-                            isMirrorMode: isMirrorMode,
-                            currentMirrorMode: currentMirrorMode,
-                            currentCustomDomain: currentCustomDomain,
-                            wikiMirrorsNotifier: wikiMirrorsNotifier,
-                            isLoadingMirrorsNotifier: isLoadingMirrorsNotifier,
-                            customMirrorController: customMirrorEditingController,
-                            onToggleMirrorMode: (status) {
-                              toggleMirrorMode(status);
-                              showRequestSnackBar(
-                                message: '切换后请重新启动app以完整生效',
-                                requestStatus: true,
-                                backgroundColor: getCurrentThemeColor(context),
-                              );
-                            },
-                            onRefreshMirrors: refreshWikiMirrors,
-                            onSelectMirrorMode: (mirrorMode, availableMirrors) =>
-                              selectMirrorMode(
-                                mirrorMode,
-                                availableMirrors: availableMirrors,
-                              ),
-                            onCustomMirrorChanged: (value) {
-                              if (
-                                isMirrorMode &&
-                                currentMirrorMode == BangumiHostConfig.customMode
-                              ) {
-                                clearLatencyResults();
-                                indexModel.updateBangumiMirror(
-                                  mirrorMode: BangumiHostConfig.customMode,
-                                  customDomain: value,
-                                );
-                              }
-                            },
-                            onApplyCustomMirror: applyCustomMirror,
-                          ),
-
-                          ConnectivityCheckSection(
-                            testEntries: testEntries,
-                            latencyNotifiers: latencyResultNotifierList,
-                            onTestAll: () => runAllLatencyChecks(testEntries),
-                            onTestSingle: (index) => runSingleLatencyCheck(
-                              index,
-                              testEntries[index].value,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: sectionSpacing,
+      children: [
+        Selector<IndexModel, (bool, bool)>(
+          selector: (_, model) => (
+            model.userConfig.isProxyMode ?? false,
+            model.userConfig.isImgTagProxy ?? true,
           ),
+          builder: (_, proxyConfig, _) {
+            final (isProxyMode, isImgTagProxy) = proxyConfig;
+
+            return ProxyConfigSection(
+              isProxyMode: isProxyMode,
+              isImgTagProxy: isImgTagProxy,
+              proxyAddressController: httpProxyAddressEditingController,
+              onToggleProxyMode: toggleProxyMode,
+              onSaveProxyAddress: saveProxyAddress,
+              onToggleImgTagProxy: indexModel.updateImageTagProxyMode,
+              isLandscape: widget.isLandscape,
+            );
+          },
         ),
-      ),
+
+        Selector<IndexModel, (bool, String, String)>(
+          selector: (_, model) => (
+            model.userConfig.isMirrorMode ?? false,
+            model.userConfig.bangumiMirrorMode ?? '',
+            model.userConfig.customMirrorDomain ?? '',
+          ),
+          builder: (_, mirrorConfig, _) {
+            final (isMirrorMode, currentMirrorMode, currentCustomDomain) = mirrorConfig;
+            final List<MapEntry<String, String>> testEntries =
+              buildConnectionTestUrlMap().entries.toList(growable: false);
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: sectionSpacing,
+              children: [
+                MirrorConfigSection(
+                  isMirrorMode: isMirrorMode,
+                  currentMirrorMode: currentMirrorMode,
+                  currentCustomDomain: currentCustomDomain,
+                  wikiMirrorsNotifier: wikiMirrorsNotifier,
+                  isLoadingMirrorsNotifier: isLoadingMirrorsNotifier,
+                  customMirrorController: customMirrorEditingController,
+                  isLandscape: widget.isLandscape,
+                  onToggleMirrorMode: (status) {
+                    toggleMirrorMode(status);
+                    showRequestSnackBar(
+                      message: '切换后请重新启动app以完整生效',
+                      requestStatus: true,
+                      backgroundColor: getCurrentThemeColor(context),
+                    );
+                  },
+                  onRefreshMirrors: refreshWikiMirrors,
+                  onSelectMirrorMode: (mirrorMode, availableMirrors) =>
+                    selectMirrorMode(
+                      mirrorMode,
+                      availableMirrors: availableMirrors,
+                    ),
+                  onCustomMirrorChanged: (value) {
+                    if (
+                      isMirrorMode &&
+                      currentMirrorMode == BangumiHostConfig.customMode
+                    ) {
+                      clearLatencyResults();
+                      indexModel.updateBangumiMirror(
+                        mirrorMode: BangumiHostConfig.customMode,
+                        customDomain: value,
+                      );
+                    }
+                  },
+                  onApplyCustomMirror: applyCustomMirror,
+                ),
+
+                ConnectivityCheckSection(
+                  testEntries: testEntries,
+                  latencyNotifiers: latencyResultNotifierList,
+                  isLandscape: widget.isLandscape,
+                  onTestAll: () => runAllLatencyChecks(testEntries),
+                  onTestSingle: (index) => runSingleLatencyCheck(
+                    index,
+                    testEntries[index].value,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
