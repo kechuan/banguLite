@@ -185,15 +185,23 @@ void main() {
       expect(find.byType(ThemeCustomColorCircle), findsOneWidget);
 
       await tester.scrollUntilVisible(
-        find.text('代理配置与连通性测试'),
+        find.text('关于 BanguLite'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('网络与关于'), findsNothing);
+      expect(find.text('代理配置与连通性测试'), findsOneWidget);
+      expect(find.text('关于 BanguLite'), findsOneWidget);
       expect(find.text('代理'), findsOneWidget);
       expect(find.text('镜像'), findsOneWidget);
       expect(find.text('直连'), findsNothing);
+
+      final double networkHeight = tester.getSize(find.byType(NetworkConfigTile)).height;
+      final double aboutHeight = tester.getSize(find.byType(AboutTile)).height;
+      expect(networkHeight, greaterThanOrEqualTo(60));
+      expect(networkHeight, greaterThan(aboutHeight));
       expect(tester.takeException(), isNull);
     });
 

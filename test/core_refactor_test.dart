@@ -940,16 +940,15 @@ void main() {
       expect(find.text('api不完整'), findsOneWidget);
       expect(find.text('非完整api镜像支持'), findsOneWidget);
       expect(find.text('应用'), findsNothing);
-      expect(find.byType(Checkbox), findsNWidgets(3));
+      expect(find.byType(Checkbox), findsNothing);
       final incompleteTile = find.ancestor(
         of: find.text('fxbgm.tv'),
         matching: find.byType(MirrorOptionTile),
       );
-      final incompleteCheckbox = tester.widget<Checkbox>(
-        find.descendant(of: incompleteTile, matching: find.byType(Checkbox)),
+      expect(
+        find.descendant(of: incompleteTile, matching: find.byType(InkWell)),
+        findsNothing,
       );
-      expect(incompleteCheckbox.value, isFalse);
-      expect(incompleteCheckbox.onChanged, isNull);
       expect(find.text('https://api.bgm.tv'), findsOneWidget);
 
       final mirrorSwitchFinder = find.descendant(

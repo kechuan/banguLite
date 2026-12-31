@@ -237,7 +237,7 @@ class const SettingsLandscapeView({
   }
 }
 
-/// 移动端设置中心主视图：外观 + 功能与存储 + 网络与关于二级入口卡片。
+/// 移动端设置中心主视图：外观 + 功能与存储 + 独立的网络入口卡与关于入口卡。
 class const SettingsPortraitView({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -253,14 +253,18 @@ class const SettingsPortraitView({super.key}) extends StatelessWidget {
           children: [
             SettingsGeneralContent(isLandscape: false),
 
-            SettingsSectionCard(
-              icon: Icons.wifi,
-              title: '网络与关于',
-              isLandscape: false,
-              children: [
-                NetworkConfigTile(),
-                AboutTile(),
-              ],
+            AppSurfaceCard(
+              radius: 18,
+              padding: EdgeInsets.zero,
+              elevated: true,
+              child: NetworkConfigTile(),
+            ),
+
+            AppSurfaceCard(
+              radius: 18,
+              padding: EdgeInsets.zero,
+              elevated: true,
+              child: AboutTile(),
             ),
           ],
         ),

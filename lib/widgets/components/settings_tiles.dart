@@ -474,45 +474,57 @@ class const SettingsNavigationTile({
   required final String title,
   required final VoidCallback onTap,
   final Widget? trailing,
+  final EdgeInsetsGeometry padding = PaddingV12,
+  final double? minHeight,
+  final double borderRadius = 12,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
 
+    Widget content = Padding(
+      padding: padding,
+      child: Row(
+        spacing: 12,
+        children: [
+          Icon(icon, size: 18, color: palette.textSecondary),
+
+          Expanded(
+            child: ScalableText(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppFontSize.s15,
+                color: palette.textPrimary,
+              ),
+            ),
+          ),
+
+          ?trailing,
+
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 18,
+            color: palette.textTertiary,
+          ),
+        ],
+      ),
+    );
+
+    if (minHeight != null) {
+      content = ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight!),
+        child: content,
+      );
+    }
+
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: PaddingV12,
-          child: Row(
-            spacing: 12,
-            children: [
-              Icon(icon, size: 18, color: palette.textSecondary),
-
-              Expanded(
-                child: ScalableText(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppFontSize.s15,
-                    color: palette.textPrimary,
-                  ),
-                ),
-              ),
-
-              ?trailing,
-
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: palette.textTertiary,
-              ),
-            ],
-          ),
-        ),
+        borderRadius: BorderRadius.circular(borderRadius),
+        child: content,
       ),
     );
   }
@@ -1169,7 +1181,12 @@ class ClearCacheTileState extends State<ClearCacheTile> {
   }
 }
 
-class const AboutTile({super.key}) extends StatelessWidget {
+class const AboutTile({
+  super.key,
+  final EdgeInsetsGeometry padding = Padding12,
+  final double minHeight = 48,
+  final double borderRadius = 18,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
@@ -1177,6 +1194,9 @@ class const AboutTile({super.key}) extends StatelessWidget {
     return SettingsNavigationTile(
       icon: Icons.info_outline,
       title: '关于 BanguLite',
+      padding: padding,
+      minHeight: minHeight,
+      borderRadius: borderRadius,
       trailing: ScalableText(
         'v${APPInformationRepository.version}',
         style: TextStyle(
@@ -1196,7 +1216,15 @@ class const AboutTile({super.key}) extends StatelessWidget {
   }
 }
 
-class const NetworkConfigTile({super.key}) extends StatelessWidget {
+class const NetworkConfigTile({
+  super.key,
+  final EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
+    horizontal: 12,
+    vertical: 18,
+  ),
+  final double minHeight = 60,
+  final double borderRadius = 18,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppSurfacePalette.of(context);
@@ -1214,6 +1242,9 @@ class const NetworkConfigTile({super.key}) extends StatelessWidget {
         return SettingsNavigationTile(
           icon: Icons.wifi,
           title: '代理配置与连通性测试',
+          padding: padding,
+          minHeight: minHeight,
+          borderRadius: borderRadius,
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 6,

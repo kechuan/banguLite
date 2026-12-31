@@ -626,105 +626,21 @@ class const MirrorOptionTile({
 
     if (mirror.isApiComplete) {
       return Material(
-        color: selected ? palette.surface : palette.surface.withValues(alpha: 0.65),
+        color: selected ? palette.accentSoft : palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: selected ? palette.accent : palette.border,
+            width: selected ? 1.5 : 1,
           ),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onSelect,
-          child: Padding(
-            padding: Padding12,
-            child: Row(
-              spacing: 12,
-              children: [
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: Checkbox(
-                    value: selected,
-                    onChanged: (_) => onSelect(),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                    activeColor: palette.accent,
-                  ),
-                ),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Row(
-                        spacing: 6,
-                        children: [
-                          Flexible(
-                            child: ScalableText(
-                              mirror.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: AppFontSize.s14,
-                                fontWeight: selected ? FontWeight.bold : null,
-                                color: selected ? palette.accent : palette.textPrimary,
-                              ),
-                            ),
-                          ),
-
-                          if (mirror.recommended)
-                            MirrorBadgeChip(
-                              label: '推荐',
-                              backgroundColor: palette.accentSoft,
-                              textColor: palette.accent,
-                            ),
-                        ],
-                      ),
-
-                      ScalableText(
-                        '${mirror.mainHost} / ${mirror.apiHost} / ${mirror.nextHost}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: palette.textTertiary,
-                          fontSize: AppFontSize.s12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: palette.subtle.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
-      ),
-      child: Padding(
-        padding: Padding12,
-        child: Row(
-          spacing: 12,
-          children: [
-            const SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: false,
-                onChanged: null,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-            ),
-
-            Expanded(
+          child: SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: Padding12,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 2,
@@ -739,32 +655,88 @@ class const MirrorOptionTile({
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: AppFontSize.s14,
-                            color: palette.textDisabled,
+                            fontWeight: selected ? FontWeight.bold : null,
+                            color: selected ? palette.accent : palette.textPrimary,
                           ),
                         ),
                       ),
 
-                      MirrorBadgeChip(
-                        label: 'api不完整',
-                        backgroundColor: palette.rubySoft,
-                        textColor: palette.rubyFg,
-                      ),
+                      if (mirror.recommended)
+                        MirrorBadgeChip(
+                          label: '推荐',
+                          backgroundColor:
+                            selected ? palette.surface : palette.accentSoft,
+                          textColor: palette.accent,
+                        ),
                     ],
                   ),
 
                   ScalableText(
-                    '非完整api镜像支持',
+                    '${mirror.mainHost} / ${mirror.apiHost} / ${mirror.nextHost}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: palette.textDisabled,
+                      color:
+                        selected ? palette.textSecondary : palette.textTertiary,
                       fontSize: AppFontSize.s12,
                     ),
                   ),
                 ],
               ),
             ),
-          ],
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: palette.subtle.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: Padding12,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Row(
+                spacing: 6,
+                children: [
+                  Flexible(
+                    child: ScalableText(
+                      mirror.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppFontSize.s14,
+                        color: palette.textDisabled,
+                      ),
+                    ),
+                  ),
+
+                  MirrorBadgeChip(
+                    label: 'api不完整',
+                    backgroundColor: palette.rubySoft,
+                    textColor: palette.rubyFg,
+                  ),
+                ],
+              ),
+
+              ScalableText(
+                '非完整api镜像支持',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: palette.textDisabled,
+                  fontSize: AppFontSize.s12,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -785,11 +757,12 @@ class const CustomMirrorTile({
     final palette = AppSurfacePalette.of(context);
 
     return Material(
-      color: selected ? palette.surface : palette.surface.withValues(alpha: 0.65),
+      color: selected ? palette.accentSoft : palette.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
           color: selected ? palette.accent : palette.border,
+          width: selected ? 1.5 : 1,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -801,32 +774,13 @@ class const CustomMirrorTile({
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              Row(
-                spacing: 12,
-                children: [
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Checkbox(
-                      value: selected,
-                      onChanged: (_) => onApply(),
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                      activeColor: palette.accent,
-                    ),
-                  ),
-
-                  Expanded(
-                    child: ScalableText(
-                      '自定义镜像域名',
-                      style: TextStyle(
-                        fontSize: AppFontSize.s14,
-                        fontWeight: selected ? FontWeight.bold : null,
-                        color: selected ? palette.accent : palette.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
+              ScalableText(
+                '自定义镜像域名',
+                style: TextStyle(
+                  fontSize: AppFontSize.s14,
+                  fontWeight: selected ? FontWeight.bold : null,
+                  color: selected ? palette.accent : palette.textPrimary,
+                ),
               ),
 
               NetworkConfigScrollTextField(
