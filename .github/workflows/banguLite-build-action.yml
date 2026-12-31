@@ -1,10 +1,8 @@
 name: banguLite-build-action
 
-# 推送 Tag（beta-windows-* / beta-android-* / beta-ios-* 仅构建对应单端）、推送 ios-adapt 分支或手动触发
+# 推送 Tag（beta-windows-* / beta-android-* / beta-ios-* 仅构建对应单端）或手动触发
 on:
   push:
-    branches:
-      - 'ios-adapt'
     tags:
       - '*.*.*'
       - 'beta-*'
@@ -163,7 +161,7 @@ jobs:
 
   # 3. iOS 无签名 IPA 构建 Job
   build-ios:
-    if: (startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name, 'beta-windows-') && !startsWith(github.ref_name, 'beta-android-')) || github.ref == 'refs/heads/ios-adapt' || github.event_name == 'workflow_dispatch'
+    if: (startsWith(github.ref, 'refs/tags/') && !startsWith(github.ref_name, 'beta-windows-') && !startsWith(github.ref_name, 'beta-android-')) || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     permissions:
       contents: write
