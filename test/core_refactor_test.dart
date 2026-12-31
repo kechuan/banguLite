@@ -44,6 +44,7 @@ import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/models/state/async_state.dart';
 import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/components/bangumi_general_content_panels.dart';
+import 'package:bangu_lite/widgets/components/network_config_panels.dart';
 import 'package:bangu_lite/widgets/components/transition_container.dart';
 import 'package:bangu_lite/widgets/dialogs/network_setup_guide_dialog.dart';
 import 'package:bangu_lite/widgets/dialogs/webview_verify_dialog.dart';
@@ -187,7 +188,7 @@ void main() {
   });
 
   group('AsyncState', () {
-    test('reports flags and preserves previousData across loading and error', () {
+    test('reports flags and preserves previousData across loading and error', tags: ['core'], () {
       const AsyncState<int> idle = AsyncIdle();
       expect(idle.isIdle, isTrue);
       expect(idle.dataOrNull, isNull);
@@ -208,7 +209,7 @@ void main() {
   });
 
   group('EventBus', () {
-    test('buffers cold-start login route until first listener subscribes', () async {
+    test('buffers cold-start login route until first listener subscribes', tags: ['core', 'auth'], () async {
       const link = 'bangulite://oauth/bgm_login?code=abc';
       bus.emitLoginRoute(link);
 
@@ -221,7 +222,7 @@ void main() {
       await sub.cancel();
     });
 
-    test('dispatches typed AppRouteEvent with optional data', () async {
+    test('dispatches typed AppRouteEvent with optional data', tags: ['core'], () async {
       final completer = Completer<AppRouteEvent>();
       final sub = bus.onAppRoute((event) {
         if (!completer.isCompleted) completer.complete(event);
@@ -237,7 +238,7 @@ void main() {
   });
 
   group('getSeasonRange', () {
-    test('maps currentTime=true correctly across all 12 months', () {
+    test('maps currentTime=true correctly across all 12 months', tags: ['core', 'index'], () {
       expect(getSeasonRange(1, currentTime: true), SeasonType.winter);
       expect(getSeasonRange(3, currentTime: true), SeasonType.winter);
       expect(getSeasonRange(4, currentTime: true), SeasonType.spring);
@@ -248,7 +249,7 @@ void main() {
       expect(getSeasonRange(12, currentTime: true), SeasonType.autumn);
     });
 
-    test('maps currentTime=false/null identically to previous behavior', () {
+    test('maps currentTime=false/null identically to previous behavior', tags: ['core', 'index'], () {
       expect(getSeasonRange(1), SeasonType.winter);
       expect(getSeasonRange(2), SeasonType.spring);
       expect(getSeasonRange(4), SeasonType.spring);
@@ -262,7 +263,7 @@ void main() {
   });
 
   group('HistoryModel pagination', () {
-    test('splits small groups into pages without exceeding pageCount', () {
+    test('splits small groups into pages without exceeding pageCount', tags: ['index'], () {
       final pages = buildHistoryPages([10, 15, 12, 8], pageCount: 30);
       expect(pages.length, 2);
 
@@ -279,7 +280,7 @@ void main() {
       expect(pages[1].groupCount, 2);
     });
 
-    test('isolates oversized group on its own page without skipping next group', () {
+    test('isolates oversized group on its own page without skipping next group', tags: ['index'], () {
       final pages = buildHistoryPages([5, 35, 10], pageCount: 30);
       expect(pages.length, 3);
 
@@ -299,13 +300,13 @@ void main() {
       expect(pages[2].endItemIndex, 49);
     });
 
-    test('handles empty group list safely', () {
+    test('handles empty group list safely', tags: ['index'], () {
       expect(buildHistoryPages(const[]), isEmpty);
     });
   });
 
   group('Model equality and typed views', () {
-    test('SurfTimelineDetails distinguishes same detailID across different types', () {
+    test('SurfTimelineDetails distinguishes same detailID across different types', tags: ['core', 'surf'], () {
       final a = SurfTimelineDetails(detailID: 100)
         ..bangumiSurfTimelineType = BangumiSurfTimelineType.subject;
       final b = SurfTimelineDetails(detailID: 100)
@@ -318,7 +319,7 @@ void main() {
       expect({a, b, c}.length, 2);
     });
 
-    test('BangumiDetails exposes strongly typed rating Map and airInfo', () {
+    test('BangumiDetails exposes strongly typed rating Map and airInfo', tags: ['core', 'subject'], () {
       final details = BangumiDetails()
         ..ratingList = {
         'total': 1234,
@@ -357,7 +358,7 @@ void main() {
       expect(convertRankList({'10': 5, '1': 1}).keys.first, '1');
     });
 
-    test('CommentDetails with null commentID are not treated as equal', () {
+    test('CommentDetails with null commentID are not treated as equal', tags: ['core', 'subject'], () {
       final placeholder = CommentDetails();
       final loaded = CommentDetails()
         ..type = StarType.deprecated
@@ -369,7 +370,7 @@ void main() {
       expect(CommentDetails.empty() == CommentDetails.empty(), isTrue);
     });
 
-    test('loadGroupTopicDetails, loadTopicDetails and loadBlogDetails parse OP reactions and firstPostID', () {
+    test('loadGroupTopicDetails, loadTopicDetails and loadBlogDetails parse OP reactions and firstPostID', tags: ['core', 'subject', 'surf'], () {
       final sampleUser = {
         'id': 1,
         'username': 'alice',
@@ -448,7 +449,7 @@ void main() {
   });
 
   group('Network request builders', () {
-    test('timelineQuery includes until when provided and serializes mode name', () {
+    test('timelineQuery includes until when provided and serializes mode name', tags: ['network', 'surf'], () {
       final query = BangumiQuerys.timelineQuery(
         limit: 15,
         until: 999,
@@ -463,12 +464,12 @@ void main() {
       expect(defaultQuery['mode'], 'all');
     });
 
-    test('subjectCommentData converts null comment to empty string instead of "null"', () {
+    test('subjectCommentData converts null comment to empty string instead of "null"', tags: ['network', 'subject'], () {
       final data = BangumiDatas.subjectCommentData(content: null);
       expect(data['comment'], '');
     });
 
-    test('toGithubMirrorUrl prefixes GitHub release API and asset URLs with gh-proxy.org', () {
+    test('toGithubMirrorUrl prefixes GitHub release API and asset URLs with gh-proxy.org', tags: ['network', 'settings'], () {
       const apkUrl = 'https://github.com/kechuan/banguLite/releases/download/0.12.5/banguLite-0.12.5-arm64-v8a.apk';
 
       expect(
@@ -489,7 +490,7 @@ void main() {
       expect(APPInformationRepository.toGithubMirrorUrl('   '), '');
     });
 
-    test('checkLatency warms up connection, skips redirects, and reuses connection pool', () async {
+    test('checkLatency warms up connection, skips redirects, and reuses connection pool', tags: ['network'], () async {
       await HttpOverrides.runWithHttpOverrides(() async {
         int headCount = 0;
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -527,7 +528,7 @@ void main() {
       }, DirectHttpOverrides());
     });
 
-    test('external image proxy URLs preserve query and loadByteInformation falls back to Range GET', () async {
+    test('external image proxy URLs preserve query and loadByteInformation falls back to Range GET', tags: ['network'], () async {
       const sampleUrl = 'https://pbs.twimg.com/media/demo?format=jpg&name=large';
 
       expect(
@@ -600,7 +601,7 @@ void main() {
       BangumiHostConfig.applyConfig(isMirrorMode: false);
     });
 
-    test('cleanMirrorDomain extracts clean root domain from URLs and subdomains', () {
+    test('cleanMirrorDomain extracts clean root domain from URLs and subdomains', tags: ['network'], () {
       expect(BangumiMirrorOption.cleanMirrorDomain('https://bgm.lat/subject/1'), 'bgm.lat');
       expect(BangumiMirrorOption.cleanMirrorDomain('API.BGM.LAT'), 'bgm.lat');
       expect(BangumiMirrorOption.cleanMirrorDomain('next.example.org/p1'), 'example.org');
@@ -608,7 +609,7 @@ void main() {
       expect(BangumiMirrorOption.cleanMirrorDomain('  '), '');
     });
 
-    test('parseWikiMirrors keeps both complete and incomplete mirrors with isApiComplete flag', () {
+    test('parseWikiMirrors keeps both complete and incomplete mirrors with isApiComplete flag', tags: ['network'], () {
       final parsed = BangumiMirrorOption.parseWikiMirrors({
         'mirrors': [
           {
@@ -647,7 +648,7 @@ void main() {
       expect(BangumiMirrorOption.parseWikiMirrors(null), isEmpty);
     });
 
-    test('applyConfig dynamically switches BangumiAPIUrls, BangumiWebUrls, images and routes', () {
+    test('applyConfig dynamically switches BangumiAPIUrls, BangumiWebUrls, images and routes', tags: ['network', 'auth'], () {
       BangumiHostConfig.applyConfig(isMirrorMode: false);
       expect(BangumiAPIUrls.baseUrl, 'https://api.bgm.tv');
       expect(BangumiAPIUrls.newUrl, 'https://next.bgm.tv/p1');
@@ -685,6 +686,59 @@ void main() {
         extractTurnstileTokenFromUrl('bangulite://turnstile/callback'),
         isNull,
       );
+      expect(
+        isLikelyVerificationPage(
+          url: 'https://agm.lat/.within.website/x/cmd/anubis/api/pass-challenge',
+        ),
+        isTrue,
+      );
+      expect(
+        isLikelyVerificationPage(
+          url: 'https://agm.lat/',
+          title: '正在确认你是不是机器人！',
+        ),
+        isTrue,
+      );
+      expect(
+        isLikelyVerificationPage(
+          url: 'https://agm.lat/',
+          title: 'Bangumi 番组计划',
+        ),
+        isFalse,
+      );
+
+      final tokenOutcome = classifyOAuthFetchResponse(
+        status: 200,
+        contentType: 'application/json',
+        body: '{"access_token":"tok_123","expires_in":3600}',
+      );
+      expect(tokenOutcome.outcomeType, OAuthFetchOutcomeType.token);
+
+      final challengeOutcome = classifyOAuthFetchResponse(
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><title>正在确认你是不是机器人！</title></html>',
+      );
+      expect(challengeOutcome.outcomeType, OAuthFetchOutcomeType.challengePage);
+
+      final redirectOutcome = classifyOAuthFetchResponse(
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><title>Bangumi 番组计划</title></html>',
+        redirected: true,
+        responseUrl: 'https://agm.lat/',
+      );
+      expect(redirectOutcome.outcomeType, OAuthFetchOutcomeType.unexpectedResponse);
+      expect(redirectOutcome.diagnosticMessage, contains('HTTP 200'));
+      expect(redirectOutcome.diagnosticMessage, contains('重定向'));
+
+      final altJsonError = classifyOAuthFetchResponse(
+        status: 400,
+        contentType: 'application/json',
+        body: '{"title":"Bad Request","description":"Invalid authorization code"}',
+      );
+      expect(altJsonError.outcomeType, OAuthFetchOutcomeType.officialError);
+      expect(altJsonError.payload?['error_description'], 'Invalid authorization code');
       expect(BangumiHostConfig.isBangumiApiHost('api.bgm.lat'), isTrue);
       expect(BangumiHostConfig.isBangumiApiHost('next.bgm.lat'), isTrue);
       expect(
@@ -739,7 +793,7 @@ void main() {
       await MyHive.loginUserDataBase.clear();
     });
 
-    testWidgets('SettingsPage renders without ListTile hidden-background error', (tester) async {
+    testWidgets('SettingsPage renders without ListTile hidden-background error', tags: ['settings'], (tester) async {
       final indexModel = TestIndexModel();
       await tester.pumpWidget(
         ChangeNotifierProvider<IndexModel>.value(
@@ -757,7 +811,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('NetworkConfigPage renders without ListTile error and proxy switches react', (tester) async {
+    testWidgets('NetworkConfigPage renders without ListTile error and proxy switches react', tags: ['network', 'settings'], (tester) async {
       HttpApiClient.currentProxyAddress = '127.0.0.1:7890';
       final indexModel = TestIndexModel();
       indexModel.userConfig.isProxyMode = false;
@@ -801,7 +855,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('NetworkConfigPage preserves saved proxy address after restart in mirror mode', (tester) async {
+    testWidgets('NetworkConfigPage preserves saved proxy address after restart in mirror mode', tags: ['network', 'settings'], (tester) async {
       final previousProxy = HttpApiClient.currentProxyAddress;
       addTearDown(() {
         HttpApiClient.currentProxyAddress = previousProxy;
@@ -840,7 +894,7 @@ void main() {
       expect(HttpApiClient.currentProxyAddress, '127.0.0.1:7890');
     });
 
-    testWidgets('NetworkConfigPage supports mirror switch, custom input, and security dialog', (tester) async {
+    testWidgets('NetworkConfigPage supports mirror switch, custom input, and security dialog', tags: ['network', 'settings'], (tester) async {
       addTearDown(() {
         BangumiHostConfig.applyConfig(isMirrorMode: false);
       });
@@ -886,10 +940,10 @@ void main() {
       expect(find.text('api不完整'), findsOneWidget);
       expect(find.text('非完整api镜像支持'), findsOneWidget);
       expect(find.text('应用'), findsNothing);
-      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      expect(find.byType(Checkbox), findsNWidgets(3));
       final incompleteTile = find.ancestor(
         of: find.text('fxbgm.tv'),
-        matching: find.byType(ListTile),
+        matching: find.byType(MirrorOptionTile),
       );
       final incompleteCheckbox = tester.widget<Checkbox>(
         find.descendant(of: incompleteTile, matching: find.byType(Checkbox)),
@@ -901,7 +955,7 @@ void main() {
       final mirrorSwitchFinder = find.descendant(
         of: find.ancestor(
           of: find.text('镜像站设置'),
-          matching: find.byType(ListTile),
+          matching: find.byType(NetworkSectionHeader),
         ),
         matching: find.byType(Switch),
       );
@@ -965,7 +1019,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('BangumiGeneralContentView renders cleanly in dark mode without select error', (tester) async {
+    testWidgets('BangumiGeneralContentView renders cleanly in dark mode without select error', tags: ['subject'], (tester) async {
       final indexModel = TestIndexModel();
       indexModel.userConfig.isPureDarkMode = false;
       final accountModel = AccountModel();
@@ -1006,7 +1060,7 @@ void main() {
       expect(scaffold.backgroundColor, palette.canvas);
     });
 
-    testWidgets('BangumiGeneralContentView resolves fallback and custom themeColor in light mode', (tester) async {
+    testWidgets('BangumiGeneralContentView resolves fallback and custom themeColor in light mode', tags: ['subject'], (tester) async {
       final indexModel = TestIndexModel();
       indexModel.userConfig.isFollowThemeColor = false;
       final accountModel = AccountModel();
@@ -1058,7 +1112,7 @@ void main() {
       );
     });
 
-    testWidgets('showRequestSnackBar wraps long error messages without RenderFlex overflow', (tester) async {
+    testWidgets('showRequestSnackBar wraps long error messages without RenderFlex overflow', tags: ['core'], (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           scaffoldMessengerKey: scaffoldMessengerKey,
@@ -1075,7 +1129,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('StarButton reacts to CommentModel userCommentDetails and prefills StarSubjectDialog', (tester) async {
+    testWidgets('StarButton reacts to CommentModel userCommentDetails and prefills StarSubjectDialog', tags: ['subject', 'index'], (tester) async {
       final indexModel = TestIndexModel();
       final accountModel = AccountModel();
       final bangumiModel = BangumiModel(subjectID: 606716);
@@ -1128,7 +1182,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('BangumiIndexPage cold start with expired token logs out after first frame without build error', (tester) async {
+    testWidgets('BangumiIndexPage cold start with expired token logs out after first frame without build error', tags: ['index', 'auth'], (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
 
@@ -1189,7 +1243,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('TransitionContainer opens UnVisibleResponse without missing Material error', (tester) async {
+    testWidgets('TransitionContainer opens UnVisibleResponse without missing Material error', tags: ['core'], (tester) async {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -1224,7 +1278,7 @@ void main() {
   });
 
   group('Model dispose lifecycle', () {
-    test('EpModel cancels in-flight getEpsInformation request and suppresses notifyListeners after dispose', () async {
+    test('EpModel cancels in-flight getEpsInformation request and suppresses notifyListeners after dispose', tags: ['subject'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       final hangingAdapter = HangingCancelAdapter();
       HttpApiClient.client.httpClientAdapter = hangingAdapter;
@@ -1250,7 +1304,7 @@ void main() {
       expect(() => epModel.notifyListeners(), returnsNormally);
     });
 
-    test('AccountModel.getAccessToken handles non-JSON HTML 200 challenge gracefully', () async {
+    test('AccountModel.getAccessToken handles non-JSON HTML 200 challenge gracefully', tags: ['auth', 'network'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       HttpApiClient.client.httpClientAdapter = StaticHtmlResponseAdapter(
         '<!doctype html><title>正在确认你是不是机器人！</title>',
@@ -1273,7 +1327,7 @@ void main() {
       expect(receivedError, contains('非有效 JSON'));
     });
 
-    test('AccountModel.getAccessToken falls back to WebView on HTML 200 challenge and consumes official token JSON', () async {
+    test('AccountModel.getAccessToken falls back to WebView on HTML 200 challenge and consumes official token JSON', tags: ['auth', 'network'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       final previousUserInfo = AccountModel.loginedUserInformations;
       bool webViewTriggered = false;
@@ -1344,7 +1398,7 @@ void main() {
       expect(AccountModel.loginedUserInformations.refreshToken, 'verified-refresh-456');
     });
 
-    test('AccountModel.getAccessToken does not open WebView for official OAuth JSON error', () async {
+    test('AccountModel.getAccessToken does not open WebView for official OAuth JSON error', tags: ['auth', 'network'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       bool webViewTriggered = false;
 
@@ -1382,7 +1436,7 @@ void main() {
   });
 
   group('Network setup guide on calendar timeout', () {
-    test('shouldGuideNetworkSetup only returns true when neither proxy nor mirror is enabled', () {
+    test('shouldGuideNetworkSetup only returns true when neither proxy nor mirror is enabled', tags: ['index', 'network'], () {
       BangumiHostConfig.applyConfig(isMirrorMode: false);
 
       final defaultConfig = AppConfig();
@@ -1404,7 +1458,7 @@ void main() {
       expect(shouldGuideNetworkSetup(mirrorEnabledConfig), isFalse);
     });
 
-    test('CalendarModel relaxes total timeout when mirror or proxy is configured', () {
+    test('CalendarModel relaxes total timeout when mirror or proxy is configured', tags: ['index', 'network'], () {
       final previousProxy = HttpApiClient.currentProxyAddress;
       addTearDown(() {
         BangumiHostConfig.applyConfig(isMirrorMode: false);
@@ -1428,7 +1482,7 @@ void main() {
       expect(calendarModel.resolveLoadTimeout(), const Duration(seconds: 8));
     });
 
-    test('CalendarModel marks lastLoadTimedOut on timeout and resets on normal response', () async {
+    test('CalendarModel marks lastLoadTimedOut on timeout and resets on normal response', tags: ['index', 'network'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       final hangingAdapter = HangingCancelAdapter();
       HttpApiClient.client.httpClientAdapter = hangingAdapter;
@@ -1459,7 +1513,7 @@ void main() {
       expect(calendarModel.lastLoadTimedOut, isFalse);
     });
 
-    testWidgets('BangumiCalendarPage shows guide dialog on timeout without proxy/mirror and navigates to network config', (tester) async {
+    testWidgets('BangumiCalendarPage shows guide dialog on timeout without proxy/mirror and navigates to network config', tags: ['index', 'network'], (tester) async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       BangumiHostConfig.applyConfig(isMirrorMode: false);
 
@@ -1520,7 +1574,7 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('BangumiCalendarPage does not show guide dialog when mirror mode is already enabled', (tester) async {
+    testWidgets('BangumiCalendarPage does not show guide dialog when mirror mode is already enabled', tags: ['index', 'network'], (tester) async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       BangumiHostConfig.applyConfig(isMirrorMode: true, mirrorMode: 'bgm.lat');
 
@@ -1569,7 +1623,7 @@ void main() {
   });
 
   group('SnackBar Hero isolation and expandable response errors', () {
-    test('buildResponseErrorInfo extracts readable HTML summary and pretty-prints JSON data', () {
+    test('buildResponseErrorInfo extracts readable HTML summary and pretty-prints JSON data', tags: ['core', 'network'], () {
       const htmlOutage = '''
       <p><b>Chobits Said</b>: Can not connect to MySQL server<br /><b>Script</b>: /router.php</p>
       <script>console.log("hidden")</script>
@@ -1602,7 +1656,7 @@ void main() {
       expect(jsonInfo.detail, contains('"items": [\n    1,\n    2\n  ]'));
     });
 
-    testWidgets('CalendarModel parse failure shows expandable SnackBar with full response data', (tester) async {
+    testWidgets('CalendarModel parse failure shows expandable SnackBar with full response data', tags: ['core', 'index', 'network'], (tester) async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       HttpApiClient.client.httpClientAdapter = StaticHtmlResponseAdapter(
         '<p><b>Chobits Said</b>: Can not connect to MySQL server</p>',
@@ -1657,7 +1711,7 @@ void main() {
       await tester.pump();
     });
 
-    testWidgets('BangumiIndexPage landscape route push with active SnackBar has no Hero tag collision', (tester) async {
+    testWidgets('BangumiIndexPage landscape route push with active SnackBar has no Hero tag collision', tags: ['core', 'index'], (tester) async {
       tester.view.physicalSize = const Size(1280, 900);
       tester.view.devicePixelRatio = 1.0;
 

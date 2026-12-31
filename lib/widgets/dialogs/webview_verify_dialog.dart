@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -18,6 +19,111 @@ import 'package:provider/provider.dart';
 enum WebViewVerifyMode {
   oauthToken,
   turnstile,
+}
+
+enum OAuthFetchOutcomeType {
+  token,
+  officialError,
+  challengePage,
+  unexpectedResponse,
+}
+
+class const OAuthFetchClassification({
+  required final OAuthFetchOutcomeType outcomeType,
+  final Map<String, dynamic>? payload,
+  final String? diagnosticMessage,
+}) {}
+
+/// 判断当前 WebView 页面是否仍处于常见站点验证/挑战页（避免在验证页尚未跳转完成时提前发 OAuth POST）。
+bool isLikelyVerificationPage({
+  String? url,
+  String? title,
+}) {
+  final String normalizedUrl = (url ?? '').trim().toLowerCase();
+  if (
+    normalizedUrl.contains('/.within.website/') ||
+    normalizedUrl.contains('/anubis/') ||
+    normalizedUrl.contains('/cdn-cgi/challenge-platform')
+  ) {
+    return true;
+  }
+
+  final String normalizedTitle = (title ?? '').trim().toLowerCase();
+  if (normalizedTitle.isEmpty) return false;
+
+  return
+    normalizedTitle.contains('正在确认你是不是机器人') ||
+    normalizedTitle.contains('making sure you\'re not a bot') ||
+    normalizedTitle.contains('making sure you&#39;re not a bot') ||
+    normalizedTitle.contains('just a moment') ||
+    normalizedTitle.contains('attention required');
+}
+
+/// 区分 OAuth 令牌请求返回的是有效令牌、官方 OAuth 错误、仍在验证页，还是站点异常响应（如 5xx / 重定向 / 空响应）。
+OAuthFetchClassification classifyOAuthFetchResponse({
+  required int status,
+  required String contentType,
+  required String body,
+  bool redirected = false,
+  String responseUrl = '',
+}) {
+  final Map<String, dynamic>? parsedJson = AccountModel.parseOAuthJsonMap(body);
+
+  if (AccountModel.isValidOAuthTokenMap(parsedJson)) {
+    return OAuthFetchClassification(
+      outcomeType: OAuthFetchOutcomeType.token,
+      payload: parsedJson,
+    );
+  }
+
+  if (AccountModel.isOfficialOAuthErrorMap(parsedJson)) {
+    return OAuthFetchClassification(
+      outcomeType: OAuthFetchOutcomeType.officialError,
+      payload: parsedJson,
+    );
+  }
+
+  if (parsedJson != null) {
+    final String? altMessage = (
+      parsedJson['description'] ??
+      parsedJson['message'] ??
+      parsedJson['title']
+    )?.toString().trim();
+    if (altMessage != null && altMessage.isNotEmpty) {
+      return OAuthFetchClassification(
+        outcomeType: OAuthFetchOutcomeType.officialError,
+        payload: {'error': 'oauth_error', 'error_description': altMessage},
+      );
+    }
+  }
+
+  final String lowerBody = body.toLowerCase();
+  final bool looksLikeChallenge =
+    lowerBody.contains('.within.website') ||
+    lowerBody.contains('anubis') ||
+    lowerBody.contains('正在确认你是不是机器人') ||
+    lowerBody.contains('making sure you\'re not a bot') ||
+    lowerBody.contains('making sure you&#39;re not a bot') ||
+    lowerBody.contains('cf-turnstile') ||
+    lowerBody.contains('just a moment');
+
+  if (looksLikeChallenge) {
+    return const OAuthFetchClassification(
+      outcomeType: OAuthFetchOutcomeType.challengePage,
+      diagnosticMessage: '站点仍返回验证页，请先完成下方验证后再点重试',
+    );
+  }
+
+  final String statusHint = status > 0 ? 'HTTP $status' : '未知状态';
+  final String detailHint =
+    redirected ?
+    '被重定向至 ${Uri.tryParse(responseUrl)?.path ?? responseUrl}' :
+    (body.trim().isEmpty ? '响应为空' : '非 JSON 响应');
+
+  return OAuthFetchClassification(
+    outcomeType: OAuthFetchOutcomeType.unexpectedResponse,
+    diagnosticMessage: '获取令牌失败 ($statusHint，$detailHint)，可点击「刷新验证」或「重试获取」',
+  );
 }
 
 /// 根据目标验证 URL 与当前镜像状态生成弹窗标题：
@@ -104,10 +210,10 @@ class const WebViewVerifyDialog({
   final String? entryUrl,
 }) extends StatefulWidget {
   @override
-  State<WebViewVerifyDialog> createState() => _WebViewVerifyDialogState();
+  State<WebViewVerifyDialog> createState() => WebViewVerifyDialogState();
 }
 
-class _WebViewVerifyDialogState extends State<WebViewVerifyDialog> {
+class WebViewVerifyDialogState extends State<WebViewVerifyDialog> {
   static const String fetchTokenScript = '''
 const response = await fetch(tokenUrl, {
   method: 'POST',
@@ -123,6 +229,8 @@ const bodyText = await response.text();
 return {
   status: response.status,
   contentType: contentType,
+  redirected: response.redirected === true,
+  url: response.url || '',
   body: bodyText,
 };
 ''';
@@ -142,7 +250,11 @@ return {
   late final ValueNotifier<String> statusMessageNotifier;
 
   InAppWebViewController? pageController;
+  Future<WebViewEnvironment?>? environmentReadyFuture;
   bool hasCompleted = false;
+  int fetchEpoch = 0;
+  String currentPageUrl = '';
+  String currentPageTitle = '';
 
   late final Uri targetUri;
   late final String initialLoadUrl;
@@ -161,18 +273,21 @@ return {
       statusMessageNotifier = ValueNotifier(
         '请完成下方站点验证，通过后将自动关闭并返回登录令牌',
       );
-    }
-
-    else {
+    } else {
       initialLoadUrl = widget.entryUrl ?? widget.targetUrl;
       statusMessageNotifier = ValueNotifier(
         '请完成下方发帖验证，通过后将自动关闭',
       );
     }
+
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+      environmentReadyFuture = context.read<WebViewModel>().ensureEnvironmentReady();
+    }
   }
 
   @override
   void dispose() {
+    fetchEpoch += 1;
     progressNotifier.dispose();
     statusMessageNotifier.dispose();
     isFetchingNotifier.dispose();
@@ -186,6 +301,19 @@ return {
     Navigator.of(context).pop(result);
   }
 
+  void invalidatePendingFetchOnNavigation() {
+    fetchEpoch += 1;
+    if (isFetchingNotifier.value) {
+      isFetchingNotifier.value = false;
+    }
+  }
+
+  bool isOnTargetHost(String? rawUrl) {
+    if (rawUrl == null || rawUrl.isEmpty) return false;
+    final String host = Uri.tryParse(rawUrl)?.host.toLowerCase() ?? '';
+    return host.isNotEmpty && host == targetUri.host.toLowerCase();
+  }
+
   Future<void> tryReadTurnstileFromDom(InAppWebViewController controller) async {
     if (hasCompleted || !mounted) return;
 
@@ -197,9 +325,7 @@ return {
       if (rawToken is String && rawToken.trim().isNotEmpty && rawToken != 'null') {
         completeVerification(rawToken.trim());
       }
-    }
-
-    catch (e) {
+    } catch (e) {
       debugPrint('[WebViewVerifyDialog] readTurnstileDom error: $e');
     }
   }
@@ -212,12 +338,26 @@ return {
       controller == null ||
       requestBody == null ||
       hasCompleted ||
-      isFetchingNotifier.value ||
       !mounted
     ) {
       return;
     }
 
+    if (!isManualTrigger) {
+      if (isFetchingNotifier.value) return;
+      if (
+        isLikelyVerificationPage(
+          url: currentPageUrl,
+          title: currentPageTitle,
+        )
+      ) {
+        return;
+      }
+    } else if (isFetchingNotifier.value) {
+      return;
+    }
+
+    final int currentEpoch = ++fetchEpoch;
     isFetchingNotifier.value = true;
 
     if (isManualTrigger) {
@@ -231,9 +371,9 @@ return {
           'tokenUrl': widget.targetUrl,
           'bodyJson': jsonEncode(requestBody),
         },
-      );
+      ).timeout(const Duration(seconds: 12));
 
-      if (!mounted || hasCompleted) return;
+      if (!mounted || hasCompleted || fetchEpoch != currentEpoch) return;
 
       if (result == null || result.error != null) {
         debugPrint('[WebViewVerifyDialog] js fetch error: ${result?.error}');
@@ -244,39 +384,221 @@ return {
       }
 
       final resultValue = result.value;
-      if (resultValue is! Map) return;
+      if (resultValue is! Map) {
+        debugPrint(
+          '[WebViewVerifyDialog] unexpected js fetch result type: ${resultValue.runtimeType}',
+        );
+        if (isManualTrigger) {
+          statusMessageNotifier.value = '返回结果格式异常，请点击刷新验证或重试获取';
+        }
+        return;
+      }
 
+      final int status =
+        resultValue['status'] is int ?
+        resultValue['status'] as int :
+        int.tryParse('${resultValue['status']}') ?? 0;
+      final String contentType = resultValue['contentType']?.toString() ?? '';
+      final bool redirected = resultValue['redirected'] == true;
+      final String responseUrl = resultValue['url']?.toString() ?? '';
       final String responseBody = resultValue['body']?.toString() ?? '';
-      final Map<String, dynamic>? parsedJson = AccountModel.parseOAuthJsonMap(responseBody);
 
-      if (AccountModel.isValidOAuthTokenMap(parsedJson)) {
-        statusMessageNotifier.value = '验证完成，正在返回应用...';
-        completeVerification(parsedJson);
-        return;
+      final classification = classifyOAuthFetchResponse(
+        status: status,
+        contentType: contentType,
+        body: responseBody,
+        redirected: redirected,
+        responseUrl: responseUrl,
+      );
+
+      switch (classification.outcomeType) {
+        case OAuthFetchOutcomeType.token:
+          statusMessageNotifier.value = '验证完成，正在返回应用...';
+          completeVerification(classification.payload);
+          return;
+
+        case OAuthFetchOutcomeType.officialError:
+          completeVerification(classification.payload);
+          return;
+
+        case OAuthFetchOutcomeType.challengePage:
+        case OAuthFetchOutcomeType.unexpectedResponse:
+          final String preview = responseBody
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+          final String clippedPreview =
+            preview.length > 160 ? '${preview.substring(0, 160)}...' : preview;
+          debugPrint(
+            '[WebViewVerifyDialog] non-token OAuth response: '
+            'status=$status contentType=$contentType redirected=$redirected '
+            'url=$responseUrl outcome=${classification.outcomeType.name} '
+            'body="$clippedPreview"',
+          );
+
+          statusMessageNotifier.value =
+            isManualTrigger ?
+            (classification.diagnosticMessage ?? '站点仍返回验证页，请先完成下方验证后再点重试') :
+            '请完成下方站点验证，通过后将自动关闭并返回登录令牌';
       }
-
-      if (AccountModel.isOfficialOAuthErrorMap(parsedJson)) {
-        completeVerification(parsedJson);
-        return;
+    } on TimeoutException {
+      debugPrint('[WebViewVerifyDialog] tryFetchOAuthToken timeout');
+      if (mounted && fetchEpoch == currentEpoch && isManualTrigger) {
+        statusMessageNotifier.value = '获取令牌超时，请点击刷新验证或重试获取';
       }
-
-      statusMessageNotifier.value = isManualTrigger
-        ? '站点仍返回验证页，请先完成下方验证后再点重试'
-        : '请完成下方站点验证，通过后将自动关闭并返回登录令牌';
-    }
-
-    catch (e) {
+    } catch (e) {
       debugPrint('[WebViewVerifyDialog] tryFetchOAuthToken error: $e');
-      if (mounted && isManualTrigger) {
+      if (mounted && fetchEpoch == currentEpoch && isManualTrigger) {
         statusMessageNotifier.value = '请求异常，请等待页面加载完成后重试';
       }
-    }
-
-    finally {
-      if (mounted) {
+    } finally {
+      if (mounted && fetchEpoch == currentEpoch) {
         isFetchingNotifier.value = false;
       }
     }
+  }
+
+  Widget buildWebViewBody(
+    WebViewEnvironment? environment, {
+    required bool isTurnstileMode,
+  }) {
+    return InAppWebView(
+      webViewEnvironment: environment,
+      initialUrlRequest: URLRequest(url: WebUri(initialLoadUrl)),
+      initialSettings: InAppWebViewSettings(
+        isInspectable: kDebugMode,
+        javaScriptEnabled: true,
+        userAgent: isTurnstileMode ? null : HttpApiClient.browserHeader['User-Agent'],
+        loadWithOverviewMode: !isTurnstileMode,
+        useWideViewPort: isTurnstileMode ? !Platform.isAndroid : true,
+        displayZoomControls: false,
+      ),
+      onWebViewCreated: (controller) {
+        pageController = controller;
+      },
+      onProgressChanged: (_, progress) {
+        progressNotifier.value = progress / 100;
+      },
+      shouldOverrideUrlLoading:
+        isTurnstileMode ?
+        (controller, navigationAction) async {
+          final String? urlText = navigationAction.request.url?.toString();
+          final String? token = extractTurnstileTokenFromUrl(urlText);
+
+          if (token != null) {
+            completeVerification(token);
+            return NavigationActionPolicy.CANCEL;
+          }
+
+          if (
+            urlText != null &&
+            urlText.startsWith(
+              APPInformationRepository.bangumiTurnstileCallbackUri.toString(),
+            )
+          ) {
+            return NavigationActionPolicy.CANCEL;
+          }
+
+          return NavigationActionPolicy.ALLOW;
+        } :
+        null,
+      onLoadStart: (controller, url) {
+        final String urlText = url?.toString() ?? '';
+        currentPageUrl = urlText;
+
+        if (isTurnstileMode) {
+          final String? token = extractTurnstileTokenFromUrl(urlText);
+          if (token != null) {
+            completeVerification(token);
+          }
+        } else {
+          // 页面跳转开始时作废旧文档中的在途 fetch，避免跨导航挂起锁死后续自动获取
+          invalidatePendingFetchOnNavigation();
+        }
+      },
+      onTitleChanged: (controller, title) {
+        final String nextTitle = title?.trim() ?? '';
+        final bool wasChallengeTitle = isLikelyVerificationPage(title: currentPageTitle);
+        currentPageTitle = nextTitle;
+
+        if (
+          !isTurnstileMode &&
+          wasChallengeTitle &&
+          nextTitle.isNotEmpty &&
+          !isLikelyVerificationPage(url: currentPageUrl, title: nextTitle) &&
+          isOnTargetHost(currentPageUrl)
+        ) {
+          tryFetchOAuthToken();
+        }
+      },
+      onLoadStop: (controller, url) async {
+        pageController = controller;
+        final String urlText = url?.toString() ?? '';
+        currentPageUrl = urlText;
+
+        if (isTurnstileMode) {
+          final String? token = extractTurnstileTokenFromUrl(urlText);
+
+          if (token != null) {
+            completeVerification(token);
+            return;
+          }
+
+          if (Platform.isAndroid) {
+            await controller.injectCSSCode(
+              source: '''
+                html, body {
+                  margin: 0 !important;
+                  padding: 12px !important;
+                  overflow: hidden !important;
+                }
+              ''',
+            );
+          }
+        } else if (isOnTargetHost(urlText)) {
+          final String? latestTitle = await controller.getTitle();
+          if (!mounted || hasCompleted) return;
+          if (latestTitle != null) {
+            currentPageTitle = latestTitle.trim();
+          }
+
+          if (!isLikelyVerificationPage(url: urlText, title: currentPageTitle)) {
+            tryFetchOAuthToken();
+          }
+        }
+      },
+      onUpdateVisitedHistory: (controller, url, _) {
+        pageController = controller;
+        final String urlText = url?.toString() ?? '';
+        currentPageUrl = urlText;
+
+        if (isTurnstileMode) {
+          final String? token = extractTurnstileTokenFromUrl(urlText);
+          if (token != null) {
+            completeVerification(token);
+          }
+        }
+      },
+      onReceivedError:
+        isTurnstileMode ?
+        (controller, request, error) {
+          final String reqUrl = request.url.toString();
+
+          if (
+            reqUrl.contains(
+              APPInformationRepository.bangumiTurnstileCallbackUri.toString(),
+            )
+          ) {
+            final String? directToken = extractTurnstileTokenFromUrl(reqUrl);
+
+            if (directToken != null) {
+              completeVerification(directToken);
+            } else {
+              tryReadTurnstileFromDom(controller);
+            }
+          }
+        } :
+        null,
+    );
   }
 
   @override
@@ -321,7 +643,6 @@ return {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: AppFontSize.s14,
-                        
                       ),
                     ),
                   ),
@@ -330,6 +651,7 @@ return {
                     tooltip: '刷新验证',
                     visualDensity: VisualDensity.compact,
                     onPressed: () {
+                      invalidatePendingFetchOnNavigation();
                       progressNotifier.value = 0;
                       pageController?.reload();
                     },
@@ -405,111 +727,25 @@ return {
             const Divider(height: 1),
 
             Expanded(
-              child: InAppWebView(
-                webViewEnvironment: webviewModel.webViewEnvironment,
-                initialUrlRequest: URLRequest(url: WebUri(initialLoadUrl)),
-                initialSettings: InAppWebViewSettings(
-                  isInspectable: kDebugMode,
-                  javaScriptEnabled: true,
-                  userAgent: isTurnstileMode ? null : HttpApiClient.browserHeader['User-Agent'],
-                  loadWithOverviewMode: !isTurnstileMode,
-                  useWideViewPort: isTurnstileMode ? !Platform.isAndroid : true,
-                  displayZoomControls: false,
+              child:
+                environmentReadyFuture != null ?
+                FutureBuilder<WebViewEnvironment?>(
+                  future: environmentReadyFuture,
+                  builder: (_, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    return buildWebViewBody(
+                      snapshot.data ?? webviewModel.webViewEnvironment,
+                      isTurnstileMode: isTurnstileMode,
+                    );
+                  },
+                ) :
+                buildWebViewBody(
+                  webviewModel.webViewEnvironment,
+                  isTurnstileMode: isTurnstileMode,
                 ),
-                onWebViewCreated: (controller) {
-                  pageController = controller;
-                },
-                onProgressChanged: (_, progress) {
-                  progressNotifier.value = progress / 100;
-                },
-                shouldOverrideUrlLoading: isTurnstileMode
-                  ? (controller, navigationAction) async {
-                      final String? urlText = navigationAction.request.url?.toString();
-                      final String? token = extractTurnstileTokenFromUrl(urlText);
-
-                      if (token != null) {
-                        completeVerification(token);
-                        return NavigationActionPolicy.CANCEL;
-                      }
-
-                      if (
-                        urlText != null &&
-                        urlText.startsWith(APPInformationRepository.bangumiTurnstileCallbackUri.toString())
-                      ) {
-                        return NavigationActionPolicy.CANCEL;
-                      }
-
-                      return NavigationActionPolicy.ALLOW;
-                    }
-                  : null,
-                onLoadStart: isTurnstileMode
-                  ? (controller, url) {
-                      final String? token = extractTurnstileTokenFromUrl(url?.toString());
-                      if (token != null) {
-                        completeVerification(token);
-                      }
-                    }
-                  : null,
-                onLoadStop: (controller, url) async {
-                  pageController = controller;
-
-                  if (isTurnstileMode) {
-                    final String? token = extractTurnstileTokenFromUrl(url?.toString());
-
-                    if (token != null) {
-                      completeVerification(token);
-                      return;
-                    }
-
-                    if (Platform.isAndroid) {
-                      await controller.injectCSSCode(
-                        source: '''
-                          html, body {
-                            margin: 0 !important;
-                            padding: 12px !important;
-                            overflow: hidden !important;
-                          }
-                        ''',
-                      );
-                    }
-                  }
-
-                  else if (url?.host.toLowerCase() == targetUri.host.toLowerCase()) {
-                    tryFetchOAuthToken();
-                  }
-                },
-                onUpdateVisitedHistory: (controller, url, _) {
-                  pageController = controller;
-
-                  if (isTurnstileMode) {
-                    final String? token = extractTurnstileTokenFromUrl(url?.toString());
-                    if (token != null) {
-                      completeVerification(token);
-                    }
-                  }
-
-                  else if (url?.host.toLowerCase() == targetUri.host.toLowerCase()) {
-                    tryFetchOAuthToken();
-                  }
-                },
-                onReceivedError: isTurnstileMode
-                  ? (controller, request, error) {
-                      final String reqUrl = request.url.toString();
-
-                      if (reqUrl.contains(APPInformationRepository.bangumiTurnstileCallbackUri.toString())) {
-                        final String? directToken = extractTurnstileTokenFromUrl(reqUrl);
-
-                        if (directToken != null) {
-                          completeVerification(directToken);
-                        }
-
-                        else {
-                          tryReadTurnstileFromDom(controller);
-                        }
-                      }
-                    }
-                  : null,
-              ),
             ),
           ],
         ),
