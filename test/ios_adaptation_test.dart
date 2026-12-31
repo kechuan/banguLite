@@ -178,7 +178,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('pops route on iPad mid-screen rightward swipe without reaching left bezel', (tester) async {
+    testWidgets('pops route on iPad left-zone swipe and ignores right-side drags', (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),
@@ -187,15 +187,20 @@ void main() {
 
       expect(find.text('DetailScreen'), findsOneWidget);
 
-      // Start right in the middle of a 1024pt iPad screen and swipe right 280pt
-      await tester.dragFrom(const Offset(420, 600), const Offset(280, 0));
+      // Right-side drag (> 240pt) must NOT accidentally pop
+      await tester.dragFrom(const Offset(600, 600), const Offset(280, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('DetailScreen'), findsOneWidget);
+
+      // Left-zone drag (x=180 <= 240pt on iPad) pops smoothly without reaching physical bezel
+      await tester.dragFrom(const Offset(180, 600), const Offset(280, 0));
       await tester.pumpAndSettle();
 
       expect(find.text('DetailScreen'), findsNothing);
       expect(find.text('OpenDetail'), findsOneWidget);
     });
 
-    testWidgets('pops route from wide 64pt iPad left edge even over PageView', (tester) async {
+    testWidgets('pops route from 48pt iPad left edge even over PageView', (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),
@@ -211,8 +216,8 @@ void main() {
 
       expect(find.text('TabPage0'), findsOneWidget);
 
-      // Start at x=50 (well outside Flutter's default 20pt edge, inside our 64pt iPad edge)
-      await tester.dragFrom(const Offset(50, 600), const Offset(280, 0));
+      // Start at x=40 (outside Flutter's default 20pt edge, inside our 48pt iPad edge)
+      await tester.dragFrom(const Offset(40, 600), const Offset(280, 0));
       await tester.pumpAndSettle();
 
       expect(find.text('TabPage0'), findsNothing);
@@ -265,13 +270,13 @@ void main() {
         ),
       );
 
-      await tester.dragFrom(const Offset(400, 600), const Offset(300, 0));
+      await tester.dragFrom(const Offset(160, 600), const Offset(300, 0));
       await tester.pumpAndSettle();
 
       expect(find.text('LockedDraft'), findsOneWidget);
     });
 
-    testWidgets('edge-only mode ignores mid-screen swipe (PhotoView/WebView) but pops from 64pt edge', (tester) async {
+    testWidgets('edge-only mode ignores content-zone swipe (PhotoView/WebView) but pops from 48pt edge', (tester) async {
       await pumpRouteHost(
         tester,
         viewportSize: const Size(1024, 1366),
@@ -279,13 +284,13 @@ void main() {
         detailPage: const Scaffold(body: Center(child: Text('PhotoCanvas'))),
       );
 
-      // Mid-screen rightward drag must NOT pop (preserves image panning)
-      await tester.dragFrom(const Offset(450, 600), const Offset(300, 0));
+      // Content-zone rightward drag must NOT pop (preserves image panning)
+      await tester.dragFrom(const Offset(160, 600), const Offset(300, 0));
       await tester.pumpAndSettle();
       expect(find.text('PhotoCanvas'), findsOneWidget);
 
-      // Wide 64pt left-edge drag DOES pop cleanly
-      await tester.dragFrom(const Offset(48, 600), const Offset(280, 0));
+      // 48pt left-edge drag DOES pop cleanly
+      await tester.dragFrom(const Offset(40, 600), const Offset(280, 0));
       await tester.pumpAndSettle();
       expect(find.text('PhotoCanvas'), findsNothing);
       expect(find.text('OpenDetail'), findsOneWidget);

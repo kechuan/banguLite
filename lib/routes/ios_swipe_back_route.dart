@@ -4,8 +4,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 
 /// iOS / iPadOS 侧滑返回路由：
-/// - 左侧边缘保留宽触发区（iPhone 36pt / iPad 64pt），避开 iPadOS 系统边缘手势并可穿透内部横向滚动组件；
-/// - 常规页面额外支持全屏任意位置向右滑动返回（当手指落在横向 PageView / ListView / Slider 内时自动让位给子组件）；
+/// - 左侧边缘保留适度加宽的强触发区（iPad 48pt / iPhone 32pt），避开 iPadOS 系统边缘手势并可穿透内部横向滚动组件；
+/// - 常规页面在屏幕左侧舒适区（iPad 最宽 240pt / iPhone 约左 1/3）内支持向右滑动返回（落在横向滚动组件内时自动让位），右侧区域不误触；
 /// - 针对 iPad 宽屏使用合理的物理距离与速度阈值，避免必须拖过半个大屏才能触发返回。
 class IosSwipeBackPageRoute<T> extends CupertinoPageRoute<T> {
   IosSwipeBackPageRoute({
@@ -58,15 +58,28 @@ class IosSwipeBackPageRoute<T> extends CupertinoPageRoute<T> {
   }
 }
 
-/// 计算 iOS / iPadOS 左侧边缘侧滑返回触发宽度（iPad 64pt，iPhone 36pt，且不小于安全区起始边距）。
+/// 计算 iOS / iPadOS 左侧边缘强触发宽度（iPad 48pt，iPhone 32pt，且不小于安全区起始边距）。
 double resolveIosSwipeBackEdgeWidth(BuildContext context) {
   final double paddingStart = switch (Directionality.of(context)) {
     TextDirection.rtl => MediaQuery.paddingOf(context).right,
     TextDirection.ltr => MediaQuery.paddingOf(context).left,
   };
   final bool isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
-  final double baseEdgeWidth = isTablet ? 64.0 : 36.0;
+  final double baseEdgeWidth = isTablet ? 48.0 : 32.0;
   return max(paddingStart, baseEdgeWidth);
+}
+
+/// 计算常规页面左侧内容区允许右滑返回的最大宽度（iPad 最宽 240pt，iPhone 最宽 144pt），
+/// 既不用贴死物理边沿，也避免右侧单手/右手滑动时误触发返回。
+double resolveIosSwipeBackContentZoneWidth(BuildContext context) {
+  final Size screenSize = MediaQuery.sizeOf(context);
+  final bool isTablet = screenSize.shortestSide >= 600;
+  final double edgeWidth = resolveIosSwipeBackEdgeWidth(context);
+  final double zoneWidth =
+    isTablet ?
+    min(screenSize.width * 0.32, 240.0) :
+    min(screenSize.width * 0.35, 144.0);
+  return max(edgeWidth, zoneWidth);
 }
 
 /// 仅响应正向返回方向（LTR 向右 / RTL 向左）的水平手势识别器；
@@ -174,7 +187,8 @@ class _IosSwipeBackGestureDetectorState<T>
   IosSwipeBackController<T>? backGestureController;
   IosBackDragGestureRecognizer? edgeRecognizer;
 
-  double currentEdgeWidth = 36.0;
+  double currentEdgeWidth = 32.0;
+  double currentContentZoneWidth = 144.0;
   TextDirection currentDirection = TextDirection.ltr;
 
   @override
@@ -182,6 +196,7 @@ class _IosSwipeBackGestureDetectorState<T>
     super.didChangeDependencies();
     final TextDirection nextDirection = Directionality.of(context);
     currentEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+    currentContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
 
     if (edgeRecognizer == null || currentDirection != nextDirection) {
       currentDirection = nextDirection;
@@ -213,21 +228,25 @@ class _IosSwipeBackGestureDetectorState<T>
     super.dispose();
   }
 
-  bool isInsideEdgeZone(Offset globalPosition) {
+  double? resolveDistanceFromStartEdge(Offset globalPosition) {
     final RenderBox? renderBox = context.findRenderObject() as RenderBox?;
-    if (renderBox == null || !renderBox.hasSize) return false;
+    if (renderBox == null || !renderBox.hasSize) return null;
     final Offset local = renderBox.globalToLocal(globalPosition);
-    if (currentDirection == TextDirection.rtl) {
-      return local.dx >= renderBox.size.width - currentEdgeWidth;
-    }
-    return local.dx <= currentEdgeWidth;
+    return currentDirection == TextDirection.rtl ?
+      renderBox.size.width - local.dx :
+      local.dx;
   }
 
   bool allowFullScreenPointer(Offset globalPosition) {
     if (!widget.enableFullScreenBackGesture) return false;
     if (!widget.enabledCallback()) return false;
     if (backGestureController != null) return false;
-    return !isInsideEdgeZone(globalPosition);
+
+    final double? startDistance = resolveDistanceFromStartEdge(globalPosition);
+    if (startDistance == null) return false;
+
+    return startDistance > currentEdgeWidth &&
+      startDistance <= currentContentZoneWidth;
   }
 
   void handleEdgePointerDown(PointerDownEvent event) {
@@ -285,6 +304,7 @@ class _IosSwipeBackGestureDetectorState<T>
   Widget build(BuildContext context) {
     assert(debugCheckHasDirectionality(context));
     currentEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+    currentContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
     final bool isRtl = currentDirection == TextDirection.rtl;
 
     Widget content = widget.child;
