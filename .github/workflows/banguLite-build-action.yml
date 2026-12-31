@@ -65,7 +65,10 @@ jobs:
         run: flutter_distributor package --platform windows --targets zip --skip-clean
 
       - name: Rename Zip
-        run: mv ./dist/${{ github.ref_name }}/bangu_lite-${{ github.ref_name }}-windows.zip ./dist/${{ github.ref_name }}/banguLite-${{ github.ref_name }}-windows.zip
+        run: |
+          $zip = Get-ChildItem -Path ./dist/*/*.zip | Select-Object -First 1
+          if (-not $zip) { throw "Windows dist zip not found under ./dist/*/*.zip" }
+          Move-Item -Path $zip.FullName -Destination (Join-Path $zip.DirectoryName "banguLite-${{ github.ref_name }}-windows.zip") -Force
 
       # 3.5 上传打包文件
       - name: Upload Release Assets (Windows)
