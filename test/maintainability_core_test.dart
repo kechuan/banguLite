@@ -56,7 +56,7 @@ class _CallbackHttpAdapter implements HttpClientAdapter {
 
 void main() {
   group('BBCode tags and displays hardening', () {
-    test('SizeTag ignores invalid sizes and clamps out-of-range values', () {
+    test('SizeTag ignores invalid sizes and clamps out-of-range values', tags: ['core', 'subject'], () {
       final tag = SizeTag();
       const baseStyle = TextStyle(fontSize: 16);
 
@@ -68,12 +68,12 @@ void main() {
       expect(tag.transformStyle(baseStyle, {'24': ''}).fontSize, 24);
     });
 
-    test('HexColor.toHex stays within 8 hex digits for opaque white', () {
+    test('HexColor.toHex stays within 8 hex digits for opaque white', tags: ['core'], () {
       expect(Colors.white.toHex(), '#ffffffff');
       expect(const Color(0xFF000000).toHex(), '#ff000000');
     });
 
-    testWidgets('BBCode safely renders empty [user], invalid [size], and [mask] wrapping WidgetSpan', (tester) async {
+    testWidgets('BBCode safely renders empty [user], invalid [size], and [mask] wrapping WidgetSpan', tags: ['core', 'subject'], (tester) async {
       final indexModel = _StubIndexModel();
 
       await tester.pumpWidget(
@@ -120,7 +120,7 @@ void main() {
       }
     });
 
-    test('getNotifications(unread: true) does not double count unreadNotifications and clearNotifications syncs isUnRead', () async {
+    test('getNotifications(unread: true) does not double count unreadNotifications and clearNotifications syncs isUnRead', tags: ['auth', 'surf'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       final previousUser = AccountModel.loginedUserInformations;
 
@@ -170,7 +170,7 @@ void main() {
       expect(accountModel.currentUserNotifications.first.isUnRead, isFalse);
     });
 
-    test('getNotifications returns false cleanly on HTTP 200 HTML response', () async {
+    test('getNotifications returns false cleanly on HTTP 200 HTML response', tags: ['auth', 'surf', 'network'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       final previousUser = AccountModel.loginedUserInformations;
 
@@ -203,7 +203,7 @@ void main() {
       expect(capturedError, isNotNull);
     });
 
-    test('updateAccessToken preserves existing refreshToken and aborts if user logged out mid-flight', () async {
+    test('updateAccessToken preserves existing refreshToken and aborts if user logged out mid-flight', tags: ['auth'], () async {
       final previousAdapter = HttpApiClient.client.httpClientAdapter;
       final previousUser = AccountModel.loginedUserInformations;
 
@@ -255,7 +255,7 @@ void main() {
   });
 
   group('Sort and Star maintainability hardening', () {
-    testWidgets('BangumiSortPage paginates sequentially without skipping offsets and renders empty state', (tester) async {
+    testWidgets('BangumiSortPage paginates sequentially without skipping offsets and renders empty state', tags: ['index'], (tester) async {
       final List<int> requestedOffsets = [];
       final indexModel = _StubIndexModel();
       final sortKey = GlobalKey<BangumiSortPageState>();
@@ -318,7 +318,7 @@ void main() {
       expect(sortKey.currentState!.messageList.length, 20);
     });
 
-    test('buildStarSections does not mutate original Hive items and formats rank/score diff safely', () {
+    test('buildStarSections does not mutate original Hive items and formats rank/score diff safely', tags: ['index'], () {
       final original = StarBangumiDetails()
         ..bangumiID = 101
         ..name = 'Original'
@@ -362,7 +362,7 @@ void main() {
   });
 
   group('Surf auxiliary utilities hardening', () {
-    test('resolveNotificationTarget appends & instead of second ? for timeline replies', () {
+    test('resolveNotificationTarget appends & instead of second ? for timeline replies', tags: ['surf'], () {
       final notification = UserNotification(id: 7)
         ..notificationType = NotificationType.timelineReply
         ..contentTitle = '吐槽'
@@ -378,7 +378,7 @@ void main() {
       expect('?'.allMatches(target.link).length, 1);
     });
 
-    test('sanitizeImageFileName strips illegal filename characters and falls back cleanly', () {
+    test('sanitizeImageFileName strips illegal filename characters and falls back cleanly', tags: ['core'], () {
       final fixedTime = DateTime(2026, 12, 20, 8, 5, 9);
 
       expect(
@@ -395,7 +395,7 @@ void main() {
       );
     });
 
-    test('computeHistoryShowTimeFlags marks 15-minute buckets deterministically', () {
+    test('computeHistoryShowTimeFlags marks 15-minute buckets deterministically', tags: ['index'], () {
       final baseMs = DateTime(2026, 12, 20, 12, 0).millisecondsSinceEpoch;
       final items = [
         SurfTimelineDetails(detailID: 1)..updatedAt = baseMs,
@@ -406,7 +406,7 @@ void main() {
       expect(computeHistoryShowTimeFlags(items), [true, false, true]);
     });
 
-    test('assignOriginalCommentFloors preserves floor and sub-reply numbers across reverse and author filters', () {
+    test('assignOriginalCommentFloors preserves floor and sub-reply numbers across reverse and author filters', tags: ['subject'], () {
       final subA = EpCommentDetails()..commentID = 101;
       final subB = EpCommentDetails()..commentID = 102;
       final c1 = EpCommentDetails()
@@ -435,7 +435,7 @@ void main() {
       expect(authorOnly.map((e) => e.epCommentIndex).toList(), ['2', '4']);
     });
 
-    testWidgets('TextFooter in compact 220px viewport with bottom SafeArea triggers onLoad within short drag', (tester) async {
+    testWidgets('TextFooter in compact 220px viewport with bottom SafeArea triggers onLoad within short drag', tags: ['surf', 'index'], (tester) async {
       expect(refreshIndicatorFrictionFactor(0.95), greaterThanOrEqualTo(0.42));
 
       int loadCount = 0;
@@ -499,7 +499,7 @@ void main() {
       expect(loadCount, 1);
     });
 
-    testWidgets('callRefresh(duration: null) still fires onRefresh while AnimatedSize resizes viewport', (tester) async {
+    testWidgets('callRefresh(duration: null) still fires onRefresh while AnimatedSize resizes viewport', tags: ['surf'], (tester) async {
       int refreshCount = 0;
       bool expanded = true;
       late StateSetter setOuterState;

@@ -1,3 +1,6 @@
+@Tags(['index'])
+library;
+
 import 'dart:typed_data';
 
 import 'package:bangu_lite/catalogs/index/bangumi_calendar_page.dart';

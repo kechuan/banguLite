@@ -11,7 +11,7 @@
    - 若已挂载可读取 Debug Console / VM Service URI 的独立 VS Code MCP，优先读取 Debug Console 日志并直连其 VM Service `ws://...`（跳过 DTD）。
    - 若当前仅挂载 `flutter_dart-mcp-server`：直接调用 `dtd(listDtdUris)` → 选取匹配 `banguLite` 工作区且最近启动的 VS Code 实例执行 `dtd(connect)`，接管其暴露的 Flutter VM Service。
 2. **拉取运行期现场**：连接后立即调用 `get_runtime_errors` 获取最近异常与堆栈；涉及界面/路由/状态排查时，优先调用内置 `ext.banguLite.routes` / `ext.banguLite.findTargets`（远轻量于全量树），必要时再配合 `widget_inspector(get_widget_tree, summaryOnly: true)` 或 `vm_service(getIsolate)` 确认断点状态。（若现场缺少历史 `debugPrint` 输出，再请用户补充控制台片段。）
-3. **进程内无感 UI 复现（Windows / Android Debug 均支持）**：项目在 `kDebugMode` 下通过 [debug_ui_automation.dart](lib/internal/debug_ui_automation.dart) 注册了 `ext.banguLite.*` VM Service 扩展（`routes` / `viewport` / `findTargets` / `tap` / `drag` / `enterText`），可通过 `vm_service(callMethod)` 直接按坐标或关键词点击、滑动、输入文字与查看路由栈——**不抢窗口焦点、不占物理鼠标、不依赖 `adb input`**（详细参数见 [docs/agent/network_and_testing.md](docs/agent/network_and_testing.md)）。
+3. **进程内无感 UI 复现（Windows / Android Debug 均支持）**：项目在 `kDebugMode` 下通过 [debug_ui_automation.dart](lib/internal/debug_ui_automation.dart) 注册了 `ext.banguLite.*` VM Service 扩展（`routes` / `viewport` / `setViewport` / `findTargets` / `tap` / `drag` / `enterText`），可通过 `vm_service(callMethod)` 直接切换横竖屏视口（`preset: "portrait"` 为 `390×844`，`preset: "landscape"` 保持/恢复默认桌面尺寸）、按坐标或关键词点击、滑动、输入文字与查看路由栈——**不抢窗口焦点、不占物理鼠标、不依赖 `adb input`**（详细参数见 [docs/agent/network_and_testing.md](docs/agent/network_and_testing.md)）。
 4. **修改后闭环**：先确认 `flutter analyze` / `flutter test` 无编译错误，再立刻对已连接实例执行 `hot_reload`（改 State 结构/签名/Provider 时用 `hot_restart`）并再次调用 `get_runtime_errors` 确认 0 新增异常。
 
 ## 1. 全局硬约束（Always-On）
@@ -60,6 +60,11 @@
 
 ```powershell
 flutter analyze
+# 按当前 git 变更自动推断模块并仅编译/运行命中测试（横跨多模块自动合并）
+dart run tool/test_modules.dart
+# 手动指定单模块或跨模块测试（标签见 dart_test.yaml：core/index/surf/subject/settings/network/auth/debug_ui）
+dart run tool/test_modules.dart settings network
+# 全量回归（改共享底层或合并/发布前）
 flutter test
 dart run build_runner build --delete-conflicting-outputs
 ```

@@ -1,3 +1,6 @@
+@Tags(['auth', 'surf'])
+library;
+
 import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/surf/bangumi_login_auth_page.dart';
 import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dart';

@@ -1,3 +1,6 @@
+@Tags(['subject', 'surf'])
+library;
+
 import 'dart:ui';
 
 import 'package:bangu_lite/catalogs/subject/bangumi_general_content_page.dart';

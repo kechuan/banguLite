@@ -1,0 +1,14 @@
+# BanguLite 分模块测试标签声明
+# 用法：
+#   单模块：flutter test -t settings
+#   跨模块：flutter test -t "settings || network"
+#   智能按 git 变更自动选模块并只编译命中文件：dart run tool/test_modules.dart
+tags:
+  core:       # 基础模型、AsyncState、EventBus、BBCode 解析、SnackBar、通用容器
+  index:      # 主页壳、放送表（Calendar）、筛选（Sort）、收藏（Star）、选季、历史记录
+  surf:       # 广场互动：时间线、小组、热点话题、独立吐槽页、消息通知、用户弹窗
+  subject:    # 条目详情、章节讨论、通用帖子详情、日志/评论、楼层贴条
+  settings:   # 设置中心、关于页（含网络配置入口与面板交互）
+  network:    # Dio 客户端、代理、镜像站、测速、弹性图片缓存、反爬 HTML 检测
+  auth:       # 登录认证页、OAuth 令牌/刷新、WebView 验证弹窗、AccountModel 会话
+  debug_ui:   # ext.banguLite.* 进程内自动化与窗口缩放器

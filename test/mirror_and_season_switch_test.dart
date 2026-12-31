@@ -70,7 +70,7 @@ Response<dynamic> buildPageResponse(int offset, int total, int count) {
 
 void main() {
   group('bangumiTimeRangeSearch', () {
-    test('reuses page 0 without redundant probe and bounds concurrency', () async {
+    test('reuses page 0 without redundant probe and bounds concurrency', tags: ['index', 'network'], () async {
       final List<int> requestedOffsets = [];
       int inFlight = 0;
       int maxInFlight = 0;
@@ -106,7 +106,7 @@ void main() {
       expect(results.last.id, 95);
     });
 
-    test('returns empty list immediately when total is 0 instead of hanging', () async {
+    test('returns empty list immediately when total is 0 instead of hanging', tags: ['index', 'network'], () async {
       final results = await bangumiTimeRangeSearch(
         airDateRange: const ['>=2099-07-01', '<2099-10-01'],
         pageFetcher: ({
@@ -120,7 +120,7 @@ void main() {
       expect(results, isEmpty);
     });
 
-    test('retries transient page error once and keeps successful pages', () async {
+    test('retries transient page error once and keeps successful pages', tags: ['index', 'network'], () async {
       final Map<int, int> attemptCounts = {};
 
       final results = await bangumiTimeRangeSearch(
@@ -153,7 +153,7 @@ void main() {
       expect(results.length, 45);
     });
 
-    test('CalendarModel uses multi-page timeout and passes cancelToken to switchCalendar', () async {
+    test('CalendarModel uses multi-page timeout and passes cancelToken to switchCalendar', tags: ['index', 'network'], () async {
       final calendarModel = CalendarModel();
       expect(
         calendarModel.resolveLoadTimeout(isSeasonSwitch: true),
@@ -188,7 +188,7 @@ void main() {
   });
 
   group('Anti-bot API HTML detection', () {
-    test('detects Anubis challenge HTML and produces actionable summary', () {
+    test('detects Anubis challenge HTML and produces actionable summary', tags: ['network', 'auth'], () {
       const anubisHtml =
         '<!doctype html><html lang="en"><head><title>Making sure you&#39;re not a bot!</title>'
         '<link rel="stylesheet" href="/.within.website/x/xess/xess.min.css"></head></html>';
@@ -214,7 +214,7 @@ void main() {
       BangumiHostConfig.applyConfig(isMirrorMode: false);
     });
 
-    test('parseWikiMirrors and applyConfig do not fall back to hardcoded bgm.lat', () {
+    test('parseWikiMirrors and applyConfig do not fall back to hardcoded bgm.lat', tags: ['network'], () {
       expect(BangumiMirrorOption.parseWikiMirrors(null), isEmpty);
       expect(BangumiMirrorOption.parseWikiMirrors({'mirrors': []}), isEmpty);
 
@@ -223,7 +223,7 @@ void main() {
       expect(BangumiHostConfig.apiBaseUrl, BangumiHostConfig.officialApiBaseUrl);
     });
 
-    testWidgets('NetworkConfigPage starts with empty mirror list until Future completes', (tester) async {
+    testWidgets('NetworkConfigPage starts with empty mirror list until Future completes', tags: ['network', 'settings'], (tester) async {
       final completer = Completer<List<BangumiMirrorOption>>();
       final indexModel = TestIndexModel();
 
@@ -273,7 +273,7 @@ void main() {
   });
 
   group('loadSearchData detail pre-injection compatibility', () {
-    test('loadSearchData preserves rating.count, type, alias, and air_weekday while keeping summary null', () {
+    test('loadSearchData preserves rating.count, type, alias, and air_weekday while keeping summary null', tags: ['index', 'subject'], () {
       final list = loadSearchData(
         {
           'data': [buildSearchSubjectJson(42, date: '2026-07-06')],
@@ -294,7 +294,7 @@ void main() {
       expect((details.ratingList['count'] as Map)['8'], 300);
     });
 
-    testWidgets('BangumiRankBox and BuildEps handle partial BangumiDetails without throwing', (tester) async {
+    testWidgets('BangumiRankBox and BuildEps handle partial BangumiDetails without throwing', tags: ['subject'], (tester) async {
       final partial = BangumiDetails()
         ..id = 99
         ..name = '测试番剧'

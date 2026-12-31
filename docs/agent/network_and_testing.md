@@ -29,21 +29,27 @@
    ```powershell
    flutter analyze
    ```
-2. **自动化测试**：
-   ```powershell
-   flutter test
-   ```
-   现有重点测试套件位于 `test/`：
-   - `test/core_refactor_test.dart`
-   - `test/index_layout_test.dart`
-   - `test/social_hub_layout_test.dart`
-   - `test/general_content_and_user_dialog_test.dart`
-   - `test/resilient_image_cache_test.dart`
+2. **分模块增量测试（日常改动优先）与全量回归**：
+   - 项目通过根目录 [dart_test.yaml](../../dart_test.yaml) 声明 8 个业务模块标签：`core` / `index` / `surf` / `subject` / `settings` / `network` / `auth` / `debug_ui`。
+   - **自动增量测试**（根据当前 `git status` 变更自动映射单模块或跨多模块，并**仅编译命中标签的测试文件**，不浪费时间编译无关文件）：
+     ```powershell
+     dart run tool/test_modules.dart
+     ```
+   - **手动指定单模块 / 跨多模块**：
+     ```powershell
+     dart run tool/test_modules.dart settings
+     dart run tool/test_modules.dart settings network auth
+     # 或原生 flutter test 标签表达式：
+     flutter test -t "settings || network"
+     ```
+   - 修改共享底层文件（如 `lib/main.dart`、`app_surface_palette.dart`、`const.dart`、`index_model.dart`、`lib/hive/`）时，脚本会自动升级为全量 `flutter test`；合并或发布前亦可执行全量 `flutter test`。
+   - 新增测试文件时，单模块文件请在文件顶部声明 `@Tags(['<module>']) library;`；跨模块混合文件请在各 `test(..., tags: ['<module>'], ...)` / `testWidgets(..., tags: ['<module>'], ...)` 上标注（注意 `flutter_test` 的 `group()` 不支持 `tags:` 参数），运行器会自动扫描发现，无需手工维护测试列表。
 3. **实时调试与热重载 / 热重启注意**：
    - **优先拉取运行期现场（Turn 0）**：若独立 VS Code MCP 在线且可直接读取 Debug Console / VM Service URI，优先直连其 `ws://...`（跳过 DTD）；若仅挂载 `flutter_dart-mcp-server`，先执行 `dtd(listDtdUris)` → 匹配 `banguLite` 工作区的最新 VS Code 实例 `dtd(connect)`，再调用 `get_runtime_errors` / `widget_inspector` / `vm_service`。
    - **进程内无感 UI 自动化（仅 `kDebugMode`，Windows / Android 通用）**：[lib/internal/debug_ui_automation.dart](../../lib/internal/debug_ui_automation.dart) 注册了以下 VM Service 扩展（先用 `vm_service(callMethod, method: "getVM")` 获取 `isolateId` 后调用），全部在 Flutter 进程内部注入事件，不抢焦点、不占物理鼠标：
      - `ext.banguLite.routes`：返回当前 `Navigator` 完整路由栈（`index` / `name` / `routeType` / `isCurrent`），1 秒定位重复入栈或弹窗状态。
      - `ext.banguLite.viewport`：返回逻辑视口宽高、`devicePixelRatio` 与安全区内边距。
+     - `ext.banguLite.setViewport`（仅 Windows Debug，无焦点无第三方依赖）：参数 `preset` 支持 `"portrait"`（Penpot 移动端 `390×844`）与 `"landscape"` / `"reset"`（保持或恢复默认桌面窗口尺寸），也支持自定义逻辑 `width` & `height`；自动等待布局稳定后返回最新 `viewport`。
      - `ext.banguLite.findTargets`（参数：`query?`、`limit?`）：返回当前路由栈 + 视口 + 经 `hitTestInView` 过滤后的可见可点目标（覆盖 `text`/BBCode 局部 `TextSpan`、`tooltip`、`semantics`、`toggle` 开关与值、`input` 输入框与焦点/hint，以及无文字纯交互组件如头像/菜单按钮的组件名与中心坐标）。
      - `ext.banguLite.tap`（参数：`x` & `y` 或 `query` & `index?`，可选 `holdMs` 默认 `40`，长按可传 `650`）：合成触控点击/长按。
      - `ext.banguLite.drag`（参数：`fromX`、`fromY`、`toX`、`toY`，可选 `steps`、`durationMs`）：合成滑动/列表滚动。

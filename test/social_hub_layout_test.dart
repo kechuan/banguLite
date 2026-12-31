@@ -1,3 +1,6 @@
+@Tags(['surf'])
+library;
+
 import 'dart:typed_data';
 
 import 'package:bangu_lite/catalogs/surf/bangumi_groups_page.dart';
