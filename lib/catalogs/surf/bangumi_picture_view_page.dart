@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:bangu_lite/internal/custom_toaster.dart';
+import 'package:bangu_lite/internal/platforms/ios_photos.dart';
 import 'package:bangu_lite/internal/services/image_storage_service.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
+import 'package:bangu_lite/widgets/dialogs/general_transition_dialog.dart';
 import 'package:bangu_lite/widgets/dialogs/initial_image_storage_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:ff_annotation_route_library/ff_annotation_route_library.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:photo_view/photo_view.dart';
 
 export 'package:bangu_lite/internal/services/image_storage_service.dart';
@@ -35,6 +40,51 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
     isSaving = true;
 
     try {
+      if (Platform.isIOS) {
+        final Uint8List? imageBytes = await getImageBytesFromImageProvider(
+          widget.imageProvider,
+        );
+        if (!mounted) return;
+
+        if (imageBytes == null) {
+          fadeToaster(
+            color: getCurrentThemeColor(context),
+            context: context,
+            message: "图片读取失败",
+          );
+          return;
+        }
+
+        final IosPhotoSaveResult result = await saveImageToIosPhotos(
+          imageBytes,
+          fileName: sanitizeImageFileName(widget.name),
+        );
+        if (!mounted) return;
+
+        if (result.saved) {
+          fadeToaster(
+            color: getCurrentThemeColor(context),
+            context: context,
+            message: "已保存图片至系统相册",
+          );
+        } else if (result.errorCode == 'permission_denied') {
+          showTransitionAlertDialog(
+            context,
+            title: "需要相册写入权限",
+            content: "保存图片需要访问系统相册的写入权限，是否前往系统设置开启？",
+            confirmText: "前往设置",
+            confirmAction: openIosAppSettings,
+          );
+        } else {
+          fadeToaster(
+            color: getCurrentThemeColor(context),
+            context: context,
+            message: result.message ?? "保存失败",
+          );
+        }
+        return;
+      }
+
       final String? storagePath = await getStoragePath(
         fallbackAction: () async {
           if (!mounted) return null;
@@ -97,6 +147,18 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
           ),
         ],
         backgroundColor: Colors.transparent,
+        systemOverlayStyle:
+          Theme.of(context).brightness == Brightness.dark ?
+          const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.light,
+            statusBarBrightness: Brightness.dark,
+          ) :
+          const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark,
+            statusBarBrightness: Brightness.light,
+          ),
       ),
       body: Listener(
         onPointerSignal: handleMouseScrollZoom,

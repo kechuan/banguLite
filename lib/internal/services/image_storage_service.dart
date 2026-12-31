@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:bangu_lite/internal/hive.dart';
+import 'package:bangu_lite/internal/platforms/ios_photos.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:docman/docman.dart';
 import 'package:flutter/material.dart';
@@ -105,11 +106,23 @@ Future<bool> saveImageFile({
   Uint8List? selectedDocFileData,
   String? name,
 }) async {
-  if (selectedDocFileData == null || targetWriteInPath == null || targetWriteInPath.isEmpty) {
+  if (selectedDocFileData == null) {
     return false;
   }
 
   final String resultName = sanitizeImageFileName(name);
+
+  if (Platform.isIOS) {
+    final IosPhotoSaveResult result = await saveImageToIosPhotos(
+      selectedDocFileData,
+      fileName: resultName,
+    );
+    return result.saved;
+  }
+
+  if (targetWriteInPath == null || targetWriteInPath.isEmpty) {
+    return false;
+  }
 
   try {
     if (Platform.isAndroid) {

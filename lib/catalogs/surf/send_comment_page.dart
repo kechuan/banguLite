@@ -183,14 +183,17 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
     }
   }
 
+  bool get canPopDirectly =>
+    (
+      titleEditingController.text.isEmpty &&
+      contentEditingController.text.isEmpty
+    ) ||
+    (titleEditingController.text, contentEditingController.text) == widget.preservationContent;
+
   void popInterceptionCallback() {
     if (!mounted) return;
 
-    final bool isUnchangedOrEmpty =
-      (titleEditingController.text.isEmpty && contentEditingController.text.isEmpty) ||
-      (titleEditingController.text, contentEditingController.text) == widget.preservationContent;
-
-    if (isUnchangedOrEmpty) {
+    if (canPopDirectly) {
       Navigator.of(context).pop();
       return;
     }
@@ -221,14 +224,23 @@ class _SendCommentPageState extends LifecycleState<SendCommentPage> {
   Widget build(BuildContext context) {
     final accountModel = context.read<AccountModel>();
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          popInterceptionCallback();
-        });
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        titleEditingController,
+        contentEditingController,
+      ]),
+      builder: (_, child) {
+        return PopScope(
+          canPop: canPopDirectly,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              popInterceptionCallback();
+            });
+          },
+          child: child!,
+        );
       },
       child: Scaffold(
         appBar: AppBar(

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:bangu_lite/catalogs/about_page.dart';
 import 'package:bangu_lite/catalogs/network_config_page.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
@@ -173,7 +175,7 @@ class const SettingsGeneralContent({
           isLandscape: isLandscape,
           children: [
             CommentImageLoadModeTile(isLandscape: isLandscape),
-            const ImageStorageManageTile(),
+            if (!Platform.isIOS) const ImageStorageManageTile(),
             ClearCacheTile(isLandscape: isLandscape),
             UpdateAlertToggleTile(isLandscape: isLandscape),
             if (kDebugMode) const TestTile(),

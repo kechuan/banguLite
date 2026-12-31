@@ -6,8 +6,8 @@ import 'package:bangu_lite/internal/bangumi_define/logined_user_action_const.dar
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
-import 'package:bangu_lite/internal/utils/judge.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:flutter/material.dart';
@@ -71,7 +71,9 @@ class StickerSelectOverlay({
   ) {
     return currentEntry ??= OverlayEntry(
 
-      builder: (_) {
+      builder: (overlayContext) {
+
+        final palette = AppSurfacePalette.of(overlayContext);
 
         debugPrint("overlay rebuild");
 
@@ -121,17 +123,17 @@ class StickerSelectOverlay({
                     //offset: Offset(-250,),
                     //offset:buttonLayerLink!.leaderSize!.topLeft( Offset.zero),
                     link: buttonLayerLink!,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Material(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: judgeDarknessMode(context) ? Colors.white : Colors.transparent,
-                            ),
-                            borderRadius: BorderRadius.circular(16)
-
-                          ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: palette.surface,
+                        border: Border.all(color: palette.border),
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: palette.sectionShadow,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Material(
+                          color: Colors.transparent,
                           child: Column(
                             spacing: 6,
                             children: [
@@ -153,6 +155,7 @@ class StickerSelectOverlay({
 
                               Expanded(
                                 child: GridView(
+                                  padding: PaddingH6,
                                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                                     crossAxisCount: 4
                                   ),
@@ -209,8 +212,7 @@ class StickerSelectOverlay({
 
                             ],
                           ),
-                        )
-
+                        ),
                       ),
                     ),
                   ),

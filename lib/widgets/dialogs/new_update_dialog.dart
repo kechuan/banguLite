@@ -49,6 +49,8 @@ class NewUpdateDialog extends StatelessWidget {
               ],
             ),
 
+            Platform.isIOS ?
+            const ScalableText("iOS 端点击下载将跳转浏览器获取安装包（长按可复制链接）") :
             const ScalableText("即将使用gh-proxy镜像源进行下载"),
 
             ValueListenableBuilder(
@@ -160,22 +162,32 @@ class NewUpdateDialog extends StatelessWidget {
                     trailing: IconButton(
 
                       onPressed: () {
+                        final asset = latestRelease.assets![index];
+
+                        if (Platform.isIOS) {
+                          final String targetUrl =
+                            (asset.browserDownloadUrl?.isNotEmpty == true) ?
+                            APPInformationRepository.toGithubMirrorUrl(asset.browserDownloadUrl!) :
+                            APPInformationRepository.link;
+                          launchUrlString(targetUrl, mode: LaunchMode.externalApplication);
+                          return;
+                        }
 
                         if (UpdateClient.updateClient.speedTimer != null) {
                           fadeToaster(color: getCurrentThemeColor(context), context: context, message: "已存在进行中的任务");
                           //初次安装授权取消后的处理
                           if (Platform.isAndroid) {
-                            installApk(File("${MyHive.downloadDir!.path}${Platform.pathSeparator}${latestRelease.assets![index].name}"));
+                            installApk(File("${MyHive.downloadDir!.path}${Platform.pathSeparator}${asset.name}"));
                           }
                           return;
                         }
 
-                        fadeToaster(color: getCurrentThemeColor(context), context: context, message: "开始下载 ${latestRelease.assets![index].name}");
+                        fadeToaster(color: getCurrentThemeColor(context), context: context, message: "开始下载 ${asset.name}");
 
-                        UpdateClient.getInstance().totalSize = latestRelease.assets![index].size ?? 0;
+                        UpdateClient.getInstance().totalSize = asset.size ?? 0;
                         downloadApplication(
                           context,
-                          latestRelease.assets![index].browserDownloadUrl,
+                          asset.browserDownloadUrl,
                           updateClient.progressNotifier
                         );
                       },
@@ -251,7 +263,15 @@ class NewUpdateDialog extends StatelessWidget {
 
     //hash when..
     if (fileExist) {
-      installApk(downloadedFile, fallback: invokeDialog);
+      if (Platform.isAndroid) {
+        installApk(downloadedFile, fallback: invokeDialog);
+      }
+
+      else if (!Platform.isIOS && MyHive.downloadDir?.uri != null) {
+        if (await canLaunchUrl(MyHive.downloadDir!.uri)) {
+          launchUrl(MyHive.downloadDir!.uri);
+        }
+      }
     }
 
     else {
@@ -348,7 +368,8 @@ void cleanInstalledPackageCache(String? tagName) {
   final List<String> detecedFileList = [
     'banguLite-$tagName-arm64-v8a.apk',
     'banguLite-$tagName-armeabi-v7a.apk',
-    'banguLite-$tagName-windows-x64.rar'
+    'banguLite-$tagName-windows-x64.rar',
+    'banguLite-$tagName-ios-unsigned.ipa',
   ];
 
   MyHive.downloadDir?.let((it) {

@@ -264,7 +264,10 @@ void appLoginMethodListener(BuildContext context, String link) {
 
   debugPrint("detected BangumiLogin: $link");
 
-  if (link.startsWith(APPInformationRepository.bangumiOAuthCallbackUri.scheme)) {
+  final String expectedScheme = APPInformationRepository.bangumiOAuthCallbackUri.scheme.toLowerCase();
+  final String? actualScheme = Uri.tryParse(link)?.scheme.toLowerCase();
+
+  if (actualScheme == expectedScheme || link.toLowerCase().startsWith('$expectedScheme://')) {
     final code = Uri.tryParse(link)?.queryParameters["code"] ?? link.split("code=").last;
     accountModel.getAccessToken(
       code,
