@@ -4,7 +4,6 @@ import 'package:bangu_lite/bangu_lite_routes.dart';
 import 'package:bangu_lite/catalogs/test_page.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
 import 'package:bangu_lite/internal/hive.dart';
-import 'package:bangu_lite/internal/platforms/ios_photos.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
@@ -36,14 +35,14 @@ class SettingsPage extends StatelessWidget {
       ThemeModeTile(),
     ];
 
-    const List<Widget> behaviourConfigList = [
-      CommentImageLoadModeTile(),
-      ImageStorageManageTile(),
-      ClearCacheTile(),
-      NetWorkConfigTile(),
-      UpdateAlertToggleTile(),
-      AboutTile(),
-      if(kDebugMode) TestTile()
+    final List<Widget> behaviourConfigList = [
+      const CommentImageLoadModeTile(),
+      if (!Platform.isIOS) const ImageStorageManageTile(),
+      const ClearCacheTile(),
+      const NetWorkConfigTile(),
+      const UpdateAlertToggleTile(),
+      const AboutTile(),
+      if (kDebugMode) const TestTile(),
     ];
 
     return Scaffold(
@@ -760,10 +759,6 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                       });
                     }
 
-                    else if (Platform.isIOS) {
-                      openIosAppSettings();
-                    }
-
                     else {
                       final dirPath = MyHive.downloadImageDir?.path;
                       if (dirPath != null) {
@@ -776,11 +771,7 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                     }
 
                   }, 
-                  child: ScalableText(
-                    Platform.isAndroid ?
-                    "设置" :
-                    (Platform.isIOS ? "系统设置" : "打开目录")
-                  )
+                  child: ScalableText(Platform.isAndroid ? "设置" : "打开目录")
                 ),
 
               ],
@@ -821,11 +812,7 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
                         }
                       }
 
-                      return ScalableText(
-                        Platform.isIOS ?
-                        "存储位置: $resultText" :
-                        "存储目录: $resultText"
-                      );
+                      return ScalableText("存储目录: $resultText");
                     }
                   );
                 }
@@ -850,10 +837,6 @@ class _ImageStorageManageTileState extends State<ImageStorageManageTile> {
 
       androidPermissionsList.sort((a, b) => b.time.compareTo(a.time));
       resultPath = androidPermissionsList.first.uri;
-    }
-
-    else if (Platform.isIOS) {
-      resultPath = "系统相册（照片）";
     }
 
     else {

@@ -17,6 +17,7 @@ import 'package:bangu_lite/models/providers/timeline_flow_model.dart';
 import 'package:bangu_lite/models/providers/user_model.dart';
 import 'package:bangu_lite/models/providers/webview_model.dart';
 import 'package:bangu_lite/routes/bangu_lite_route.dart';
+import 'package:bangu_lite/routes/ios_swipe_back_route.dart';
 import 'package:bangu_lite/widgets/fragments/request_snack_bar.dart';
 import 'package:ff_annotation_route_library/ff_annotation_route_library.dart';
 import 'package:flutter/foundation.dart';
@@ -169,10 +170,7 @@ class MainApp extends StatelessWidget {
                 initialRouteName;
 
               return [
-                onGenerateRoute(
-                  settings: RouteSettings(name: resolvedInitialRoute),
-                  getRouteSettings: getRouteSettings,
-                ),
+                buildPlatformAppRoute(RouteSettings(name: resolvedInitialRoute)),
               ];
             },
             navigatorObservers: [
@@ -189,10 +187,7 @@ class MainApp extends StatelessWidget {
                 return null;
               }
 
-              return onGenerateRoute(
-                settings: settings,
-                getRouteSettings: getRouteSettings,
-              );
+              return buildPlatformAppRoute(settings);
             }
 
           );
@@ -201,7 +196,28 @@ class MainApp extends StatelessWidget {
       ),
     );
   }
+}
 
+Route<dynamic> buildPlatformAppRoute(RouteSettings settings) {
+  if (Platform.isIOS) {
+    final FFRouteSettings routeSettings = getRouteSettings(
+      name: settings.name ?? Routes.index,
+      arguments: settings.arguments as Map<String, dynamic>?,
+    );
 
+    final bool enableFullScreenBack =
+      routeSettings.name != Routes.photoView &&
+      routeSettings.name != Routes.webview;
 
+    return IosSwipeBackPageRoute<dynamic>(
+      settings: routeSettings,
+      enableFullScreenBackGesture: enableFullScreenBack,
+      builder: (_) => routeSettings.builder(),
+    );
+  }
+
+  return onGenerateRoute(
+    settings: settings,
+    getRouteSettings: getRouteSettings,
+  );
 }

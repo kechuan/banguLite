@@ -7,6 +7,8 @@ import 'package:bangu_lite/internal/platforms/register_windows_applink.dart';
 import 'package:bangu_lite/internal/request_client.dart';
 import 'package:bangu_lite/internal/utils/const.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
+import 'package:bangu_lite/routes/ios_swipe_back_route.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -136,6 +138,157 @@ void main() {
       const assetName = 'banguLite-1.0.0-ios-unsigned.ipa';
       expect(assetName.contains(AbiType.ios.name), isTrue);
       expect(AbiType.ios.abiName, 'iOS');
+    });
+  });
+
+  group('IosSwipeBackPageRoute on iPad & iPhone', () {
+    Future<void> pumpRouteHost(
+      WidgetTester tester, {
+      required Size viewportSize,
+      required Widget detailPage,
+      bool enableFullScreenBackGesture = true,
+    }) async {
+      tester.view.physicalSize = viewportSize;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      IosSwipeBackPageRoute<void>(
+                        enableFullScreenBackGesture: enableFullScreenBackGesture,
+                        builder: (_) => detailPage,
+                      ),
+                    );
+                  },
+                  child: const Text('OpenDetail'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('OpenDetail'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('pops route on iPad mid-screen rightward swipe without reaching left bezel', (tester) async {
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(1024, 1366),
+        detailPage: const Scaffold(body: Center(child: Text('DetailScreen'))),
+      );
+
+      expect(find.text('DetailScreen'), findsOneWidget);
+
+      // Start right in the middle of a 1024pt iPad screen and swipe right 280pt
+      await tester.dragFrom(const Offset(420, 600), const Offset(280, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('DetailScreen'), findsNothing);
+      expect(find.text('OpenDetail'), findsOneWidget);
+    });
+
+    testWidgets('pops route from wide 64pt iPad left edge even over PageView', (tester) async {
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(1024, 1366),
+        detailPage: Scaffold(
+          body: PageView(
+            children: const [
+              Center(child: Text('TabPage0')),
+              Center(child: Text('TabPage1')),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('TabPage0'), findsOneWidget);
+
+      // Start at x=50 (well outside Flutter's default 20pt edge, inside our 64pt iPad edge)
+      await tester.dragFrom(const Offset(50, 600), const Offset(280, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('TabPage0'), findsNothing);
+      expect(find.text('OpenDetail'), findsOneWidget);
+    });
+
+    testWidgets('preserves inner horizontal scroll and rejects leftward swipe', (tester) async {
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(1024, 1366),
+        detailPage: Scaffold(
+          body: ListView.builder(
+            controller: scrollController,
+            scrollDirection: Axis.horizontal,
+            itemCount: 20,
+            itemBuilder: (_, index) => SizedBox(
+              width: 200,
+              child: Center(child: Text('Item $index')),
+            ),
+          ),
+        ),
+      );
+
+      // Swipe left inside horizontal list -> scrolls list, never pops
+      await tester.dragFrom(const Offset(600, 600), const Offset(-260, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('OpenDetail'), findsNothing);
+      final double offsetAfterLeftSwipe = scrollController.offset;
+      expect(offsetAfterLeftSwipe, greaterThan(100));
+
+      // Swipe right inside scrolled horizontal list -> child wins and scrolls back instead of popping
+      await tester.dragFrom(const Offset(600, 600), const Offset(150, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('OpenDetail'), findsNothing);
+      expect(scrollController.offset, lessThan(offsetAfterLeftSwipe));
+    });
+
+    testWidgets('respects PopScope(canPop: false) and does not pop', (tester) async {
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(1024, 1366),
+        detailPage: const PopScope(
+          canPop: false,
+          child: Scaffold(body: Center(child: Text('LockedDraft'))),
+        ),
+      );
+
+      await tester.dragFrom(const Offset(400, 600), const Offset(300, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('LockedDraft'), findsOneWidget);
+    });
+
+    testWidgets('edge-only mode ignores mid-screen swipe (PhotoView/WebView) but pops from 64pt edge', (tester) async {
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(1024, 1366),
+        enableFullScreenBackGesture: false,
+        detailPage: const Scaffold(body: Center(child: Text('PhotoCanvas'))),
+      );
+
+      // Mid-screen rightward drag must NOT pop (preserves image panning)
+      await tester.dragFrom(const Offset(450, 600), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('PhotoCanvas'), findsOneWidget);
+
+      // Wide 64pt left-edge drag DOES pop cleanly
+      await tester.dragFrom(const Offset(48, 600), const Offset(280, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('PhotoCanvas'), findsNothing);
+      expect(find.text('OpenDetail'), findsOneWidget);
     });
   });
 }

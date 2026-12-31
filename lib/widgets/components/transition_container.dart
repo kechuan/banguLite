@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:animations/animations.dart';
+import 'package:bangu_lite/routes/ios_swipe_back_route.dart';
 import 'package:flutter/material.dart';
 
 class const TransitionContainer({
@@ -14,6 +17,24 @@ class const TransitionContainer({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    if (Platform.isIOS) {
+      return Material(
+        color: closedColor ?? Colors.transparent,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: builder(
+          context,
+          () {
+            Navigator.of(context).push<void>(
+              IosSwipeBackPageRoute<void>(
+                builder: (_) => next,
+              ),
+            );
+          },
+        ),
+      );
+    }
+
     final theme = Theme.of(context);
     return OpenContainer(
       closedColor:

@@ -7,6 +7,7 @@ import 'package:bangu_lite/internal/hive.dart';
 import 'package:bangu_lite/internal/platforms/ios_photos.dart';
 import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
+import 'package:bangu_lite/widgets/dialogs/general_transition_dialog.dart';
 import 'package:bangu_lite/widgets/dialogs/initial_image_storage_dialog.dart';
 import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
 import 'package:docman/docman.dart';
@@ -48,7 +49,7 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
 
               final Uint8List? imageBytes = await getImageBytesFromImageProvider(widget.imageProvider);
 
-              if (!mounted) return;
+              if (!context.mounted) return;
 
               if (Platform.isIOS) {
                 if (imageBytes == null) {
@@ -61,13 +62,25 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
                   fileName: buildSavedImageFileName(widget.name),
                 );
 
-                if (!mounted) return;
+                if (!context.mounted) return;
 
-                invokeToaster(
-                  message: result.saved ?
-                  "已保存图片至系统相册" :
-                  (result.message ?? "保存失败"),
-                );
+                if (result.saved) {
+                  invokeToaster(message: "已保存图片至系统相册");
+                }
+
+                else if (result.errorCode == 'permission_denied') {
+                  showTransitionAlertDialog(
+                    context,
+                    title: "需要相册写入权限",
+                    content: "保存图片需要访问系统相册的写入权限，是否前往系统设置开启？",
+                    confirmText: "前往设置",
+                    confirmAction: openIosAppSettings,
+                  );
+                }
+
+                else {
+                  invokeToaster(message: result.message ?? "保存失败");
+                }
                 return;
               }
 
@@ -78,7 +91,7 @@ class _BangumiPictureViewPageState extends State<BangumiPictureViewPage> {
                 name: widget.name
               );
 
-              if (!mounted) return;
+              if (!context.mounted) return;
 
               result ?
               invokeToaster(message: "已保存内容至目录中") :
