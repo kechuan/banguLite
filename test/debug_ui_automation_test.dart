@@ -1,4 +1,8 @@
+@Tags(['debug_ui'])
+library;
+
 import 'package:bangu_lite/internal/debug_ui_automation.dart';
+import 'package:bangu_lite/internal/platforms/debug_window_resizer.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -233,5 +237,34 @@ void main() {
     await tester.pump();
 
     expect(controller.offset, greaterThan(150));
+  });
+
+  test('DebugUiAutomation.parseViewportRequest resolves portrait, landscape, and custom sizes', () {
+    final portrait = DebugUiAutomation.parseViewportRequest({'preset': 'portrait'});
+    expect(portrait, isNotNull);
+    expect(portrait!.isReset, isFalse);
+    expect(portrait.mode, 'portrait');
+    expect(portrait.width, kDebugPortraitViewportSize.width);
+    expect(portrait.height, kDebugPortraitViewportSize.height);
+
+    final landscape = DebugUiAutomation.parseViewportRequest({'preset': 'landscape'});
+    expect(landscape, isNotNull);
+    expect(landscape!.isReset, isTrue);
+    expect(landscape.mode, 'landscape');
+    expect(landscape.width, isNull);
+    expect(landscape.height, isNull);
+
+    final reset = DebugUiAutomation.parseViewportRequest({'preset': 'reset'});
+    expect(reset?.isReset, isTrue);
+
+    final custom = DebugUiAutomation.parseViewportRequest({'width': '360', 'height': '800'});
+    expect(custom, isNotNull);
+    expect(custom!.isReset, isFalse);
+    expect(custom.mode, 'custom');
+    expect(custom.width, 360.0);
+    expect(custom.height, 800.0);
+
+    expect(DebugUiAutomation.parseViewportRequest({}), isNull);
+    expect(DebugUiAutomation.parseViewportRequest({'preset': 'invalid'}), isNull);
   });
 }

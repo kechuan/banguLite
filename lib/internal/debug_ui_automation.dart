@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:io';
 
+import 'package:bangu_lite/internal/platforms/debug_window_resizer.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -133,6 +135,56 @@ class DebugUiAutomation {
 
     developer.registerExtension('ext.banguLite.viewport', (_, _) async {
       return developer.ServiceExtensionResponse.result(jsonEncode(readViewportInfo()));
+    });
+
+    developer.registerExtension('ext.banguLite.setViewport', (_, params) async {
+      if (!Platform.isWindows) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          'ext.banguLite.setViewport is currently supported on Windows debug builds only.',
+        );
+      }
+
+      final ({bool isReset, double? width, double? height, String mode})? parsed =
+        parseViewportRequest(params);
+
+      if (parsed == null) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          'Provide preset=("portrait"|"landscape"|"default"|"reset") or numeric width & height.',
+        );
+      }
+
+      final FlutterView? view = resolveActiveView();
+      final double dpr = (view != null && view.devicePixelRatio > 0) ? view.devicePixelRatio : 1.0;
+
+      final bool ok =
+        parsed.isReset ?
+        DebugWindowResizer.restoreDefaultLandscape(devicePixelRatio: dpr) :
+        DebugWindowResizer.setClientLogicalSize(
+          logicalWidth: parsed.width!,
+          logicalHeight: parsed.height!,
+          devicePixelRatio: dpr,
+        );
+
+      if (!ok) {
+        return developer.ServiceExtensionResponse.error(
+          developer.ServiceExtensionResponse.invalidParams,
+          'Failed to resize Windows Flutter debug window.',
+        );
+      }
+
+      await waitForViewportSettle();
+
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({
+          'ok': true,
+          'mode': parsed.mode,
+          'requestedWidth': ?parsed.width,
+          'requestedHeight': ?parsed.height,
+          'viewport': readViewportInfo(),
+        }),
+      );
     });
 
     developer.registerExtension('ext.banguLite.routes', (_, _) async {
@@ -288,6 +340,56 @@ class DebugUiAutomation {
   static FlutterView? resolveActiveView() {
     final dispatcher = WidgetsBinding.instance.platformDispatcher;
     return dispatcher.implicitView ?? (dispatcher.views.isNotEmpty ? dispatcher.views.first : null);
+  }
+
+  /// 解析 `ext.banguLite.setViewport` 参数：
+  /// - `preset=portrait` → Penpot 移动端尺寸（390×844）
+  /// - `preset=landscape|default|reset` → 保持/恢复默认桌面横屏尺寸
+  /// - `width` & `height` → 自定义逻辑尺寸
+  static ({bool isReset, double? width, double? height, String mode})? parseViewportRequest(
+    Map<String, String> params,
+  ) {
+    final String preset = (params['preset'] ?? '').trim().toLowerCase();
+    final double? customWidth = double.tryParse(params['width'] ?? '');
+    final double? customHeight = double.tryParse(params['height'] ?? '');
+
+    if (customWidth != null && customHeight != null) {
+      return (
+        isReset: false,
+        width: customWidth.clamp(240.0, 3840.0).toDouble(),
+        height: customHeight.clamp(320.0, 2160.0).toDouble(),
+        mode: 'custom',
+      );
+    }
+
+    switch (preset) {
+      case 'portrait':
+      case 'mobile':
+        return (
+          isReset: false,
+          width: kDebugPortraitViewportSize.width,
+          height: kDebugPortraitViewportSize.height,
+          mode: 'portrait',
+        );
+      case 'landscape':
+      case 'desktop':
+      case 'default':
+      case 'reset':
+        return (
+          isReset: true,
+          width: null,
+          height: null,
+          mode: 'landscape',
+        );
+      default:
+        return null;
+    }
+  }
+
+  static Future<void> waitForViewportSettle() async {
+    await WidgetsBinding.instance.endOfFrame;
+    await Future<void>.delayed(const Duration(milliseconds: 90));
+    await WidgetsBinding.instance.endOfFrame;
   }
 
   static Map<String, dynamic> readViewportInfo() {
