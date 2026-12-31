@@ -212,8 +212,10 @@ void main() {
       tags: ['core'],
       (tester) async {
         late double iphoneEdgeWidth;
+        late double iphoneEndEdgeWidth;
         late double iphoneContentZoneWidth;
         late double ipadEdgeWidth;
+        late double ipadEndEdgeWidth;
         late double ipadContentZoneWidth;
 
         tester.view.physicalSize = const Size(390, 844);
@@ -225,6 +227,7 @@ void main() {
             home: Builder(
               builder: (context) {
                 iphoneEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+                iphoneEndEdgeWidth = resolveIosSwipeBackEndEdgeWidth(context);
                 iphoneContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
                 return const SizedBox.shrink();
               },
@@ -233,6 +236,7 @@ void main() {
         );
 
         expect(iphoneEdgeWidth, 30.0);
+        expect(iphoneEndEdgeWidth, 30.0);
         expect(iphoneContentZoneWidth, closeTo(136.5, 0.01));
 
         tester.view.physicalSize = const Size(1024, 1366);
@@ -241,6 +245,7 @@ void main() {
             home: Builder(
               builder: (context) {
                 ipadEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+                ipadEndEdgeWidth = resolveIosSwipeBackEndEdgeWidth(context);
                 ipadContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
                 return const SizedBox.shrink();
               },
@@ -249,6 +254,7 @@ void main() {
         );
 
         expect(ipadEdgeWidth, 48.0);
+        expect(ipadEndEdgeWidth, 48.0);
         expect(ipadContentZoneWidth, 240.0);
       },
     );
@@ -364,7 +370,7 @@ void main() {
     });
 
     testWidgets(
-      'edge-only mode ignores content-zone swipe (PhotoView/WebView) but pops from 48pt edge',
+      'edge-only mode ignores content-zone swipe (PhotoView/WebView) but pops from left or right edge',
       tags: ['core'],
       (tester) async {
       await pumpRouteHost(
@@ -384,6 +390,88 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('PhotoCanvas'), findsNothing);
       expect(find.text('OpenDetail'), findsOneWidget);
+
+      // Re-open and verify 48pt right-edge leftward drag ALSO pops cleanly
+      await tester.tap(find.text('OpenDetail'));
+      await tester.pumpAndSettle();
+      expect(find.text('PhotoCanvas'), findsOneWidget);
+
+      await tester.dragFrom(const Offset(1000, 600), const Offset(-280, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('PhotoCanvas'), findsNothing);
+      expect(find.text('OpenDetail'), findsOneWidget);
+    });
+
+    testWidgets(
+      'pops route on right-edge leftward swipe on iPhone while preserving right-edge taps and vertical scroll',
+      tags: ['core'],
+      (tester) async {
+      int trailingTapCount = 0;
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(390, 844),
+        detailPage: Scaffold(
+          appBar: AppBar(
+            actions: [
+              IconButton(
+                key: const ValueKey('trailingAction'),
+                onPressed: () => trailingTapCount += 1,
+                icon: const Icon(Icons.more_vert),
+              ),
+            ],
+          ),
+          body: ListView.builder(
+            controller: scrollController,
+            itemCount: 40,
+            itemBuilder: (_, index) => SizedBox(
+              height: 60,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Text('Row $index'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Tapping a button overlapping the right edge still works normally
+      await tester.tap(find.byKey(const ValueKey('trailingAction')));
+      await tester.pumpAndSettle();
+      expect(trailingTapCount, 1);
+      expect(find.text('Row 0'), findsOneWidget);
+
+      // Vertical scroll near the right edge scrolls the list without popping
+      await tester.dragFrom(const Offset(378, 500), const Offset(0, -240));
+      await tester.pumpAndSettle();
+      expect(scrollController.offset, greaterThan(100));
+      expect(find.text('OpenDetail'), findsNothing);
+
+      // Right-edge leftward swipe (x=378 within 30pt of 390pt edge) pops smoothly
+      await tester.dragFrom(const Offset(378, 500), const Offset(-220, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('OpenDetail'), findsOneWidget);
+    });
+
+    testWidgets(
+      'right-edge leftward swipe respects PopScope(canPop: false)',
+      tags: ['core'],
+      (tester) async {
+      await pumpRouteHost(
+        tester,
+        viewportSize: const Size(390, 844),
+        detailPage: const PopScope(
+          canPop: false,
+          child: Scaffold(body: Center(child: Text('LockedDraftRight'))),
+        ),
+      );
+
+      await tester.dragFrom(const Offset(378, 500), const Offset(-220, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.text('LockedDraftRight'), findsOneWidget);
     });
   });
 }

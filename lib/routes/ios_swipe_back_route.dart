@@ -4,8 +4,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 
 /// iOS / iPadOS 侧滑返回路由：
-/// - 左侧边缘保留适度加宽的强触发区（iPad 48pt / iPhone 30pt），避开 iPadOS 系统边缘手势并可穿透内部横向滚动组件；
-/// - 常规页面在屏幕左侧舒适区（iPad 最宽 240pt / iPhone 约左 1/3）内支持向右滑动返回（落在横向滚动组件内时自动让位），右侧区域不误触；
+/// - 左侧边缘保留强触发区（iPad 48pt / iPhone 30pt），向右滑返回，避开 iPadOS 系统边缘手势并可穿透内部横向滚动组件；
+/// - 右侧边缘同步提供安卓式强触发区（iPad 48pt / iPhone 30pt），向左滑返回，单手握持也可顺手触发；
+/// - 常规页面在屏幕左侧舒适区（iPad 最宽 240pt / iPhone 约左 1/3）内支持向右滑动返回（落在横向滚动组件内时自动让位），中间/右侧内容区不误触；
 /// - 针对 iPad 宽屏使用合理的物理距离与速度阈值，避免必须拖过半个大屏才能触发返回。
 class IosSwipeBackPageRoute<T>({
   required super.builder,
@@ -55,7 +56,7 @@ class IosSwipeBackPageRoute<T>({
   }
 }
 
-/// 计算 iOS / iPadOS 左侧边缘强触发宽度（iPad 48pt，iPhone 30pt，且不小于安全区起始边距）。
+/// 计算 iOS / iPadOS 起始边缘（LTR 左侧）强触发宽度（iPad 48pt，iPhone 30pt，且不小于安全区起始边距）。
 double resolveIosSwipeBackEdgeWidth(BuildContext context) {
   final double paddingStart = switch (Directionality.of(context)) {
     TextDirection.rtl => MediaQuery.paddingOf(context).right,
@@ -64,6 +65,17 @@ double resolveIosSwipeBackEdgeWidth(BuildContext context) {
   final bool isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
   final double baseEdgeWidth = isTablet ? 48.0 : 30.0;
   return max(paddingStart, baseEdgeWidth);
+}
+
+/// 计算 iOS / iPadOS 结束边缘（LTR 右侧）强触发宽度（iPad 48pt，iPhone 30pt，且不小于安全区结束边距）。
+double resolveIosSwipeBackEndEdgeWidth(BuildContext context) {
+  final double paddingEnd = switch (Directionality.of(context)) {
+    TextDirection.rtl => MediaQuery.paddingOf(context).left,
+    TextDirection.ltr => MediaQuery.paddingOf(context).right,
+  };
+  final bool isTablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+  final double baseEdgeWidth = isTablet ? 48.0 : 30.0;
+  return max(paddingEnd, baseEdgeWidth);
 }
 
 /// 计算常规页面左侧内容区允许右滑返回的最大宽度（iPad 最宽 240pt，iPhone 最宽 144pt），
@@ -79,11 +91,11 @@ double resolveIosSwipeBackContentZoneWidth(BuildContext context) {
   return max(edgeWidth, zoneWidth);
 }
 
-/// 仅响应正向返回方向（LTR 向右 / RTL 向左）的水平手势识别器；
-/// 若手势反向移动或以纵向滚动为主，在竞技场未胜出前立刻主动拒绝，避免干扰列表滚动与左侧切页。
+/// 仅响应指定返回方向（`isLeftward == false` 向右 / `isLeftward == true` 向左）的水平手势识别器；
+/// 若手势反向移动或以纵向滚动为主，在竞技场未胜出前立刻主动拒绝，避免干扰列表滚动与点击操作。
 class IosBackDragGestureRecognizer({
   super.debugOwner,
-  required final bool isRtl,
+  required final bool isLeftward,
   final bool Function(Offset globalPosition)? shouldAcceptPointer,
 }) extends HorizontalDragGestureRecognizer {
   final Map<int, Offset> initialPositions = <int, Offset>{};
@@ -132,7 +144,7 @@ class IosBackDragGestureRecognizer({
       if (start != null) {
         final double dx = event.position.dx - start.dx;
         final double dy = event.position.dy - start.dy;
-        final double directedDx = isRtl ? -dx : dx;
+        final double directedDx = isLeftward ? -dx : dx;
 
         if (
           directedDx < -4.0 ||
@@ -156,7 +168,7 @@ class IosBackDragGestureRecognizer({
     double? deviceTouchSlop,
   ) {
     final double slop = computeHitSlop(pointerDeviceKind, gestureSettings);
-    return isRtl ?
+    return isLeftward ?
       globalDistanceMoved < -slop :
       globalDistanceMoved > slop;
   }
@@ -177,27 +189,47 @@ class const IosSwipeBackGestureDetector<T>({
 class IosSwipeBackGestureDetectorState<T>
     extends State<IosSwipeBackGestureDetector<T>> {
   IosSwipeBackController<T>? backGestureController;
-  IosBackDragGestureRecognizer? edgeRecognizer;
+  IosBackDragGestureRecognizer? startEdgeRecognizer;
+  IosBackDragGestureRecognizer? endEdgeRecognizer;
 
   double currentEdgeWidth = 30.0;
+  double currentEndEdgeWidth = 30.0;
   double currentContentZoneWidth = 144.0;
   TextDirection currentDirection = TextDirection.ltr;
+  bool activeDragIsLeftward = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final TextDirection nextDirection = Directionality.of(context);
     currentEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+    currentEndEdgeWidth = resolveIosSwipeBackEndEdgeWidth(context);
     currentContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
 
-    if (edgeRecognizer == null || currentDirection != nextDirection) {
+    if (
+      startEdgeRecognizer == null ||
+      endEdgeRecognizer == null ||
+      currentDirection != nextDirection
+    ) {
       currentDirection = nextDirection;
-      edgeRecognizer?.dispose();
-      edgeRecognizer = IosBackDragGestureRecognizer(
+      final bool isRtl = currentDirection == TextDirection.rtl;
+
+      startEdgeRecognizer?.dispose();
+      startEdgeRecognizer = IosBackDragGestureRecognizer(
         debugOwner: this,
-        isRtl: currentDirection == TextDirection.rtl,
+        isLeftward: isRtl,
       )
-        ..onStart = handleDragStart
+        ..onStart = ((details) => handleDragStart(details, isLeftward: isRtl))
+        ..onUpdate = handleDragUpdate
+        ..onEnd = handleDragEnd
+        ..onCancel = handleDragCancel;
+
+      endEdgeRecognizer?.dispose();
+      endEdgeRecognizer = IosBackDragGestureRecognizer(
+        debugOwner: this,
+        isLeftward: !isRtl,
+      )
+        ..onStart = ((details) => handleDragStart(details, isLeftward: !isRtl))
         ..onUpdate = handleDragUpdate
         ..onEnd = handleDragEnd
         ..onCancel = handleDragCancel;
@@ -206,7 +238,8 @@ class IosSwipeBackGestureDetectorState<T>
 
   @override
   void dispose() {
-    edgeRecognizer?.dispose();
+    startEdgeRecognizer?.dispose();
+    endEdgeRecognizer?.dispose();
 
     if (backGestureController != null) {
       final controllerToStop = backGestureController;
@@ -241,16 +274,26 @@ class IosSwipeBackGestureDetectorState<T>
       startDistance <= currentContentZoneWidth;
   }
 
-  void handleEdgePointerDown(PointerDownEvent event) {
+  void handleStartEdgePointerDown(PointerDownEvent event) {
     if (widget.enabledCallback() && backGestureController == null) {
-      edgeRecognizer?.addPointer(event);
+      startEdgeRecognizer?.addPointer(event);
     }
   }
 
-  void handleDragStart(DragStartDetails details) {
+  void handleEndEdgePointerDown(PointerDownEvent event) {
+    if (widget.enabledCallback() && backGestureController == null) {
+      endEdgeRecognizer?.addPointer(event);
+    }
+  }
+
+  void handleDragStart(
+    DragStartDetails details, {
+    required bool isLeftward,
+  }) {
     if (!mounted || backGestureController != null || !widget.enabledCallback()) {
       return;
     }
+    activeDragIsLeftward = isLeftward;
     backGestureController = widget.onStartPopGesture();
   }
 
@@ -260,7 +303,7 @@ class IosSwipeBackGestureDetectorState<T>
     if (!mounted || controller == null || width <= 0) return;
 
     final double primaryDelta = details.primaryDelta ?? 0.0;
-    controller.dragUpdate(convertToLogical(primaryDelta / width));
+    controller.dragUpdate(convertToPopProgress(primaryDelta / width));
   }
 
   void handleDragEnd(DragEndDetails details) {
@@ -269,7 +312,9 @@ class IosSwipeBackGestureDetectorState<T>
     if (!mounted || controller == null) return;
 
     backGestureController = null;
-    final double velocityPx = convertToLogical(details.velocity.pixelsPerSecond.dx);
+    final double velocityPx = convertToPopProgress(
+      details.velocity.pixelsPerSecond.dx,
+    );
     controller.dragEnd(
       velocityPx: velocityPx,
       screenWidth: width > 0 ? width : 400.0,
@@ -285,17 +330,15 @@ class IosSwipeBackGestureDetectorState<T>
     controller.dragEnd(velocityPx: 0.0, screenWidth: width);
   }
 
-  double convertToLogical(double value) {
-    return switch (currentDirection) {
-      TextDirection.rtl => -value,
-      TextDirection.ltr => value,
-    };
+  double convertToPopProgress(double value) {
+    return activeDragIsLeftward ? -value : value;
   }
 
   @override
   Widget build(BuildContext context) {
     assert(debugCheckHasDirectionality(context));
     currentEdgeWidth = resolveIosSwipeBackEdgeWidth(context);
+    currentEndEdgeWidth = resolveIosSwipeBackEndEdgeWidth(context);
     currentContentZoneWidth = resolveIosSwipeBackContentZoneWidth(context);
     final bool isRtl = currentDirection == TextDirection.rtl;
 
@@ -309,12 +352,12 @@ class IosSwipeBackGestureDetectorState<T>
             GestureRecognizerFactoryWithHandlers<IosBackDragGestureRecognizer>(
               () => IosBackDragGestureRecognizer(
                 debugOwner: this,
-                isRtl: isRtl,
+                isLeftward: isRtl,
                 shouldAcceptPointer: allowFullScreenPointer,
               ),
               (IosBackDragGestureRecognizer instance) {
                 instance
-                  ..onStart = handleDragStart
+                  ..onStart = ((details) => handleDragStart(details, isLeftward: isRtl))
                   ..onUpdate = handleDragUpdate
                   ..onEnd = handleDragEnd
                   ..onCancel = handleDragCancel;
@@ -335,7 +378,17 @@ class IosSwipeBackGestureDetectorState<T>
           top: 0.0,
           bottom: 0.0,
           child: Listener(
-            onPointerDown: handleEdgePointerDown,
+            onPointerDown: handleStartEdgePointerDown,
+            behavior: HitTestBehavior.translucent,
+          ),
+        ),
+        PositionedDirectional(
+          end: 0.0,
+          width: currentEndEdgeWidth,
+          top: 0.0,
+          bottom: 0.0,
+          child: Listener(
+            onPointerDown: handleEndEdgePointerDown,
             behavior: HitTestBehavior.translucent,
           ),
         ),
