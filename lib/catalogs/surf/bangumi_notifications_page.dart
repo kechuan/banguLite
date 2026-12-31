@@ -1,122 +1,37 @@
-import 'package:bangu_lite/internal/bangumi_define/bangumi_social_hub.dart';
-import 'package:bangu_lite/internal/bangumi_define/content_status_const.dart';
-import 'package:bangu_lite/internal/custom_bbcode_tag.dart';
 import 'package:bangu_lite/internal/custom_toaster.dart';
 import 'package:bangu_lite/internal/event_bus.dart';
-import 'package:bangu_lite/internal/request_client.dart';
-import 'package:bangu_lite/internal/utils/convert.dart';
 import 'package:bangu_lite/internal/utils/get.dart';
 import 'package:bangu_lite/models/informations/surf/user_notification_details.dart';
 import 'package:bangu_lite/models/providers/account_model.dart';
-import 'package:bangu_lite/widgets/components/custom_bbcode_text.dart';
+import 'package:bangu_lite/widgets/components/app_surface_palette.dart';
+import 'package:bangu_lite/widgets/components/lite_page_header.dart';
+import 'package:bangu_lite/widgets/components/notifications_panels.dart';
 import 'package:bangu_lite/widgets/dialogs/general_transition_dialog.dart';
-import 'package:bangu_lite/widgets/fragments/bangumi_user_avatar.dart';
-import 'package:bangu_lite/widgets/fragments/refresh_indicator.dart';
-import 'package:bangu_lite/widgets/fragments/scalable_text.dart';
-import 'package:easy_refresh/easy_refresh.dart';
 import 'package:ff_annotation_route_library/ff_annotation_route_library.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-({String link, String content}) resolveNotificationTarget(UserNotification notification) {
-  final int sourceID = notification.sourceID ?? 0;
-  final String title = notification.contentTitle ?? '';
-  String referenceLink = "";
-  String referenceContent = "";
-
-  switch (notification.notificationType) {
-    case NotificationType.groupTopicReply:
-    case NotificationType.groupPostReply:
-    case NotificationType.groupTopicCall:
-      referenceLink = BangumiWebUrls.groupTopic(sourceID);
-
-    case NotificationType.indexCommentPost:
-    case NotificationType.indexCommentReply:
-      referenceLink = BangumiWebUrls.indexComment(sourceID);
-
-    case NotificationType.characterTopicReply:
-    case NotificationType.characterPostReply:
-    case NotificationType.characterTopicCall:
-      referenceLink = BangumiWebUrls.character(sourceID);
-
-    case NotificationType.subjectTopicReply:
-    case NotificationType.subjectTopicPostReply:
-    case NotificationType.subjectTopicCall:
-      referenceLink = BangumiWebUrls.subjectTopic(sourceID);
-
-    case NotificationType.blogReply:
-    case NotificationType.blogPostReply:
-    case NotificationType.blogPostCall:
-      referenceLink = BangumiWebUrls.userBlog(sourceID);
-
-    case NotificationType.subjectEPPost:
-    case NotificationType.subjectEPPostReply:
-    case NotificationType.subjectEPPostCall:
-      referenceLink = BangumiWebUrls.ep(sourceID);
-
-    case NotificationType.timelineReply:
-    case NotificationType.indexTimelineCall:
-      if (title == "吐槽") {
-        referenceLink = '${BangumiAPIUrls.timelineReply(sourceID)}?timelineID=$sourceID';
-      } else {
-        referenceLink = BangumiWebUrls.indexComment(sourceID);
-      }
-
-    case NotificationType.requestFriend:
-    case NotificationType.acceptFriend:
-      break;
-
-    default:
-      referenceContent = '$title id:$sourceID';
-  }
-
-  if (referenceLink.isNotEmpty) {
-    if (notification.relatedID != null && notification.relatedID != 0) {
-      final String separator = referenceLink.contains('?') ? '&' : '?';
-      referenceLink += "${separator}sourceTitle=${BangumiPrivateHubType.email.typeName}";
-      referenceLink += '#post_${notification.relatedID}';
-    }
-
-    referenceContent = '[url=$referenceLink]$title[/url]';
-  }
-
-  return (link: referenceLink, content: referenceContent);
-}
-
-String buildNotificationMessageBBCode(
-  UserNotification notification,
-  String referenceContent,
-) {
-  final bool isFriendNotice =
-    notification.notificationType == NotificationType.requestFriend ||
-    notification.notificationType == NotificationType.acceptFriend;
-  final String suffix =
-    isFriendNotice ?
-    '' :
-    (notification.notificationType?.isCall == true ? '中提及了你' : '中回复了你');
-
-  return '[url=${BangumiWebUrls.user('${notification.userInformation?.userName}')}]${notification.userInformation?.getName()}[/url] '
-      '${notification.notificationType?.notificationTypeName ?? ''} '
-      '$referenceContent '
-      '$suffix';
-}
+export 'package:bangu_lite/widgets/components/notifications_panels.dart';
 
 @FFRoute(name: '/notificationsPage')
 class const BangumiNotificationsPage({super.key}) extends StatefulWidget {
   @override
-  State<BangumiNotificationsPage> createState() => _BangumiNotificationsPageState();
+  State<BangumiNotificationsPage> createState() => BangumiNotificationsPageState();
 }
 
-class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
+class BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
   final ValueNotifier<int> updateNotifier = ValueNotifier<int>(0);
-  final ValueNotifier<int> clearNotifier = ValueNotifier<int>(0);
+  final ScrollController messageScrollController = ScrollController();
+  final ScrollController friendScrollController = ScrollController();
 
+  NotificationFilterTab activeTab = NotificationFilterTab.all;
   Future<bool>? notificationFuture;
 
   @override
   void dispose() {
     updateNotifier.dispose();
-    clearNotifier.dispose();
+    messageScrollController.dispose();
+    friendScrollController.dispose();
     super.dispose();
   }
 
@@ -147,7 +62,7 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
       fallbackAction: showSafeErrorToaster,
     );
     if (mounted && cleared) {
-      clearNotifier.value += 1;
+      updateNotifier.value += 1;
     }
   }
 
@@ -175,142 +90,162 @@ class _BangumiNotificationsPageState extends State<BangumiNotificationsPage> {
     await future;
   }
 
+  void openMarkAllReadDialog(AccountModel accountModel) {
+    showTransitionAlertDialog(
+      context,
+      title: '一键已读',
+      content: '即将把所有通知标为已阅',
+      confirmAction: () => clearAllNotifications(accountModel),
+    );
+  }
+
+  void handleOpenNotificationTarget(
+    AccountModel accountModel,
+    UserNotification notification,
+    String targetLink,
+  ) {
+    bus.emitAppRoute(targetLink);
+    if (notification.isUnRead == true) {
+      clearSingleNotification(accountModel, notification);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final palette = AppSurfacePalette.of(context);
     final accountModel = context.read<AccountModel>();
+    final double viewportWidth = MediaQuery.sizeOf(context).width;
+    final bool isLandscape = viewportWidth >= kNotificationsLandscapeBreakpoint;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const ScalableText('消息通知'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_off),
-            onPressed: () {
-              showTransitionAlertDialog(
-                context,
-                title: "一键已读",
-                content: "即将把所有通知标为已阅",
-                confirmAction: () => clearAllNotifications(accountModel),
-              );
-            },
+      backgroundColor: palette.canvas,
+      body: Column(
+        children: [
+          LitePageHeaderBar(
+            title: '消息通知',
+            isLandscape: isLandscape,
           ),
-        ],
-      ),
-      body: EasyRefresh(
-        header: const TextHeader(),
-        refreshOnStart: accountModel.currentUserNotifications.isEmpty,
-        onRefresh: () => handleRefresh(accountModel),
-        child: ValueListenableBuilder<int>(
-          valueListenable: updateNotifier,
-          builder: (_, _, _) {
-            return FutureBuilder<bool>(
-              future: notificationFuture,
-              builder: (_, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
 
-                final List<UserNotification> notificationList =
-                  accountModel.currentUserNotifications.toList()
-                    ..sort(
-                      (prev, next) =>
-                        (next.createdTime ?? 0).compareTo(prev.createdTime ?? 0),
+          Expanded(
+            child: ValueListenableBuilder<int>(
+              valueListenable: updateNotifier,
+              builder: (_, _, _) {
+                return FutureBuilder<bool>(
+                  future: notificationFuture,
+                  builder: (_, snapshot) {
+                    final bool isLoading =
+                      snapshot.connectionState == ConnectionState.waiting;
+                    final Set<UserNotification> allNotifications =
+                      accountModel.currentUserNotifications;
+
+                    final List<UserNotification> allMessageItems =
+                      filterNotificationsByTab(
+                        allNotifications,
+                        NotificationFilterTab.all,
+                      );
+                    final List<UserNotification> mentionItems =
+                      filterNotificationsByTab(
+                        allNotifications,
+                        NotificationFilterTab.mention,
+                      );
+                    final List<UserNotification> friendItems =
+                      filterNotificationsByTab(
+                        allNotifications,
+                        NotificationFilterTab.friend,
+                      );
+
+                    final List<UserNotification> activeMessageItems =
+                      activeTab == NotificationFilterTab.mention ?
+                      mentionItems :
+                      allMessageItems;
+
+                    final Map<NotificationFilterTab, int> totalTabCounts = {
+                      NotificationFilterTab.all: allMessageItems.length,
+                      NotificationFilterTab.mention: mentionItems.length,
+                      NotificationFilterTab.friend: friendItems.length,
+                    };
+
+                    final Map<NotificationFilterTab, int> unreadTabCounts =
+                      countUnreadNotificationsByTab(allNotifications);
+
+                    final bool hasUnreadFriend =
+                      hasUnreadFriendNotification(allNotifications);
+                    final bool hasAnyUnread =
+                      hasAnyUnreadNotification(allNotifications);
+
+                    final Widget feedStack = IndexedStack(
+                      index: activeTab == NotificationFilterTab.friend ? 1 : 0,
+                      children: [
+                        NotificationsFeedList(
+                          key: const ValueKey('notifications_messages_feed'),
+                          scrollController: messageScrollController,
+                          items: activeMessageItems,
+                          isLoading: isLoading,
+                          refreshOnStart: allNotifications.isEmpty,
+                          emptyLabel:
+                            activeTab == NotificationFilterTab.mention ?
+                            NotificationFilterTab.mention.emptyLabel :
+                            NotificationFilterTab.all.emptyLabel,
+                          onRefresh: () => handleRefresh(accountModel),
+                          onOpenTarget: (item, link) =>
+                            handleOpenNotificationTarget(accountModel, item, link),
+                          onAcceptFriend: (item) =>
+                            acceptFriendNotification(accountModel, item),
+                          onRejectFriend: (item) =>
+                            clearSingleNotification(accountModel, item),
+                        ),
+
+                        NotificationsFeedList(
+                          key: const ValueKey('notifications_friends_feed'),
+                          scrollController: friendScrollController,
+                          items: friendItems,
+                          isLoading: isLoading,
+                          refreshOnStart: false,
+                          emptyLabel: NotificationFilterTab.friend.emptyLabel,
+                          onRefresh: () => handleRefresh(accountModel),
+                          onOpenTarget: (item, link) =>
+                            handleOpenNotificationTarget(accountModel, item, link),
+                          onAcceptFriend: (item) =>
+                            acceptFriendNotification(accountModel, item),
+                          onRejectFriend: (item) =>
+                            clearSingleNotification(accountModel, item),
+                        ),
+                      ],
                     );
 
-                return ListView.separated(
-                  itemCount: notificationList.length,
-                  separatorBuilder: (_, _) => const Divider(),
-                  itemBuilder: (_, index) {
-                    final UserNotification notification = notificationList[index];
+                    void handleSelectTab(NotificationFilterTab tab) {
+                      if (activeTab == tab) return;
+                      setState(() => activeTab = tab);
+                    }
 
-                    return ValueListenableBuilder<int>(
-                      valueListenable: clearNotifier,
-                      builder: (_, _, _) {
-                        return NotificationListTile(
-                          notification: notification,
-                          onOpenTarget: (targetLink) {
-                            bus.emitAppRoute(targetLink);
-                            if (notification.isUnRead == true) {
-                              clearSingleNotification(accountModel, notification);
-                            }
-                          },
-                          onAcceptFriend: () =>
-                            acceptFriendNotification(accountModel, notification),
-                          onRejectFriend: () =>
-                            clearSingleNotification(accountModel, notification),
-                        );
-                      },
+                    if (isLandscape) {
+                      return NotificationsLandscapeView(
+                        viewportWidth: viewportWidth,
+                        activeTab: activeTab,
+                        activeItemCount: totalTabCounts[activeTab] ?? 0,
+                        unreadTabCounts: unreadTabCounts,
+                        hasUnreadFriend: hasUnreadFriend,
+                        hasAnyUnread: hasAnyUnread,
+                        onSelectTab: handleSelectTab,
+                        onMarkAllRead: () => openMarkAllReadDialog(accountModel),
+                        feedStack: feedStack,
+                      );
+                    }
+
+                    return NotificationsPortraitView(
+                      activeTab: activeTab,
+                      hasUnreadFriend: hasUnreadFriend,
+                      hasAnyUnread: hasAnyUnread,
+                      onSelectTab: handleSelectTab,
+                      onMarkAllRead: () => openMarkAllReadDialog(accountModel),
+                      feedStack: feedStack,
                     );
                   },
                 );
               },
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class const NotificationListTile({
-  super.key,
-  required final UserNotification notification,
-  required final ValueChanged<String> onOpenTarget,
-  required final VoidCallback onAcceptFriend,
-  required final VoidCallback onRejectFriend,
-}) extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final target = resolveNotificationTarget(notification);
-    final bool isUnread = notification.isUnRead == true;
-    final bool isNavigable =
-      notification.notificationType != NotificationType.acceptFriend &&
-      notification.notificationType != NotificationType.requestFriend &&
-      notification.notificationType != NotificationType.unknown;
-
-    return Opacity(
-      opacity: isUnread ? 1.0 : 0.65,
-      child: ListTile(
-        onTap: () {
-          if (isNavigable && target.link.isNotEmpty) {
-            onOpenTarget(target.link);
-          }
-        },
-        title: Row(
-          spacing: 12,
-          children: [
-            BangumiUserAvatar(
-              size: 50,
-              userInformation: notification.userInformation,
             ),
-
-            Expanded(
-              child: AdapterBBCodeText(
-                data: buildNotificationMessageBBCode(notification, target.content),
-                stylesheet: appDefaultBBStyleSheet(context, fontSize: 16),
-              ),
-            ),
-
-            if (
-              notification.notificationType == NotificationType.requestFriend &&
-              isUnread
-            )
-              Row(
-                children: [
-                  IconButton(
-                    onPressed: onAcceptFriend,
-                    icon: const Icon(Icons.done),
-                  ),
-                  IconButton(
-                    onPressed: onRejectFriend,
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-
-            ScalableText(covertDisplayRecordTime(notification.createdTime)),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
