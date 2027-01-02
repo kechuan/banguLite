@@ -6,19 +6,20 @@
 
 
 
-![Platform](https://img.shields.io/badge/support%20platform-android%20%7C%20windows-green) [![Codacy Badge](https://api.codacy.com/project/badge/Grade/b5d3920ab1d04d3baaca63ce5a8ea09a)](https://app.codacy.com/gh/kechuan/banguLite?utm_source=github.com&utm_medium=referral&utm_content=kechuan/banguLite&utm_campaign=Badge_Grade) ![GitHub Downloads](https://img.shields.io/github/downloads/kechuan/banguLite/total)
+![Platform](https://img.shields.io/badge/support%20platform-Android%20%7C%20Windows%20%7C%20ios-green) [![Codacy Badge](https://api.codacy.com/project/badge/Grade/b5d3920ab1d04d3baaca63ce5a8ea09a)](https://app.codacy.com/gh/kechuan/banguLite?utm_source=github.com&utm_medium=referral&utm_content=kechuan/banguLite&utm_campaign=Badge_Grade) ![GitHub Downloads](https://img.shields.io/github/downloads/kechuan/banguLite/total)
 
 
 透过Flutter编写，由MD风格打造的简约bangumi信息浏览客户端。
 
 > 现在已经支持镜像站点接入
 
-目前支持Android 与 windows 双端，
+目前支持 Android&ios 与 windows，
 
 在项目 [release](https://github.com/kechuan/banguLite/releases) 处下载。
 
 > 如果不知道Android端要哪一个就选 arm64 的那个
-
+>
+> 对于 ios 则是需要自行自签或其他方式导入
 
 
 :heart:  ? :star: : null;

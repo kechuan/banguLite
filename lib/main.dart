@@ -96,18 +96,21 @@ class MainApp extends StatelessWidget {
 
       child: Selector<IndexModel, (Color, ThemeMode?, bool?)>(
         selector: (_, indexModel) {
+
+          final userConfig = indexModel.userConfig;
+
           final color = 
             (
-            indexModel.userConfig.isSelectedCustomColor == true &&
-              indexModel.userConfig.customColor != null
+            userConfig.isSelectedCustomColor == true &&
+              userConfig.customColor != null
             ) ? 
-            indexModel.userConfig.customColor! : 
-            (indexModel.userConfig.currentThemeColor ?? AppThemeColor.ruby).color;
+            userConfig.customColor! : 
+            (userConfig.currentThemeColor ?? AppThemeColor.ruby).color;
 
           return (
             color,
-            indexModel.userConfig.themeMode,
-            indexModel.userConfig.isPureDarkMode,
+            userConfig.themeMode,
+            userConfig.isPureDarkMode,
           );
         },
 
@@ -161,7 +164,7 @@ class MainApp extends StatelessWidget {
             onGenerateInitialRoutes: (String initialRouteName) {
               final String resolvedInitialRoute =
                 (
-                  initialRouteName.isEmpty ||
+                initialRouteName.isEmpty ||
                   initialRouteName == Navigator.defaultRouteName ||
                   initialRouteName.contains('bgm_login') ||
                   initialRouteName.contains('turnstile')
@@ -203,9 +206,9 @@ Route<dynamic> buildPlatformAppRoute(RouteSettings settings) {
     final FFRouteSettings routeSettings = getRouteSettings(
       name: settings.name ?? Routes.index,
       arguments:
-        settings.arguments is Map<String, dynamic> ?
-        settings.arguments as Map<String, dynamic> :
-        null,
+      settings.arguments is Map<String, dynamic> ?
+      settings.arguments as Map<String, dynamic> :
+      null,
     );
 
     final bool enableFullScreenBack = routeSettings.name != Routes.photoView;
